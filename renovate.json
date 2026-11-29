@@ -28,6 +28,15 @@
       "rangeStrategy": "bump",
       "prConcurrentLimit": 0,
       "prHourlyLimit": 0
+    },
+    {
+      "description": [
+        "Update Vue right away, because v12 depends on APIs that can change between the release candidates of Vue 3.6.",
+        "Its PRs skip the PR limits."
+      ],
+      "matchSourceUrls": ["https://github.com/vuejs/core"],
+      "prConcurrentLimit": 0,
+      "prHourlyLimit": 0
     }
   ]
 }
