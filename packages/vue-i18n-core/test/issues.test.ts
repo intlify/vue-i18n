@@ -30,9 +30,9 @@ import {
   nextTick,
   ref,
   resolveDirective,
-  withAsyncContext,
   withDirectives
 } from 'vue'
+import * as Vue from 'vue'
 import { baseCompile } from '@intlify/message-compiler'
 import { createI18n, useI18n } from '../src/i18n'
 import { getCurrentInstance } from '../src/utils'
@@ -42,6 +42,12 @@ import { mount } from './helper'
 import type { Component, ComponentOptions } from 'vue'
 import type { I18nInternal } from '../src/i18n'
 import type { IntlDateTimeFormats, IntlNumberFormats } from '../src/index'
+
+// `<script setup>` compiles a top-level `await` with `withAsyncContext()`, which is internal,
+// so the types of Vue do not have it
+const { withAsyncContext } = Vue as unknown as {
+  withAsyncContext: (getAwaitable: () => unknown) => [unknown, () => void]
+}
 
 const container = document.createElement('div')
 document.body.appendChild(container)
