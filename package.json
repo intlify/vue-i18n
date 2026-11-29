@@ -136,7 +136,7 @@
     "vitepress": "1.5.0",
     "vitepress-plugin-llms": "^1.1.0",
     "vitest": "^2.1.5",
-    "vue": "3.5.13",
+    "vue": "3.5.46",
     "vue-i18n": "workspace:*"
   },
   "peerDependencies": {
@@ -163,7 +163,7 @@
   "packageManager": "pnpm@10.33.2",
   "pnpm": {
     "overrides": {
-      "vue": "3.6.0-rc.1",
+      "vue": "3.6.0-rc.17",
       "vite": "^6.4.6"
     },
     "onlyBuiltDependencies": [
