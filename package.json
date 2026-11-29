@@ -74,10 +74,11 @@
     "release": "test -z \"$(git status --porcelain)\" || (echo 'Working tree is dirty. Commit or stash changes before pnpm release.' >&2 && exit 1) && bumpp",
     "size": "tsx ./scripts/build.ts --size && tsx ./scripts/size.ts",
     "size:report": "tsx ./scripts/report-size.ts",
-    "test": "pnpm test:cover && pnpm check-install && pnpm test:e2e",
+    "test": "pnpm test:cover && pnpm test:vapor && pnpm check-install && pnpm test:e2e",
     "test:cover": "pnpm test:unit --coverage",
     "test:e2e": "cross-env TZ=UTC vitest run -c ./vitest.e2e.config.ts",
     "test:unit": "cross-env TZ=UTC vitest run -c ./vitest.unit.config.ts --typecheck",
+    "test:vapor": "cross-env TZ=UTC vitest run -c ./vitest.vapor.config.ts --typecheck",
     "typecheck": "tsgo --noEmit --diagnostics"
   },
   "devDependencies": {
@@ -141,7 +142,7 @@
     "overrides": {
       "tinypool": "^2.1.2",
       "vite": "^7.3.1",
-      "vue": "3.6.0-rc.16"
+      "vue": "3.6.0-rc.17"
     },
     "onlyBuiltDependencies": [
       "@parcel/watcher",

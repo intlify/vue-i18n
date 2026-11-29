@@ -15,9 +15,8 @@ import {
   inject,
   isRef,
   onScopeDispose,
-  // @ts-ignore -- vue 3.6-beta has not still exported `useInstanceOption`
-  useInstanceOption,
-  provide
+  provide,
+  useInstanceInfo
 } from 'vue'
 import { createComposer } from './composer'
 import { addTimelineEvent, enableDevTools } from './devtools'
@@ -589,17 +588,18 @@ export function useI18n<
 >
 
 export function useI18n(options: UseI18nOptions = {}): ComposerInternalInstance {
-  // Get instance info via useInstanceOption (Vue 3.6+)
-  const { hasInstance, value: type } = useInstanceOption('type', true)
-  if (!hasInstance) {
+  // Get instance info via useInstanceInfo (Vue 3.6+), which also works in a Vapor component
+  const info = useInstanceInfo()
+  if (info == null) {
     throw createI18nError(I18nErrorCodes.MUST_BE_CALL_SETUP_TOP)
   }
+  const type = info.type
   if (!type) {
     throw createI18nError(I18nErrorCodes.UNEXPECTED_ERROR)
   }
 
   // Check if it's a Custom Element
-  const { value: isCE } = useInstanceOption('ce', true)
+  const isCE = info.ce != null
 
   // Get I18n instance via inject
   const i18n = inject(I18nInjectionKey)
@@ -635,7 +635,7 @@ export function useI18n(options: UseI18nOptions = {}): ComposerInternalInstance 
 
   if (scope !== 'isolated') {
     // Duplicate call detection via uid
-    const { value: uid } = useInstanceOption('uid', true)
+    const uid = info.uid
     if (!isNumber(uid)) {
       throw createI18nError(I18nErrorCodes.UNEXPECTED_ERROR)
     }
