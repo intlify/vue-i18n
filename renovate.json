@@ -1,6 +1,6 @@
 {
   "extends": ["config:recommended", ":preserveSemverRanges"],
-  "baseBranches": ["master", "v11"],
+  "baseBranchPatterns": ["master", "v11"],
   "labels": ["Type: Dependency"],
   "automerge": true,
   "ignoreDeps": [
@@ -37,6 +37,55 @@
       "matchSourceUrls": ["https://github.com/vuejs/core"],
       "prConcurrentLimit": 0,
       "prHourlyLimit": 0
+    },
+    {
+      "description": [
+        "Hold TypeScript 7, because typescript-eslint does not support it yet (typescript-eslint/typescript-eslint#10940).",
+        "Remove this rule when it does."
+      ],
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7"
+    },
+    {
+      "description": [
+        "Hold Vite 8 until we migrate to it, because Rolldown does not transform the JSX of the .tsx type tests by default.",
+        "Remove this rule, and the one for vitepress, when we migrate."
+      ],
+      "matchPackageNames": ["vite"],
+      "allowedVersions": "<8"
+    },
+    {
+      "description": [
+        "Hold vitepress at 2.0.0-alpha.17 on master, because 2.0.0-alpha.18 and later need Vite 8."
+      ],
+      "matchBaseBranches": ["master"],
+      "matchPackageNames": ["vitepress"],
+      "allowedVersions": "<=2.0.0-alpha.17"
+    },
+    {
+      "description": [
+        "Hold @vue/devtools-api 6, because 7 and later change the API, and the checks of the builds look for the devtools plugins of 6."
+      ],
+      "matchPackageNames": ["@vue/devtools-api"],
+      "allowedVersions": "<7"
+    },
+    {
+      "description": [
+        "v11 is the stable branch, so it takes major updates only for GitHub Actions."
+      ],
+      "matchBaseBranches": ["v11"],
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": [
+        "v11 builds its type declarations with @microsoft/api-extractor 7.15.2.",
+        "The renovate.json of v11 ignores it, but Renovate reads only this file."
+      ],
+      "matchBaseBranches": ["v11"],
+      "matchPackageNames": ["@microsoft/api-extractor"],
+      "enabled": false
     }
   ]
 }
