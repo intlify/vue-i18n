@@ -30,7 +30,7 @@ importers:
         version: link:packages/vue-i18n-core
       '@kazupon/eslint-config':
         specifier: ^0.45.0
-        version: 0.45.0(@eslint/markdown@9.0.0)(@html-eslint/eslint-plugin@0.49.0(eslint@10.15.0(jiti@2.7.0))(jiti@2.7.0))(eslint-config-prettier@10.1.8(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-jsonc@3.4.2(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-markdown-preferences@0.43.0(@eslint/markdown@9.0.0)(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-module-interop@0.4.0(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-oxlint@1.94.0(oxlint@1.94.0(oxlint-tsgolint@7.0.2008)))(eslint-plugin-regexp@3.3.3(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-vue-composable@1.0.0(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-vue@10.12.1(@stylistic/eslint-plugin@5.10.0(eslint@10.15.0(jiti@2.7.0)))(@typescript-eslint/parser@8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@5.9.3))(eslint@10.15.0(jiti@2.7.0))(vue-eslint-parser@10.4.2(eslint@10.15.0(jiti@2.7.0))))(eslint-plugin-yml@3.10.0(eslint@10.15.0(jiti@2.7.0)))(eslint@10.15.0(jiti@2.7.0))(typescript-eslint@8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@5.9.3))
+        version: 0.45.0(@eslint/markdown@9.0.0)(@html-eslint/eslint-plugin@0.49.0(eslint@10.15.0(jiti@2.7.0))(jiti@2.7.0))(eslint-config-prettier@10.1.8(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-jsonc@3.4.2(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-markdown-preferences@0.44.0(@eslint/markdown@9.0.0)(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-module-interop@0.4.0(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-oxlint@1.94.0(oxlint@1.94.0(oxlint-tsgolint@7.0.2008)))(eslint-plugin-regexp@3.3.3(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-vue-composable@1.0.0(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-vue@10.12.1(@stylistic/eslint-plugin@5.10.0(eslint@10.15.0(jiti@2.7.0)))(@typescript-eslint/parser@8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@5.9.3))(eslint@10.15.0(jiti@2.7.0))(vue-eslint-parser@10.4.2(eslint@10.15.0(jiti@2.7.0))))(eslint-plugin-yml@3.10.0(eslint@10.15.0(jiti@2.7.0)))(eslint@10.15.0(jiti@2.7.0))(typescript-eslint@8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@5.9.3))
       '@kazupon/eslint-plugin':
         specifier: ^0.8.0
         version: 0.8.3(eslint@10.15.0(jiti@2.7.0))
@@ -68,8 +68,8 @@ importers:
         specifier: ^3.0.0
         version: 3.4.2(eslint@10.15.0(jiti@2.7.0))
       eslint-plugin-markdown-preferences:
-        specifier: ^0.43.0
-        version: 0.43.0(@eslint/markdown@9.0.0)(eslint@10.15.0(jiti@2.7.0))
+        specifier: ^0.44.0
+        version: 0.44.0(@eslint/markdown@9.0.0)(eslint@10.15.0(jiti@2.7.0))
       eslint-plugin-module-interop:
         specifier: ^0.4.0
         version: 0.4.0(eslint@10.15.0(jiti@2.7.0))
@@ -4328,11 +4328,11 @@ packages:
     peerDependencies:
       eslint: '>=9.38.0'
 
-  eslint-plugin-markdown-preferences@0.43.0:
-    resolution: {integrity: sha512-57n6ATNj97rkoi2/iNrO87hHDoGPqv2ma8b6/sr4okoClxTRbavUoAGgJwg3mmBZsH1DmWQUgJFSOvowvbTPvg==}
-    engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
+  eslint-plugin-markdown-preferences@0.44.0:
+    resolution: {integrity: sha512-CyvfMMsTnMGCQqDeX3zjLKP73hRiSea8s8ijmjvzSYQGlmBnGmhkqM6FhlLTtQp01e/2VMic+Id71g3FEhnKuQ==}
+    engines: {node: ^20.19.0 || ^22.13.0 || >=24.0.0}
     peerDependencies:
-      '@eslint/markdown': ^7.4.0 || ^8.0.0
+      '@eslint/markdown': ^7.4.0 || ^8.0.0 || ^9.0.0
       eslint: '>=9.0.0'
 
   eslint-plugin-module-interop@0.4.0:
@@ -7465,7 +7465,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@kazupon/eslint-config@0.45.0(@eslint/markdown@9.0.0)(@html-eslint/eslint-plugin@0.49.0(eslint@10.15.0(jiti@2.7.0))(jiti@2.7.0))(eslint-config-prettier@10.1.8(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-jsonc@3.4.2(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-markdown-preferences@0.43.0(@eslint/markdown@9.0.0)(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-module-interop@0.4.0(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-oxlint@1.94.0(oxlint@1.94.0(oxlint-tsgolint@7.0.2008)))(eslint-plugin-regexp@3.3.3(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-vue-composable@1.0.0(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-vue@10.12.1(@stylistic/eslint-plugin@5.10.0(eslint@10.15.0(jiti@2.7.0)))(@typescript-eslint/parser@8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@5.9.3))(eslint@10.15.0(jiti@2.7.0))(vue-eslint-parser@10.4.2(eslint@10.15.0(jiti@2.7.0))))(eslint-plugin-yml@3.10.0(eslint@10.15.0(jiti@2.7.0)))(eslint@10.15.0(jiti@2.7.0))(typescript-eslint@8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@5.9.3))':
+  '@kazupon/eslint-config@0.45.0(@eslint/markdown@9.0.0)(@html-eslint/eslint-plugin@0.49.0(eslint@10.15.0(jiti@2.7.0))(jiti@2.7.0))(eslint-config-prettier@10.1.8(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-jsonc@3.4.2(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-markdown-preferences@0.44.0(@eslint/markdown@9.0.0)(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-module-interop@0.4.0(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-oxlint@1.94.0(oxlint@1.94.0(oxlint-tsgolint@7.0.2008)))(eslint-plugin-regexp@3.3.3(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-vue-composable@1.0.0(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-vue@10.12.1(@stylistic/eslint-plugin@5.10.0(eslint@10.15.0(jiti@2.7.0)))(@typescript-eslint/parser@8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@5.9.3))(eslint@10.15.0(jiti@2.7.0))(vue-eslint-parser@10.4.2(eslint@10.15.0(jiti@2.7.0))))(eslint-plugin-yml@3.10.0(eslint@10.15.0(jiti@2.7.0)))(eslint@10.15.0(jiti@2.7.0))(typescript-eslint@8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@5.9.3))':
     dependencies:
       '@eslint-community/eslint-plugin-eslint-comments': 4.8.1(eslint@10.15.0(jiti@2.7.0))
       '@eslint/js': 9.39.5
@@ -7481,7 +7481,7 @@ snapshots:
       '@html-eslint/eslint-plugin': 0.49.0(eslint@10.15.0(jiti@2.7.0))(jiti@2.7.0)
       eslint-config-prettier: 10.1.8(eslint@10.15.0(jiti@2.7.0))
       eslint-plugin-jsonc: 3.4.2(eslint@10.15.0(jiti@2.7.0))
-      eslint-plugin-markdown-preferences: 0.43.0(@eslint/markdown@9.0.0)(eslint@10.15.0(jiti@2.7.0))
+      eslint-plugin-markdown-preferences: 0.44.0(@eslint/markdown@9.0.0)(eslint@10.15.0(jiti@2.7.0))
       eslint-plugin-module-interop: 0.4.0(eslint@10.15.0(jiti@2.7.0))
       eslint-plugin-oxlint: 1.94.0(oxlint@1.94.0(oxlint-tsgolint@7.0.2008))
       eslint-plugin-regexp: 3.3.3(eslint@10.15.0(jiti@2.7.0))
@@ -9894,7 +9894,7 @@ snapshots:
     transitivePeerDependencies:
       - '@eslint/json'
 
-  eslint-plugin-markdown-preferences@0.43.0(@eslint/markdown@9.0.0)(eslint@10.15.0(jiti@2.7.0)):
+  eslint-plugin-markdown-preferences@0.44.0(@eslint/markdown@9.0.0)(eslint@10.15.0(jiti@2.7.0)):
     dependencies:
       '@eslint/markdown': 9.0.0
       diff-sequences: 29.6.3
