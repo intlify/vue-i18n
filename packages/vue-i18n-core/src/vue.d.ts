@@ -36,17 +36,4 @@ declare module 'vue' {
      */
     __VUE_I18N__?: Composer
   }
-
-  /**
-   * `useInstanceOption` API does not still public API,
-   * so we will define it as declaration module at vue-i18n
-   */
-
-  export declare function useInstanceOption<K extends 'ce' | 'type' | 'uid'>(
-    key: K,
-    silent?: boolean
-  ): {
-    hasInstance: boolean
-    value: GenericComponentInstance[K] | undefined
-  }
 }

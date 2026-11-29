@@ -39,9 +39,7 @@ import {
   warn,
   warnOnce
 } from '@intlify/shared'
-import { computed, ref, shallowRef, toRaw, watch } from 'vue'
-// @ts-ignore -- `useInstanceOption` is not yet exported in Vue's type definitions
-import { useInstanceOption } from 'vue'
+import { computed, ref, shallowRef, toRaw, useInstanceInfo, watch } from 'vue'
 import { I18nErrorCodes, createI18nError } from './errors'
 import { VERSION } from './misc'
 import {
@@ -1927,7 +1925,7 @@ function defineCoreMissingHandler(missing: MissingHandler): CoreMissingHandler<V
     type: string
   ): string | void => {
     // eslint-disable-next-line vue-composable/composable-placement -- not composable
-    const { value: uid } = useInstanceOption('uid', true)
+    const uid = useInstanceInfo()?.uid
     return missing(locale, key, uid, type)
   }) as CoreMissingHandler<VueMessageType>
 }

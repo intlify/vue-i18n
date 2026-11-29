@@ -2,15 +2,15 @@
 
 ## Require Vue 3.6 or later
 
-**Reason**: Vue I18n v12 gets the information of the current component instance with `useInstanceOption()`, which Vue 3.6 added, instead of `getCurrentInstance()` (see [Change `MissingHandler` signature](#change-missinghandler-signature)). Vue 3.5 and earlier do not have `useInstanceOption()`, so Vue I18n v12 cannot be loaded with them:
+**Reason**: Vue I18n v12 gets the information of the current component instance with `useInstanceInfo()`, which Vue 3.6.0-rc.17 added, instead of `getCurrentInstance()` (see [Change `MissingHandler` signature](#change-missinghandler-signature)). `getCurrentInstance()` returns `null` in a Vapor component, while `useInstanceInfo()` works in both vdom and Vapor components. Vue 3.6.0-rc.16 and earlier do not have `useInstanceInfo()`, so Vue I18n v12 cannot be loaded with them:
 
 ```text
-SyntaxError: The requested module 'vue' does not provide an export named 'useInstanceOption'
+SyntaxError: The requested module 'vue' does not provide an export named 'useInstanceInfo'
 ```
 
 ### Migration
 
-Update Vue to 3.6 or later. The `peerDependencies` of `vue-i18n`, `petite-vue-i18n` and `@intlify/vue-i18n-core` require `vue` `^3.6.0-beta.2`.
+Update Vue to 3.6.0-rc.17 or later. The `peerDependencies` of `vue-i18n`, `petite-vue-i18n` and `@intlify/vue-i18n-core` require `vue` `^3.6.0-rc.17`.
 
 ## Drop Legacy API mode
 
