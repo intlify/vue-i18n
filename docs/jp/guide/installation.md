@@ -58,8 +58,8 @@ app.mount('#app')
 ### ES モジュールインポート
 
 ```html
-<script type="module" src="https://unpkg.com/vue@3/dist/vue.esm-browser.js">
-<script type="module" src="https://unpkg.com/vue-i18n@11/dist/vue-i18n.esm-browser.js">
+<script type="module" src="https://unpkg.com/vue@3/dist/vue.esm-browser.js"></script>
+<script type="module" src="https://unpkg.com/vue-i18n@11/dist/vue-i18n.esm-browser.js"></script>
 ```
 
 <https://unpkg.com/vue-i18n@11.0.0/dist/vue-i18n.esm-browser.js> のような URL を介して特定のバージョン/タグを使用することもできます。
