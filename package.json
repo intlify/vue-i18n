@@ -120,7 +120,7 @@
     "oxc-minify": "^0.160.0",
     "oxc-parser": "^0.160.0",
     "oxc-transform": "^0.160.0",
-    "oxfmt": "^0.34.0",
+    "oxfmt": "^0.80.0",
     "oxlint": "^1.49.0",
     "oxlint-tsgolint": "^7.0.0",
     "picocolors": "^1.1.1",
@@ -140,7 +140,6 @@
   },
   "pnpm": {
     "overrides": {
-      "tinypool": "^2.1.2",
       "vite": "^7.3.1",
       "vue": "3.6.0-rc.17"
     },
