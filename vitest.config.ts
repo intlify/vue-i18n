@@ -23,6 +23,11 @@ export default defineConfig({
   resolve: {
     alias: entries
   },
+  oxc: {
+    // tsconfig.json has `jsx: preserve` for the type checks. Vite 8 follows it and keeps the JSX of
+    // the `.tsx` type tests, which Vitest then cannot parse when it collects the tests.
+    jsx: { runtime: 'automatic', importSource: 'vue' }
+  },
   test: {
     globals: true,
     // disable threads on GH actions to speed it up
