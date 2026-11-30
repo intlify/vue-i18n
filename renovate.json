@@ -48,22 +48,6 @@
     },
     {
       "description": [
-        "Hold Vite 8 until we migrate to it, because Rolldown does not transform the JSX of the .tsx type tests by default.",
-        "Remove this rule, and the one for vitepress, when we migrate."
-      ],
-      "matchPackageNames": ["vite"],
-      "allowedVersions": "<8"
-    },
-    {
-      "description": [
-        "Hold vitepress at 2.0.0-alpha.17 on master, because 2.0.0-alpha.18 and later need Vite 8."
-      ],
-      "matchBaseBranches": ["master"],
-      "matchPackageNames": ["vitepress"],
-      "allowedVersions": "<=2.0.0-alpha.17"
-    },
-    {
-      "description": [
         "Hold @vue/devtools-api 6, because 7 and later change the API, and the checks of the builds look for the devtools plugins of 6."
       ],
       "matchPackageNames": ["@vue/devtools-api"],
