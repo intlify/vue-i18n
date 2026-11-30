@@ -20,17 +20,33 @@ export default mergeConfig(
       __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: false
     },
     resolve: {
-      alias: {
-        vue: resolve(dirname(vuePackage), 'dist/vue.runtime.esm-bundler.js'),
-        '@vue/runtime-vapor': resolveVueRuntime(
-          '@vue/runtime-vapor',
-          'runtime-vapor.esm-bundler.js'
-        ),
-        '@vue/runtime-dom': resolveVueRuntime('@vue/runtime-dom', 'runtime-dom.esm-bundler.js'),
-        '@vue/runtime-core': resolveVueRuntime('@vue/runtime-core', 'runtime-core.esm-bundler.js'),
-        '@vue/reactivity': resolveVueRuntime('@vue/reactivity', 'reactivity.esm-bundler.js'),
-        '@vue/shared': resolveVueRuntime('@vue/shared', 'shared.esm-bundler.js')
-      }
+      alias: [
+        // Match `vue` only, so that `vue/jsx` and `vue/jsx-runtime` still resolve in the package.
+        {
+          find: /^vue$/,
+          replacement: resolve(dirname(vuePackage), 'dist/vue.runtime.esm-bundler.js')
+        },
+        {
+          find: '@vue/runtime-vapor',
+          replacement: resolveVueRuntime('@vue/runtime-vapor', 'runtime-vapor.esm-bundler.js')
+        },
+        {
+          find: '@vue/runtime-dom',
+          replacement: resolveVueRuntime('@vue/runtime-dom', 'runtime-dom.esm-bundler.js')
+        },
+        {
+          find: '@vue/runtime-core',
+          replacement: resolveVueRuntime('@vue/runtime-core', 'runtime-core.esm-bundler.js')
+        },
+        {
+          find: '@vue/reactivity',
+          replacement: resolveVueRuntime('@vue/reactivity', 'reactivity.esm-bundler.js')
+        },
+        {
+          find: '@vue/shared',
+          replacement: resolveVueRuntime('@vue/shared', 'shared.esm-bundler.js')
+        }
+      ]
     },
     test: {
       environment: 'jsdom',

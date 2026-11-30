@@ -95,7 +95,7 @@
     "@types/node": "^26.0.0",
     "@types/serve-handler": "^6.1.4",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
-    "@vitest/coverage-v8": "^4.0.18",
+    "@vitest/coverage-v8": "^5.0.0",
     "bumpp": "^12.0.0",
     "cross-env": "^10.1.0",
     "eslint": "^10.0.0",
@@ -134,7 +134,7 @@
     "vitepress": "2.0.0-alpha.17",
     "vitepress-api-references": "^0.6.0",
     "vitepress-plugin-llms": "^1.11.0",
-    "vitest": "^4.0.18",
+    "vitest": "^5.0.0",
     "vue": "3.5.46",
     "vue-i18n": "workspace:*"
   },
