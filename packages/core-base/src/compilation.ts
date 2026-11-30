@@ -26,11 +26,13 @@ function checkHtmlMessage(source: string, warnHtmlMessage?: boolean): void {
   }
 }
 
-const defaultOnCacheKey = (message: string): string => message
 let compileCache = create() as MessageFunctions<any>
+// keyed by the message source itself, a key derived from it has to be built and hashed again on every lookup
+let sourceCompileCache = new Map<string, MessageFunction<any>>()
 
 export function clearCompileCache(): void {
   compileCache = create() as MessageFunctions<any>
+  sourceCompileCache = new Map()
 }
 
 function baseCompile(
@@ -74,9 +76,7 @@ export function compile<Message = string, MessageSource = string | ResourceNode>
     __DEV__ && checkHtmlMessage(message, warnHtmlMessage)
 
     // check caches
-    const onCacheKey = context.onCacheKey || defaultOnCacheKey
-    const cacheKey = onCacheKey(message)
-    const cached = compileCache[cacheKey]
+    const cached = sourceCompileCache.get(message)
     if (cached) {
       return cached
     }
@@ -93,7 +93,10 @@ export function compile<Message = string, MessageSource = string | ResourceNode>
     const msg = formatMessage<Message>(ast)
 
     // if occurred compile error, don't cache
-    return !detectError ? (compileCache[cacheKey] = msg) : msg
+    if (!detectError) {
+      sourceCompileCache.set(message, msg)
+    }
+    return msg
   } else {
     // the message compiler is not included in this build (e.g. the runtime-only builds), so return a string message as is
     if (!isMessageAST(message)) {

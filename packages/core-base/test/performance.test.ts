@@ -90,6 +90,34 @@ test('measures the timeline with the devtools emitter', () => {
   ])
 })
 
+test('groups the timeline events by the key of messages with the same source', () => {
+  const context = createCoreContext({
+    locale: 'en',
+    messageCompiler: compile,
+    messages: { en: { hello: 'Hello!', greeting: 'Hello!' } }
+  })
+  const groups: [keyof VueDevToolsEmitterEvents, string | undefined][] = []
+  const emitter = createEmitter<VueDevToolsEmitterEvents>()
+  const onEvent: WildcardEventHandler<VueDevToolsEmitterEvents> = (event, payload) => {
+    groups.push([event, payload?.groupId])
+  }
+  emitter.on('*', onEvent)
+  ;(context as unknown as CoreInternalContext).__v_emitter = emitter
+
+  translate(context, 'hello')
+  translate(context, 'greeting')
+  translate(context, 'hello')
+
+  expect(groups.filter(([event]) => event !== 'message-resolve')).toEqual([
+    ['message-compilation', 'translate:hello'],
+    ['message-evaluation', 'translate:hello'],
+    ['message-compilation', 'translate:greeting'],
+    ['message-evaluation', 'translate:greeting'],
+    ['message-compilation', 'translate:hello'],
+    ['message-evaluation', 'translate:hello']
+  ])
+})
+
 test('measures the timeline without the User Timing API', () => {
   timing.available = false
   const { context, events } = setup(true)
