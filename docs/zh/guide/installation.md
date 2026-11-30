@@ -60,8 +60,8 @@ app.mount('#app')
 ### ES Modules 引入
 
 ```html
-<script type="module" src="https://unpkg.com/vue@3/dist/vue.esm-browser.js">
-<script type="module" src="https://unpkg.com/vue-i18n@11/dist/vue-i18n.esm-browser.js">
+<script type="module" src="https://unpkg.com/vue@3/dist/vue.esm-browser.js"></script>
+<script type="module" src="https://unpkg.com/vue-i18n@11/dist/vue-i18n.esm-browser.js"></script>
 ```
 
 您还可以通过 URL 来使用特定版本/标签，例如 <https://unpkg.com/vue-i18n@11.0.0/dist/vue-i18n.esm-browser.js>
