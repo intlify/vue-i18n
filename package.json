@@ -140,7 +140,6 @@
   },
   "pnpm": {
     "overrides": {
-      "tinypool": "^2.1.2",
       "vite": "^7.3.1",
       "vue": "3.6.0-rc.17"
     },

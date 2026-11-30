@@ -21,10 +21,7 @@
         <h1>Acme</h1>
       </div>
       <div>
-        <span class="welcome" v-if="user"
-          >{{ $t('welcome') }}, <b>{{ user.name }}</b
-          >!</span
-        >
+        <span class="welcome" v-if="user">{{ $t('welcome') }}, <b>{{ user.name }}</b>!</span>
         <my-button size="small" @click="$emit('logout')" :label="$t('logOut')" v-if="user" />
         <my-button size="small" @click="$emit('login')" :label="$t('logIn')" v-if="!user" />
         <my-button
