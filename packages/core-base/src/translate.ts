@@ -32,6 +32,7 @@ import {
 import { CoreErrorCodes, createCoreError } from './errors'
 import { getLocale } from './fallbacker'
 import { createMessageContext } from './runtime'
+import { StaticMessageSymbol } from './symbols'
 import { CoreWarnCodes, getWarnMessage } from './warnings'
 
 import type { VueDevToolsEmitter } from '@intlify/devtools-types'
@@ -44,6 +45,7 @@ import type {
   MessageCompilerContext
 } from './context'
 import type { LocaleOptions } from './fallbacker'
+import type { StaticMessage } from './symbols'
 import type { Path, PathValue } from './resolver'
 import type {
   FallbackLocale,
@@ -694,20 +696,24 @@ export function translate<Context extends CoreContext<Message, {}, {}, {}>, Mess
     return format as MessageFunctionReturn<Message>
   }
 
+  // a static message is its own translation, it only needs a message context when a processor has to see it
+  const staticMessage =
+    context.processor == null ? (msg as StaticMessage)[StaticMessageSymbol] : undefined
+
   // evaluate message with context
-  const ctxOptions = getMessageContextOptions(
-    context,
-    targetLocale!,
-    message,
-    options,
-    escapeParameter
-  )
-  const msgContext = createMessageContext<Message>(ctxOptions)
+  const msgContext =
+    staticMessage === undefined
+      ? createMessageContext<Message>(
+          getMessageContextOptions(context, targetLocale!, message, options, escapeParameter)
+        )
+      : undefined
 
   // for vue-devtools timeline event
   const timeline = __DEV__ ? startTimelineMeasure(context, 'evaluation') : null
 
-  const messaged = (msg as MessageFunction<Message>)(msgContext)
+  const messaged = msgContext
+    ? (msg as MessageFunction<Message>)(msgContext)
+    : (staticMessage as MessageFunctionReturn<Message>)
 
   // for vue-devtools timeline event
   if (__DEV__ && timeline) {

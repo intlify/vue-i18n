@@ -18,6 +18,7 @@ vi.mock('@intlify/shared', async () => {
   }
 })
 
+import { baseCompile } from '@intlify/message-compiler'
 import { createEmitter } from '@intlify/shared'
 import { compile } from '../src/compilation'
 import { createCoreContext } from '../src/context'
@@ -116,6 +117,20 @@ test('groups the timeline events by the key of messages with the same source', (
     ['message-compilation', 'translate:hello'],
     ['message-evaluation', 'translate:hello']
   ])
+})
+
+test('emits the evaluation of a static message', () => {
+  const { context, events } = setup(true)
+  // optimized like the messages of a production build, the cache key keeps the compiled message
+  const { ast } = baseCompile('Hello!', {
+    jit: true,
+    location: false,
+    onCacheKey: source => `static:${source}`
+  })
+  ;(context.messages.en as Record<string, unknown>).static = ast
+
+  expect(translate(context, 'static' as 'hello')).toEqual('Hello!')
+  expect(events).toEqual(['message-resolve', 'message-compilation', 'message-evaluation'])
 })
 
 test('measures the timeline without the User Timing API', () => {
