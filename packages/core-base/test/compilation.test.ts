@@ -11,6 +11,9 @@ import { baseCompile } from '@intlify/message-compiler'
 import { isMessageAST } from '../src/ast'
 import { clearCompileCache, compile } from '../src/compilation'
 import { createMessageContext as context } from '../src/runtime'
+import { StaticMessageSymbol } from '../src/symbols'
+
+import type { StaticMessage } from '../src/symbols'
 
 const DEFAULT_CONTEXT = { locale: 'en', key: 'key' }
 
@@ -142,6 +145,51 @@ describe('compile', () => {
         msg
       )
       expect(onError).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  describe('static messages', () => {
+    const staticText = (msg: unknown) =>
+      (msg as StaticMessage)[StaticMessageSymbol]
+    const toAST = (source: string, cache = true) =>
+      baseCompile(source, {
+        location: false,
+        jit: true,
+        onCacheKey: cache ? source => `static:${source}` : undefined
+      }).ast
+
+    test('registers the text of a cached message without placeholders', () => {
+      expect(staticText(compile(toAST('hello world!'), DEFAULT_CONTEXT))).toBe(
+        'hello world!'
+      )
+      expect(
+        staticText(compile(toAST("hello {'{world}'}"), DEFAULT_CONTEXT))
+      ).toBe('hello {world}')
+      expect(staticText(compile(toAST(''), DEFAULT_CONTEXT))).toBe('')
+    })
+
+    test.each([
+      'hello {name}!',
+      'hello {0}!',
+      'apple | apples',
+      '@:hello',
+      'hello @.upper:name'
+    ])('does not register %s', source => {
+      expect(
+        staticText(compile(toAST(source), DEFAULT_CONTEXT))
+      ).toBeUndefined()
+    })
+
+    test('does not register a message that is not cached', () => {
+      expect(
+        staticText(compile(toAST('hello world!', false), DEFAULT_CONTEXT))
+      ).toBeUndefined()
+
+      const onError = vi.fn<() => void>()
+      expect(
+        staticText(compile('hello {name!', { ...DEFAULT_CONTEXT, onError }))
+      ).toBeUndefined()
+      expect(onError).toHaveBeenCalled()
     })
   })
 })

@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { baseCompile } from '@intlify/message-compiler'
 import { createEmitter } from '@intlify/shared'
 import { createCoreContext, translate } from '../src'
 import { compile } from '../src/compilation'
@@ -95,5 +96,38 @@ test('groups the timeline events by the key of messages with the same source', (
     ['message-evaluation', 'translate:greeting'],
     ['message-compilation', 'translate:hello'],
     ['message-evaluation', 'translate:hello']
+  ])
+})
+
+test('emits the evaluation of a static message', () => {
+  let timestamp = 0
+  vi.spyOn(window.performance, 'now').mockImplementation(() => ++timestamp)
+  const emitter = createEmitter<VueDevToolsEmitterEvents>()
+  const events: (keyof VueDevToolsEmitterEvents)[] = []
+  const onEvent: WildcardEventHandler<VueDevToolsEmitterEvents> = event => {
+    events.push(event)
+  }
+  emitter.on('*', onEvent)
+  // the cache key keeps the compiled message
+  const { ast } = baseCompile('Hello!', {
+    jit: true,
+    location: false,
+    onCacheKey: source => `static:${source}`
+  })
+
+  const ctx = createCoreContext({
+    locale: 'en',
+    messageCompiler: compile,
+    messages: {
+      en: { hello: ast }
+    },
+    __v_emitter: emitter
+  })
+
+  expect(translate(ctx, 'hello')).toEqual('Hello!')
+  expect(events).toEqual([
+    'message-resolve',
+    'message-compilation',
+    'message-evaluation'
   ])
 })
