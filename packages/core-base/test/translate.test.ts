@@ -14,7 +14,7 @@ vi.mock('@intlify/shared', async () => {
   }
 })
 
-import { compile } from '../src/compilation'
+import { clearCompileCache, compile } from '../src/compilation'
 import {
   createCoreContext as context,
   NOT_REOSLVED,
@@ -28,6 +28,8 @@ import { resolveValue, resolveWithKeyValue } from '../src/resolver'
 import { translate } from '../src/translate'
 import { createTextNode } from './helper'
 
+import type { ResourceNode } from '@intlify/message-compiler'
+import type { MessageCompilerContext } from '../src/context'
 import type {
   MessageContext,
   MessageFunctionReturn,
@@ -1057,6 +1059,97 @@ test('resolvedMessage', () => {
       { resolvedMessage: true }
     )
   ).toEqual('named dio')
+})
+
+describe('messages with the same source', () => {
+  test('evaluate with the locale they are resolved in', () => {
+    const ctx = context({
+      locale: 'en',
+      fallbackLocale: 'en',
+      pluralRules: {
+        ru: (choice: number) => (choice === 1 ? 0 : choice < 5 ? 1 : 2)
+      },
+      messages: {
+        en: { car: 'one | few | many', bus: 'one | few | many' },
+        ru: { car: 'one | few | many' }
+      }
+    })
+
+    expect(translate(ctx, 'car', 3)).toEqual('many')
+    expect(translate(ctx, 'car', 3, { locale: 'ru' })).toEqual('few')
+    expect(translate(ctx, 'car', 3)).toEqual('many')
+    // falls back to `en`, so the plural rule of `en` applies
+    expect(translate(ctx, 'bus', 3, { locale: 'ru' })).toEqual('many')
+  })
+
+  test('resolve their own linked messages', () => {
+    const ctx = context({
+      locale: 'en',
+      fallbackLocale: 'en',
+      messages: {
+        en: {
+          name: 'kazupon',
+          hello: 'hello @:name',
+          greeting: 'hello @:name'
+        },
+        ja: { name: 'かずぽん', hello: 'hello @:name' }
+      }
+    })
+
+    expect(translate(ctx, 'hello')).toEqual('hello kazupon')
+    expect(translate(ctx, 'hello', {}, { locale: 'ja' })).toEqual(
+      'hello かずぽん'
+    )
+    expect(translate(ctx, 'greeting')).toEqual('hello kazupon')
+  })
+
+  test('are compiled once', () => {
+    const compiled: unknown[] = []
+    const ctx = context({
+      locale: 'en',
+      messageCompiler: (
+        message: string | ResourceNode,
+        compileContext: MessageCompilerContext
+      ) => {
+        const msg = compile(message, compileContext)
+        compiled.push(msg)
+        return msg
+      },
+      messages: {
+        en: { hello: 'hello {name}', greeting: 'hello {name}' },
+        ja: { hello: 'hello {name}' }
+      }
+    })
+
+    expect(translate(ctx, 'hello', { name: 'kazupon' })).toEqual(
+      'hello kazupon'
+    )
+    expect(translate(ctx, 'hello', { name: 'dio' })).toEqual('hello dio')
+    expect(translate(ctx, 'greeting', { name: 'kazupon' })).toEqual(
+      'hello kazupon'
+    )
+    expect(
+      translate(ctx, 'hello', { name: 'kazupon' }, { locale: 'ja' })
+    ).toEqual('hello kazupon')
+    expect(new Set(compiled).size).toBe(1)
+
+    clearCompileCache()
+    expect(translate(ctx, 'hello', { name: 'kazupon' })).toEqual(
+      'hello kazupon'
+    )
+    expect(new Set(compiled).size).toBe(2)
+  })
+
+  test('are compiled on every call when the compilation fails', () => {
+    const ctx = context({
+      locale: 'en',
+      messages: { en: { hello: 'hello {name', greeting: 'hello {name' } }
+    })
+
+    expect(() => translate(ctx, 'hello')).toThrow(SyntaxError)
+    expect(() => translate(ctx, 'hello')).toThrow(SyntaxError)
+    expect(() => translate(ctx, 'greeting')).toThrow(SyntaxError)
+  })
 })
 
 const ErrorCodes = {
