@@ -35,6 +35,7 @@ import { translateDevTools } from './devtools'
 import { CoreErrorCodes, createCoreError } from './errors'
 import { getLocale } from './fallbacker'
 import { createMessageContext } from './runtime'
+import { StaticMessageSymbol } from './symbols'
 import { CoreWarnCodes, getWarnMessage } from './warnings'
 
 import type { AdditionalPayloads } from '@intlify/devtools-types'
@@ -46,6 +47,7 @@ import type {
   MessageCompilerContext
 } from './context'
 import type { LocaleOptions } from './fallbacker'
+import type { StaticMessage } from './symbols'
 import type { Path, PathValue } from './resolver'
 import type {
   FallbackLocale,
@@ -760,19 +762,30 @@ export function translate<
     return format as MessageFunctionReturn<Message>
   }
 
+  // a static message is its own translation, it only needs a message context when a processor has to see it
+  const staticMessage =
+    context.processor == null
+      ? (msg as StaticMessage)[StaticMessageSymbol]
+      : undefined
+
   // evaluate message with context
-  const ctxOptions = getMessageContextOptions(
-    context,
-    targetLocale!,
-    message,
-    options,
-    escapeParameter
-  )
-  const msgContext = createMessageContext<Message>(ctxOptions)
+  const msgContext =
+    staticMessage === undefined
+      ? createMessageContext<Message>(
+          getMessageContextOptions(
+            context,
+            targetLocale!,
+            message,
+            options,
+            escapeParameter
+          )
+        )
+      : undefined
   const messaged = evaluateMessage(
     context,
     msg as MessageFunction<Message>,
-    msgContext
+    msgContext,
+    staticMessage
   )
 
   // if use post translation option, proceed it with handler
@@ -1051,7 +1064,8 @@ function compileMessageFormat<Messages, Message>(
 function evaluateMessage<Messages, Message>(
   context: CoreContext<Message, Messages>,
   msg: MessageFunction<Message>,
-  msgCtx: MessageContext<Message>
+  msgCtx: MessageContext<Message> | undefined,
+  staticMessage: string | undefined
 ): MessageFunctionReturn<Message> {
   // for vue-devtools timeline event
   const emitter = __DEV__
@@ -1067,7 +1081,9 @@ function evaluateMessage<Messages, Message>(
     mark && mark(startTag)
   }
 
-  const messaged = msg(msgCtx)
+  const messaged = msgCtx
+    ? msg(msgCtx)
+    : (staticMessage as MessageFunctionReturn<Message>)
 
   // for vue-devtools timeline event
   if (__DEV__ && inBrowser && emitter) {

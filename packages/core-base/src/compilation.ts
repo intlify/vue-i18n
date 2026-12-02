@@ -1,20 +1,24 @@
 import {
   baseCompile as baseCompileCore,
   defaultOnError,
-  detectHtmlTag
+  detectHtmlTag,
+  NodeTypes
 } from '@intlify/message-compiler'
 import { create, format, isBoolean, isString, warn } from '@intlify/shared'
-import { isMessageAST } from './ast'
+import { isMessageAST, resolveBody, resolveStatic, resolveType } from './ast'
 import { format as formatMessage } from './format'
+import { StaticMessageSymbol } from './symbols'
 
 import type {
   CompileError,
   CompileOptions,
   CompilerResult,
+  MessageNode,
   ResourceNode
 } from '@intlify/message-compiler'
 import type { MessageCompilerContext } from './context'
 import type { MessageFunction, MessageFunctions } from './runtime'
+import type { StaticMessage } from './symbols'
 
 const WARN_MESSAGE = `Detected HTML in '{source}' message. Recommend not using HTML messages to avoid XSS.`
 
@@ -35,6 +39,21 @@ let sourceCompileCache = new Map<string, MessageFunction<any>>()
 export function clearCompileCache(): void {
   compileCache = create() as CompileCache
   sourceCompileCache = new Map()
+}
+
+// `translate` returns the text of a message without placeholders, plurals or linked messages as is
+function markStaticMessage<Message>(
+  msg: MessageFunction<Message>,
+  ast: ResourceNode
+): MessageFunction<Message> {
+  const body = resolveBody(ast)
+  if (body != null && resolveType(body) !== NodeTypes.Plural) {
+    const text = resolveStatic(body as MessageNode)
+    if (isString(text)) {
+      ;(msg as StaticMessage)[StaticMessageSymbol] = text
+    }
+  }
+  return msg
 }
 
 function baseCompile(
@@ -94,7 +113,7 @@ export function compile<
 
     // if occurred compile error, don't cache
     if (!detectError) {
-      sourceCompileCache.set(message, msg)
+      sourceCompileCache.set(message, markStaticMessage(msg, ast))
     }
     return msg
   } else {
@@ -117,7 +136,8 @@ export function compile<
         return cached
       }
       // compose message function from message (AST)
-      return (compileCache[cacheKey] = formatMessage<Message>(
+      return (compileCache[cacheKey] = markStaticMessage(
+        formatMessage<Message>(message as unknown as ResourceNode),
         message as unknown as ResourceNode
       ))
     } else {
