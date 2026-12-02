@@ -120,7 +120,7 @@
     "oxc-minify": "^0.161.0",
     "oxc-parser": "^0.160.0",
     "oxc-transform": "^0.160.0",
-    "oxfmt": "^0.80.0",
+    "oxfmt": "^0.81.0",
     "oxlint": "^1.49.0",
     "oxlint-tsgolint": "^7.0.0",
     "picocolors": "^1.1.1",
