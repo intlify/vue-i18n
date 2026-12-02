@@ -6,7 +6,11 @@ import { createEmitter } from '@intlify/shared'
 import { createCoreContext, translate } from '../src'
 import { compile } from '../src/compilation'
 
-import type { IntlifyDevToolsEmitterHooks } from '@intlify/devtools-types'
+import type {
+  IntlifyDevToolsEmitterHooks,
+  VueDevToolsEmitterEvents
+} from '@intlify/devtools-types'
+import type { WildcardEventHandler } from '@intlify/shared'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -56,4 +60,40 @@ test('measures translation timeline with devtools emitter', () => {
   expect(events).toContain('message-resolve')
   expect(events).toContain('message-compilation')
   expect(events).toContain('message-evaluation')
+})
+
+test('groups the timeline events by the key of messages with the same source', () => {
+  let timestamp = 0
+  vi.spyOn(window.performance, 'now').mockImplementation(() => ++timestamp)
+  const emitter = createEmitter<VueDevToolsEmitterEvents>()
+  const groups: [keyof VueDevToolsEmitterEvents, string | undefined][] = []
+  const onEvent: WildcardEventHandler<VueDevToolsEmitterEvents> = (
+    event,
+    payload
+  ) => {
+    groups.push([event, payload?.groupId])
+  }
+  emitter.on('*', onEvent)
+
+  const ctx = createCoreContext({
+    locale: 'en',
+    messageCompiler: compile,
+    messages: {
+      en: { hello: 'Hello!', greeting: 'Hello!' }
+    },
+    __v_emitter: emitter
+  })
+
+  translate(ctx, 'hello')
+  translate(ctx, 'greeting')
+  translate(ctx, 'hello')
+
+  expect(groups.filter(([event]) => event !== 'message-resolve')).toEqual([
+    ['message-compilation', 'translate:hello'],
+    ['message-evaluation', 'translate:hello'],
+    ['message-compilation', 'translate:greeting'],
+    ['message-evaluation', 'translate:greeting'],
+    ['message-compilation', 'translate:hello'],
+    ['message-evaluation', 'translate:hello']
+  ])
 })
