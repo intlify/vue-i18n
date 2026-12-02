@@ -1608,6 +1608,82 @@ describe('AST passing', () => {
   })
 })
 
+describe('static messages', () => {
+  // optimized like the messages of a production build, the cache key keeps the compiled message
+  const compileStatic = (source: string) =>
+    baseCompile(source, {
+      jit: true,
+      location: false,
+      onCacheKey: source => `static:${source}`
+    }).ast
+
+  test('are translated without a message context', () => {
+    const ctx = context({
+      locale: 'en',
+      messages: {
+        en: { hi: compileStatic('hi kazupon !'), linked: compileStatic('@:hi') }
+      }
+    })
+    expect(translate(ctx, 'hi')).toEqual('hi kazupon !')
+    expect(translate(ctx, 'hi', 2)).toEqual('hi kazupon !')
+    expect(translate(ctx, 'hi', { name: 'dio' })).toEqual('hi kazupon !')
+    expect(translate(ctx, 'hi', ['dio'], { locale: 'en' })).toEqual('hi kazupon !')
+    expect(translate(ctx, 'linked')).toEqual('hi kazupon !')
+  })
+
+  test('are passed to the processor', () => {
+    const ctx = context<VNode>({
+      locale: 'en',
+      messages: {
+        en: { hi: compileStatic('hi kazupon !') }
+      }
+    })
+    ctx.processor = {
+      normalize: (values: MessageType<string | VNode>[]) =>
+        values.map(val => (shared.isString(val) ? createTextNode(val) : val)),
+      interpolate: (val: unknown) => val as VNode,
+      type: 'vnode'
+    } as MessageProcessor<VNode>
+    expect(
+      // @ts-ignore -- deep type instantiation with any context
+      translate<typeof ctx, string, PickupKeys<typeof ctx.messages>, VNode>(ctx, 'hi')
+    ).toEqual([{ __v_isVNode: true, children: 'hi kazupon !' }])
+  })
+
+  test('are passed to postTranslation', () => {
+    const ctx = context({
+      locale: 'en',
+      postTranslation: (str: MessageFunctionReturn<string>, key: string) => `${key}: ${str.trim()}`,
+      messages: {
+        en: { hi: compileStatic(' hi kazupon ! ') }
+      }
+    })
+    expect(translate(ctx, 'hi')).toEqual('hi: hi kazupon !')
+  })
+
+  test('are sanitized with escapeParameter', () => {
+    const ctx = context({
+      locale: 'en',
+      warnHtmlMessage: false,
+      escapeParameter: true,
+      messages: {
+        en: { hi: compileStatic('<img src=x onerror="alert(1)">') }
+      }
+    })
+    expect(translate(ctx, 'hi')).toEqual('<img src=x &#111;nerror="alert(1)">')
+  })
+
+  test('are empty for an empty message', () => {
+    const ctx = context({
+      locale: 'en',
+      messages: {
+        en: { empty: compileStatic('') }
+      }
+    })
+    expect(translate(ctx, 'empty')).toEqual('')
+  })
+})
+
 test('locale detector', () => {
   const locale = vi.fn().mockImplementation(() => 'en')
   const ctx = context({
