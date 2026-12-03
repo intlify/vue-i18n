@@ -747,6 +747,28 @@ describe('escapeParameter', () => {
     )
   })
 
+  test('key only', () => {
+    const ctx = context({
+      locale: 'en',
+      warnHtmlMessage: false,
+      escapeParameter: true,
+      messages: {
+        en: {
+          hello: 'hello, {name}!',
+          linked: '@:hello'
+        }
+      }
+    })
+
+    expect(translate(ctx, 'hello')).toEqual('hello, !')
+    expect(translate(ctx, 'linked')).toEqual('hello, !')
+    // the values of another call are not kept
+    expect(translate(ctx, 'hello', { name: '<b>kazupon</b>' })).toEqual(
+      'hello, &lt;b&gt;kazupon&lt;&#x2F;b&gt;!'
+    )
+    expect(translate(ctx, 'hello')).toEqual('hello, !')
+  })
+
   test('override with params', () => {
     const ctx = context({
       locale: 'en',

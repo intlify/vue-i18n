@@ -70,6 +70,8 @@ import type {
 } from './types'
 
 const NOOP_MESSAGE_FUNCTION = () => ''
+// the options of a call with a key only are never written to, so every such call shares these
+const EMPTY_OPTIONS = Object.freeze(create()) as TranslateOptions
 
 export const isMessageFunction = <T>(val: unknown): val is MessageFunction<T> =>
   isFunction(val)
@@ -1113,7 +1115,6 @@ export function parseTranslateArgs<Message = string>(
   ...args: unknown[]
 ): [Path | MessageFunction<Message> | ResourceNode, TranslateOptions] {
   const [arg1, arg2, arg3] = args
-  const options = create() as TranslateOptions
 
   if (
     !isString(arg1) &&
@@ -1131,6 +1132,11 @@ export function parseTranslateArgs<Message = string>(
       ? (arg1 as MessageFunction<Message>)
       : arg1
 
+  if (arg2 === undefined && arg3 === undefined) {
+    return [key, EMPTY_OPTIONS]
+  }
+
+  const options = create() as TranslateOptions
   if (isNumber(arg2)) {
     options.plural = arg2
   } else if (isString(arg2)) {
