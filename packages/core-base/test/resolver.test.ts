@@ -136,6 +136,23 @@ describe('resolveValue', () => {
     expect(resolveValue(ast, 'product')).toEqual(ast.product)
     expect(resolveValue(ast, 'product.type')).toEqual(null)
     expect(resolveValue(ast, 'product.test.type')).toEqual(null)
+    // mangled AST node keys
+    expect(
+      resolveValue(
+        { product: { t: 0, b: { t: 2, s: 'Product' } } },
+        'product.b.s'
+      )
+    ).toEqual(null)
+    // AST node keys of an object that is not an AST
+    expect(resolveValue({ form: { type: 'text' } }, 'form.type')).toEqual(
+      'text'
+    )
+    expect(
+      resolveValue({ form: { body: { static: 'hi' } } }, 'form.body.static')
+    ).toEqual('hi')
+    expect(resolveValue({ type: { name: 'text' } }, 'type.name')).toEqual(
+      'text'
+    )
   })
 })
 

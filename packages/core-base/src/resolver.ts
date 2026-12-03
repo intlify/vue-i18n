@@ -287,8 +287,14 @@ export type PathValue =
 /** @VueI18nGeneral */
 export type MessageResolver = (obj: unknown, path: Path) => PathValue
 
+type ParsedPath = {
+  keys: string[]
+  // whether a key can name a prop of an intlify message format AST node
+  ast: boolean
+}
+
 // path token cache
-const cache = new Map<Path, string[]>()
+const cache = new Map<Path, ParsedPath>()
 
 /**
  * key-value message resolver
@@ -331,8 +337,9 @@ export function resolveValue(obj: unknown, path: Path): PathValue {
   // parse path
   let hit = cache.get(path)
   if (!hit) {
-    hit = parse(path)
-    if (hit) {
+    const keys = parse(path)
+    if (keys) {
+      hit = { keys, ast: keys.some(key => AST_NODE_PROPS_KEYS.includes(key)) }
       cache.set(path, hit)
     }
   }
@@ -343,19 +350,20 @@ export function resolveValue(obj: unknown, path: Path): PathValue {
   }
 
   // resolve path value
-  const len = hit.length
+  const { keys, ast } = hit
+  const len = keys.length
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- for generic object
   let last: any = obj
   let i = 0
   while (i < len) {
-    const key = hit[i]
+    const key = keys[i]
     /**
      * NOTE:
      * if `key` is intlify message format AST node key and `last` is intlify message format AST, skip it.
      * because the AST node is not a key-value structure.
      */
-    if (AST_NODE_PROPS_KEYS.includes(key) && isMessageAST(last)) {
+    if (ast && AST_NODE_PROPS_KEYS.includes(key) && isMessageAST(last)) {
       return null
     }
     if (!isObject(last)) {
