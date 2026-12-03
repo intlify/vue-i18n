@@ -69,7 +69,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 24
+          node-version: 26
           registry-url: https://registry.npmjs.org
           # This job publishes to npm, so install from a clean state, not from a cache that other runs can write.
           package-manager-cache: false
