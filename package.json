@@ -135,7 +135,7 @@
     "vitepress-api-references": "^0.6.0",
     "vitepress-plugin-llms": "^1.11.0",
     "vitest": "^5.0.0",
-    "vue": "3.5.46",
+    "vue": "3.5.47",
     "vue-i18n": "workspace:*"
   },
   "pnpm": {
