@@ -163,7 +163,7 @@
   "packageManager": "pnpm@10.33.2",
   "pnpm": {
     "overrides": {
-      "vue": "3.6.0-rc.17",
+      "vue": "3.6.0-rc.18",
       "vite": "^6.4.6"
     },
     "onlyBuiltDependencies": [
