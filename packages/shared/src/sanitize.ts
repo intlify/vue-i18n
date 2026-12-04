@@ -301,6 +301,22 @@ function openElement(
   const top = stack[stack.length - 1]
   if (isForeignContext(top, name)) {
     if (!isBreakout(name, attributes)) {
+      // the encoding as browsers read it in the result, where the value is written escaped
+      const encoding =
+        top!.namespace === MATHML && name === 'annotation-xml'
+          ? sanitizeAttributeValue(
+              'encoding',
+              attributes.get('encoding') || ''
+            ).replace(
+              numericCharacterReferencePattern,
+              decodeNumericCharacterReference
+            )
+          : ''
+      if (encoding.includes('&')) {
+        // browsers also decode named character references (`&sol;` is `/`, `&amp;` is `&`), so an encoding
+        // with one may be HTML to them or not: the start tag becomes text
+        return
+      }
       if (!selfClosing) {
         stack.push({
           name,
@@ -309,13 +325,7 @@ function openElement(
             top!.namespace === SVG
               ? svgIntegrationPattern.test(name)
               : mathmlIntegrationPattern.test(name) ||
-                (name === 'annotation-xml' &&
-                  htmlEncodingPattern.test(
-                    (attributes.get('encoding') || '').replace(
-                      numericCharacterReferencePattern,
-                      decodeNumericCharacterReference
-                    )
-                  )),
+                htmlEncodingPattern.test(encoding),
           part
         })
       }

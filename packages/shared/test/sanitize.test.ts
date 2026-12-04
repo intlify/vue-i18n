@@ -831,6 +831,55 @@ describe('sanitizeTranslatedHtml: elements left open', () => {
     }
   )
 
+  test('read the encoding of annotation-xml with numeric character references as browsers do', () => {
+    const html =
+      '<math><annotation-xml encoding="text&#x2F;html"><div>x</div></annotation-xml></math>'
+    expect(sanitizeTranslatedHtml(html)).toBe(html)
+    expect(JSDOM.fragment(html).querySelector('div')?.namespaceURI).toBe(
+      HTML_NAMESPACE
+    )
+  })
+
+  test.each([
+    ['text&sol;html', '<math><annotation-xml encoding="text&sol;html">'],
+    [
+      'application&sol;xhtml&plus;xml',
+      '<math><annotation-xml encoding="application&sol;xhtml&plus;xml">'
+    ],
+    ['unquoted', '<math><annotation-xml encoding=text&sol;html>']
+  ])(
+    'turn annotation-xml into text when its encoding has named character references: %s',
+    (_, start) => {
+      // browsers decode named character references in the encoding too (`&sol;` is `/`), and read the
+      // content of such an annotation-xml with the HTML rules
+      const html = `${start}<style/>a</style><!--</style><img src=x onerror=alert(1)>--></annotation-xml></math>`
+      vi.mocked(warn).mockClear()
+      const result = sanitizeTranslatedHtml(html)
+      expect(attributeNamesOf(result)).not.toContain('onerror')
+      expect(JSDOM.fragment(result).querySelector('img')).toBeNull()
+      expect(result.startsWith('<math>&lt;annotation-xml')).toBe(true)
+      expect(warn).toHaveBeenCalled()
+    }
+  )
+
+  test.each([
+    ['without `;`', 'text&#x2Fhtml'],
+    ['with leading zeros', 'text&#0000047;html'],
+    ['in xhtml', 'application&#x2F;xhtml&#43xml']
+  ])(
+    'turn annotation-xml into text when the numeric character references of its encoding are written escaped: %s',
+    (_, encoding) => {
+      // the `&` of such a reference is written as `&amp;`, and browsers do not read the encoding as HTML
+      const html = `<math><annotation-xml encoding="${encoding}"><x><svg><mi><style/>a</style><!--</style><img src=x onerror=alert(1)>--></mi></svg></x></annotation-xml></math>`
+      vi.mocked(warn).mockClear()
+      const result = sanitizeTranslatedHtml(html)
+      expect(attributeNamesOf(result)).not.toContain('onerror')
+      expect(JSDOM.fragment(result).querySelector('img')).toBeNull()
+      expect(result.startsWith('<math>&lt;annotation-xml')).toBe(true)
+      expect(warn).toHaveBeenCalled()
+    }
+  )
+
   test('warn in development when elements are not closed', () => {
     vi.mocked(warn).mockClear()
     sanitizeTranslatedHtml('<b>bold')
@@ -1050,6 +1099,8 @@ describe('sanitizeTranslatedHtml: compare with the HTML parser', () => {
     '<mglyph>',
     '<annotation-xml>',
     '<annotation-xml encoding="text/html">',
+    '<annotation-xml encoding="text&sol;html">',
+    '<annotation-xml encoding="text&#x2Fhtml">',
     '</annotation-xml>',
     '<desc>',
     '</desc>',
