@@ -1186,6 +1186,55 @@ describe('#2156', () => {
     expect(i18n.global.t('product.type')).toEqual('Product type')
     expect(i18n.global.t('product.test.type')).toEqual('Product test type')
   })
+
+  // a message AST compiled with `location`, as `@intlify/unplugin-vue-i18n` does in development,
+  // has `start`, `end` and `loc`. a flat key with these names does not go into the message AST
+  describe('flat keys named after the locations of a message AST', () => {
+    const toAST = (message: string) => baseCompile(message, { jit: true, location: true }).ast
+
+    test('flatJson: false', () => {
+      const i18n = createI18n({
+        locale: 'en',
+        messages: {
+          en: {
+            product: toAST('Product'),
+            'product.start': toAST('Product start'),
+            'product.end': toAST('Product end'),
+            'product.loc.source': toAST('Product source'),
+            linked: toAST('@:product.start')
+          }
+        }
+      })
+      expect(i18n.global.t('product')).toEqual('Product')
+      expect(i18n.global.t('product.start')).toEqual('Product start')
+      expect(i18n.global.t('product.end')).toEqual('Product end')
+      expect(i18n.global.t('product.loc.source')).toEqual('Product source')
+      expect(i18n.global.t('linked')).toEqual('Product start')
+      expect(i18n.global.te('product.start')).toEqual(true)
+      expect(i18n.global.rt(i18n.global.tm('product.start'))).toEqual('Product start')
+    })
+
+    test('flatJson: true', () => {
+      const i18n = createI18n({
+        locale: 'en',
+        flatJson: true,
+        messages: {
+          en: {
+            product: toAST('Product'),
+            'product.start': toAST('Product start'),
+            'product.loc.source': toAST('Product source')
+          }
+        }
+      })
+      expect(i18n.global.t('product')).toEqual('Product')
+      expect(i18n.global.t('product.start')).toEqual('Product start')
+      expect(i18n.global.t('product.loc.source')).toEqual('Product source')
+      // the locations of the message AST are kept
+      const product = (i18n.global.getLocaleMessage('en') as any).product
+      expect(product.start).toEqual(0)
+      expect(product.loc.source).toEqual('Product')
+    })
+  })
 })
 
 describe('intlify/bundle-tools#498', () => {

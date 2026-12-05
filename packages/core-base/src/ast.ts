@@ -111,7 +111,13 @@ export const AST_NODE_PROPS_KEYS: string[] = [
   ...PROPS_KEY,
   ...PROPS_MODIFIER,
   ...PROPS_VALUE,
-  ...PROPS_TYPE
+  ...PROPS_TYPE,
+  // the props that a message AST can have besides those for the evaluation: the locations of an AST
+  // compiled with `location` (such as in development), and the key to cache the compiled message
+  'start',
+  'end',
+  'loc',
+  'cacheKey'
 ]
 
 export function createUnhandleNodeError(type: NodeTypes): Error {
