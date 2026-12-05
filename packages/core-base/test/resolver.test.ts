@@ -170,6 +170,10 @@ describe('resolveValue', () => {
     expect(resolveValue({ type: { name: 'text' } }, 'type.name')).toEqual(
       'text'
     )
+    // an AST node key in the middle of a path, followed by a key that is not one
+    const product = { type: 0, body: { type: 2, static: 'Product', x: 'x' } }
+    expect(resolveValue({ product }, 'product.body.x')).toEqual(null)
+    expect(resolveValue(product, 'body.x')).toEqual(null)
   })
 })
 
