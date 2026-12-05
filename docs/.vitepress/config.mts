@@ -200,6 +200,10 @@ function sidebarGuide() {
         {
           text: 'Petite Vue I18n',
           link: '/guide/advanced/lite'
+        },
+        {
+          text: 'Using @intlify/core',
+          link: '/guide/advanced/core'
         }
       ]
     },
