@@ -1,6 +1,10 @@
 import { getOwn, isFunction, isObject } from '@intlify/shared'
 import { AST_NODE_PROPS_KEYS, isMessageAST } from './ast'
 
+// `resolveValue()` checks every key of a path against the AST prop keys,
+// and a Set is much faster for it than `Array.prototype.includes()`
+const AST_NODE_PROPS_KEY_SET = /* @__PURE__ */ new Set(AST_NODE_PROPS_KEYS)
+
 /** @VueI18nGeneral */
 export type Path = string
 
@@ -355,7 +359,7 @@ export function resolveValue(obj: unknown, path: Path): PathValue {
      * if `key` is intlify message format AST node key and `last` is intlify message format AST, skip it.
      * because the AST node is not a key-value structure.
      */
-    if (AST_NODE_PROPS_KEYS.includes(key) && isMessageAST(last)) {
+    if (AST_NODE_PROPS_KEY_SET.has(key) && isMessageAST(last)) {
       return null
     }
     if (!isObject(last)) {
