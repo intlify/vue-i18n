@@ -35,10 +35,24 @@ let compileCache = create() as CompileCache
 // keyed by the message source itself, a key derived from it has to be built and hashed again on every lookup
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let sourceCompileCache = new Map<string, MessageFunction<any>>()
+// a message that is its own key (`translate` passes a default message, such as
+// the key with `fallbackFormat`, and a message of `rt()` so) can come from
+// outside, such as a request, so keep such messages in another cache within
+// these limits. the order of insertion is kept in an array, so that the oldest
+// one can be deleted without iterating the Map
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let ownKeyCompileCache = new Map<string, MessageFunction<any>>()
+let ownKeySources: string[] = []
+let ownKeySourceIndex = 0
+const MAX_OWN_KEY_CACHE_SIZE = 10000
+const MAX_OWN_KEY_SOURCE_LENGTH = 256
 
 export function clearCompileCache(): void {
   compileCache = create() as CompileCache
   sourceCompileCache = new Map()
+  ownKeyCompileCache = new Map()
+  ownKeySources = []
+  ownKeySourceIndex = 0
 }
 
 // `translate` returns the text of a message without placeholders, plurals or linked messages as is
@@ -96,7 +110,9 @@ export function compile<
     __DEV__ && checkHtmlMessage(message, warnHtmlMessage)
 
     // check caches
-    const cached = sourceCompileCache.get(message)
+    const ownKey = context.key === message
+    const cache = ownKey ? ownKeyCompileCache : sourceCompileCache
+    const cached = cache.get(message)
     if (cached) {
       return cached
     }
@@ -113,7 +129,19 @@ export function compile<
 
     // if occurred compile error, don't cache
     if (!detectError) {
-      sourceCompileCache.set(message, markStaticMessage(msg, ast))
+      const compiled = markStaticMessage(msg, ast)
+      if (!ownKey) {
+        sourceCompileCache.set(message, compiled)
+      } else if (message.length <= MAX_OWN_KEY_SOURCE_LENGTH) {
+        // when the cache is full, delete the oldest message
+        const oldest = ownKeySources[ownKeySourceIndex]
+        if (oldest !== undefined) {
+          ownKeyCompileCache.delete(oldest)
+        }
+        ownKeyCompileCache.set(message, compiled)
+        ownKeySources[ownKeySourceIndex] = message
+        ownKeySourceIndex = (ownKeySourceIndex + 1) % MAX_OWN_KEY_CACHE_SIZE
+      }
     }
     return msg
   } else {
