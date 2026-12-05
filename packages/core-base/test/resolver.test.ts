@@ -88,6 +88,11 @@ test('parse', () => {
   expect(parse('👨‍👩‍👧‍👦')).toEqual(['👨‍👩‍👧‍👦'])
   expect(parse('💁🏽‍♀️')).toEqual(['💁🏽‍♀️'])
   expect(parse('🌐.🌐')).toEqual(['🌐', '🌐'])
+  // long identifiers
+  const long = 'abcdefghijklmnopqrstuvwxyz'.repeat(40)
+  expect(parse(`${long}.${long}`)).toEqual([long, long])
+  expect(parse(`${long}[0].${long}`)).toEqual([long, '0', long])
+  expect(parse(`\t${long}\t.\t${long}\t`)).toEqual([long, long])
 })
 
 describe('resolveValue', () => {
@@ -174,6 +179,38 @@ describe('resolveValue', () => {
     const product = { type: 0, body: { type: 2, static: 'Product', x: 'x' } }
     expect(resolveValue({ product }, 'product.body.x')).toEqual(null)
     expect(resolveValue(product, 'body.x')).toEqual(null)
+  })
+
+  test('path cache', () => {
+    const messages = { cache: { 0: 'zero', 1: 'one' } }
+    const set = vi.spyOn(Map.prototype, 'set')
+    const del = vi.spyOn(Map.prototype, 'delete')
+    try {
+      expect(resolveValue(messages, 'cache.0')).toEqual('zero')
+      expect(set).toHaveBeenCalledWith('cache.0', expect.anything())
+
+      // a path of up to 1000 chars is cached, and a longer path is not
+      const path1000 = `cache.${'x'.repeat(1000 - 'cache.'.length)}`
+      expect(resolveValue(messages, path1000)).toEqual(null)
+      expect(set).toHaveBeenCalledWith(path1000, expect.anything())
+      const path1001 = `cache.${'x'.repeat(1001 - 'cache.'.length)}`
+      expect(resolveValue(messages, path1001)).toEqual(null)
+      expect(set).not.toHaveBeenCalledWith(path1001, expect.anything())
+
+      // after 10000 other paths, the oldest paths are deleted, and they still resolve
+      for (let i = 0; i < 10000; i++) {
+        resolveValue(messages, `cache.${i + 2}`)
+      }
+      expect(del).toHaveBeenCalledWith('cache.0')
+      expect(del).toHaveBeenCalledWith(path1000)
+      expect(del).not.toHaveBeenCalledWith('cache.2')
+
+      expect(resolveValue(messages, 'cache.0')).toEqual('zero')
+      expect(resolveValue(messages, 'cache.1')).toEqual('one')
+    } finally {
+      set.mockRestore()
+      del.mockRestore()
+    }
   })
 })
 
