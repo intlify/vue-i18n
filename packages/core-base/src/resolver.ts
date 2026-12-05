@@ -184,6 +184,8 @@ export function parse(path: Path): string[] | undefined {
   let transition: PathState
   let action: Function
   let typeMap: PathStateMachine
+  // the index of the first char of the current identifier
+  let identStart = 0
   const actions = [] as Function[]
 
   actions[Actions.APPEND] = (): void => {
@@ -255,13 +257,23 @@ export function parse(path: Path): string[] | undefined {
       return
     }
 
+    const lastMode = mode
     mode = transition[0]
+    if (mode === States.IN_IDENT && lastMode !== States.IN_IDENT) {
+      identStart = index
+    }
     if (transition[1] !== undefined) {
       action = actions[transition[1]]
       if (action) {
         newChar = c
         if (action() === false) {
           return
+        }
+        // the identifier is built char by char, and a JS engine can keep such a string as many
+        // small pieces (in V8, about 30 bytes for each char). keep a slice of the path instead, so
+        // that a long key in the path cache does not take much more memory than the path
+        if (transition[1] === Actions.PUSH && lastMode === States.IN_IDENT) {
+          keys[keys.length - 1] = path.slice(identStart, index)
         }
       }
     }
@@ -291,8 +303,15 @@ type ParsedPath = {
   ast: boolean
 }
 
-// path token cache
+// path token cache. it is shared by all the apps in the process, and a path can come from outside
+// (e.g. `t(`product.${id}`)` with the id of a request), so keep it within these limits
 const cache = new Map<Path, ParsedPath>()
+const MAX_CACHE_SIZE = 10000
+const MAX_CACHED_PATH_LENGTH = 1000
+// the cached paths in the order of insertion, so that the oldest one can be deleted without
+// iterating the Map, which gets slow when it has many deleted entries
+const cachedPaths: Path[] = []
+let cachedPathIndex = 0
 
 /**
  * key-value message resolver
@@ -337,7 +356,16 @@ export function resolveValue(obj: unknown, path: Path): PathValue {
     const keys = parse(path)
     if (keys) {
       hit = { keys, ast: keys.some(key => AST_NODE_PROPS_KEY_SET.has(key)) }
-      cache.set(path, hit)
+      if (path.length <= MAX_CACHED_PATH_LENGTH) {
+        // when the cache is full, delete the oldest path
+        const oldest = cachedPaths[cachedPathIndex]
+        if (oldest !== undefined) {
+          cache.delete(oldest)
+        }
+        cache.set(path, hit)
+        cachedPaths[cachedPathIndex] = path
+        cachedPathIndex = (cachedPathIndex + 1) % MAX_CACHE_SIZE
+      }
     }
   }
 
