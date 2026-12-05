@@ -752,6 +752,23 @@ describe('getMissingHandler / setMissingHandler', () => {
     const { getMissingHandler } = createComposer({ missing })
     expect(getMissingHandler()).toEqual(missing)
   })
+
+  test('reset with null', () => {
+    const missing = vi.fn()
+    const { t, getMissingHandler, setMissingHandler } = createComposer({
+      locale: 'en',
+      missing,
+      missingWarn: false,
+      fallbackWarn: false
+    })
+    t('foo')
+    expect(missing).toHaveBeenCalledTimes(1)
+
+    setMissingHandler(null)
+    expect(getMissingHandler()).toEqual(null)
+    t('bar')
+    expect(missing).toHaveBeenCalledTimes(1)
+  })
 })
 
 const ErrorCodes = {

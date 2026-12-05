@@ -2233,9 +2233,7 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
 
   // setMissingHandler
   function setMissingHandler(handler: MissingHandler | null): void {
-    if (handler !== null) {
-      _runtimeMissing = defineCoreMissingHandler(handler)
-    }
+    _runtimeMissing = handler !== null ? defineCoreMissingHandler(handler) : null
     _missing = handler
     _context.missing = _runtimeMissing
   }
