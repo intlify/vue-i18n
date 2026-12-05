@@ -657,6 +657,7 @@ export function translate<Context extends CoreContext<Message, {}, {}, {}>, Mess
 
     if (enableDefaultMsg) {
       format = defaultMsgOrKey
+      // the default message is passed as its own key (see `compile()`)
       cacheBaseKey = format as Path | MessageFunction<Message>
     }
   }
