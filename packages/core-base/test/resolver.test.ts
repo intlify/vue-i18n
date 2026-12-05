@@ -171,6 +171,16 @@ describe('resolveValue', () => {
     expect(resolveValue(ast, 'product')).toEqual(ast.product)
     expect(resolveValue(ast, 'product.type')).toEqual(null)
     expect(resolveValue(ast, 'product.test.type')).toEqual(null)
+    // the locations of a message AST compiled with `location`, and `cacheKey`
+    expect(resolveValue(ast, 'product.start')).toEqual(null)
+    expect(resolveValue(ast, 'product.end')).toEqual(null)
+    expect(resolveValue(ast, 'product.loc.source')).toEqual(null)
+    expect(
+      resolveValue({ product: { ...ast.product, cacheKey: 'product' } }, 'product.cacheKey')
+    ).toEqual(null)
+    // keys with these names in an object that is not a message AST
+    expect(resolveValue({ range: { start: 'Start', loc: 'Loc' } }, 'range.start')).toEqual('Start')
+    expect(resolveValue({ range: { start: 'Start', loc: 'Loc' } }, 'range.loc')).toEqual('Loc')
   })
 })
 
