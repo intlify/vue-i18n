@@ -719,6 +719,7 @@ export function translate<
   if (!resolvedMessage && !isMessageFormat<Message>(format)) {
     if (enableDefaultMsg) {
       format = defaultMsgOrKey
+      // the default message is passed as its own key (see `compile()`)
       cacheBaseKey = format as Path | MessageFunction<Message>
     }
   }

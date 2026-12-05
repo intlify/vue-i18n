@@ -138,6 +138,42 @@ describe('compile', () => {
       expect(compile('hello {name}!', DEFAULT_CONTEXT)).toBe(compiled)
     })
 
+    test('keeps the messages that are their own key within limits', () => {
+      // a default message, such as the key with `fallbackFormat`, and a message of `rt()`
+      const ownKey = (source: string) => ({ locale: 'en', key: source })
+      const set = vi.spyOn(Map.prototype, 'set')
+      const del = vi.spyOn(Map.prototype, 'delete')
+      try {
+        const normal = compile('hello {name}!', DEFAULT_CONTEXT)
+        const first = compile('own 0 {name}', ownKey('own 0 {name}'))
+        expect(compile('own 0 {name}', ownKey('own 0 {name}'))).toBe(first)
+
+        // a source of up to 256 chars is cached, and a longer one is not
+        const source256 = 'x'.repeat(256)
+        compile(source256, ownKey(source256))
+        expect(set).toHaveBeenCalledWith(source256, expect.anything())
+        const source257 = 'x'.repeat(257)
+        compile(source257, ownKey(source257))
+        expect(set).not.toHaveBeenCalledWith(source257, expect.anything())
+
+        // after 10000 other ones, the oldest ones are deleted, and compiled again
+        for (let i = 1; i <= 10000; i++) {
+          compile(`own ${i} {name}`, ownKey(`own ${i} {name}`))
+        }
+        expect(del).toHaveBeenCalledWith('own 0 {name}')
+        expect(del).toHaveBeenCalledWith(source256)
+        expect(del).not.toHaveBeenCalledWith('own 1 {name}')
+        expect(compile('own 0 {name}', ownKey('own 0 {name}'))).not.toBe(first)
+
+        // the other messages are cached as before
+        expect(del).not.toHaveBeenCalledWith('hello {name}!')
+        expect(compile('hello {name}!', DEFAULT_CONTEXT)).toBe(normal)
+      } finally {
+        set.mockRestore()
+        del.mockRestore()
+      }
+    })
+
     test('does not cache a message that fails to compile', () => {
       const onError = vi.fn<() => void>()
       const msg = compile('hello {name!', { ...DEFAULT_CONTEXT, onError })
