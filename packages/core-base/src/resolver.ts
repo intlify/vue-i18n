@@ -1,8 +1,9 @@
 import { getOwn, isFunction, isObject } from '@intlify/shared'
 import { AST_NODE_PROPS_KEYS, isMessageAST } from './ast'
 
-// `resolveValue()` checks every key of a path against the AST prop keys,
-// and a Set is much faster for it than `Array.prototype.includes()`
+// `resolveValue()` checks the keys of a path against the AST prop keys, and a Set is much faster
+// for it than `Array.prototype.includes()`. the `ast` flag of the path cache and the check in the
+// loop both use this Set, so that they always agree
 const AST_NODE_PROPS_KEY_SET = /* @__PURE__ */ new Set(AST_NODE_PROPS_KEYS)
 
 /** @VueI18nGeneral */
@@ -335,7 +336,7 @@ export function resolveValue(obj: unknown, path: Path): PathValue {
   if (!hit) {
     const keys = parse(path)
     if (keys) {
-      hit = { keys, ast: keys.some(key => AST_NODE_PROPS_KEYS.includes(key)) }
+      hit = { keys, ast: keys.some(key => AST_NODE_PROPS_KEY_SET.has(key)) }
       cache.set(path, hit)
     }
   }
