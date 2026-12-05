@@ -136,13 +136,12 @@ export function handleFlatJson(obj: unknown): unknown {
           hasStringValue = true
           break
         }
-        // NOTE: if the next object is a message AST and the next key is a message AST prop key,
-        // or `cacheKey` (the key to cache the compiled message), do not go into the message AST
+        // NOTE: if the next object is a message AST and the next key is a message AST prop key
+        // (including `cacheKey` and the locations), do not go into the message AST
         // and keep the flat key, so that the message AST is not broken
         if (
           isMessageAST(currentObj[subKeys[i]]) &&
-          (AST_NODE_PROPS_KEYS.includes(subKeys[i + 1]) ||
-            subKeys[i + 1] === 'cacheKey')
+          AST_NODE_PROPS_KEYS.includes(subKeys[i + 1])
         ) {
           hasStringValue = true
           break
