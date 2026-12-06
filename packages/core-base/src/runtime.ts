@@ -2,6 +2,7 @@ import { HelperNameMap } from '@intlify/message-compiler'
 import {
   assign,
   create,
+  escapeHtml,
   getOwn,
   isArray,
   isFunction,
@@ -132,6 +133,12 @@ export interface MessageContextOptions<T = string, N = {}> {
   pluralRules?: PluralizationRules
   messages?: MessageFunctions<T> | MessageResolveFunction<T> // TODO: need to design resolve message function?
   processor?: MessageProcessor<T>
+  /**
+   * Escape the strings of the named values when the message reads them (`escapeParameter`)
+   *
+   * @internal
+   */
+  escapeNamed?: boolean
 }
 
 export interface LinkedOptions {
@@ -358,6 +365,16 @@ function getPluralIndex<T, N>(options: MessageContextOptions<T, N>): number {
       : -1
 }
 
+// the own enumerable named values, with their strings escaped
+function escapeOwnValues(named: Record<string, unknown>): Record<string, unknown> {
+  const escaped = create() as Record<string, unknown>
+  for (const key of Object.keys(named)) {
+    const value = named[key]
+    escaped[key] = isString(value) ? escapeHtml(value) : value
+  }
+  return escaped
+}
+
 export function createMessageContext<T = string, N = {}>(
   options: MessageContextOptions<T, N> = {}
 ): MessageContext<T> {
@@ -410,10 +427,22 @@ export function createMessageContext<T = string, N = {}>(
   // `count` and `n` are the implicit named values of a plural call. supply the plural index for them,
   // without writing into the named values that the caller passed
   const hasPluralIndex = isNumber(options.pluralIndex)
+  // with escapeParameter, the own enumerable named values are escaped once, into a copy, which is also the
+  // values for custom message compilers. the other names, such as the getters of class instances, are read
+  // from the named values of the caller, and escaped, when the message reads them
+  const _escaped = options.escapeNamed ? escapeOwnValues(_named) : null
   const named = (key: string): unknown => {
-    // read only own properties for the names of Object.prototype properties, such as `toString`,
-    // so that the getters of class instances still work as named values
-    const value = isObjectPrototypeKey(key) ? getOwn(_named, key) : _named[key]
+    let value: unknown
+    if (_escaped && key in _escaped) {
+      value = _escaped[key]
+    } else {
+      // read only own properties for the names of Object.prototype properties, such as `toString`,
+      // so that the getters of class instances still work as named values
+      value = isObjectPrototypeKey(key) ? getOwn(_named, key) : _named[key]
+      if (_escaped && isString(value)) {
+        value = escapeHtml(value)
+      }
+    }
     return hasPluralIndex && value == null && (key === 'count' || key === 'n')
       ? options.pluralIndex
       : value
@@ -506,7 +535,7 @@ export function createMessageContext<T = string, N = {}>(
     [HelperNameMap.VALUES]: assign(
       create(),
       _list,
-      _named,
+      _escaped || _named,
       hasPluralIndex ? { count: named('count'), n: named('n') } : {}
     )
   }
