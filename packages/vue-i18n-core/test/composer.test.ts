@@ -2485,6 +2485,30 @@ describe('root', () => {
     expect(t('hello')).toEqual('hello!')
   })
 
+  test('linked messages of a local composer resolve in its own fallback locales first', () => {
+    const __root = createComposer({
+      locale: 'ja',
+      fallbackLocale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: {
+        ja: { hello: 'hello of root', root: 'root' },
+        en: {}
+      }
+    })
+    const composer = createComposer({
+      __root,
+      messages: {
+        ja: { fallback: '@:hello', dots: '@:flat.key', toRoot: '@:root' },
+        en: { hello: 'hello of local', 'flat.key': 'flat' }
+      }
+    })
+
+    expect(composer.t('fallback')).toEqual('hello of local')
+    expect(composer.t('dots')).toEqual('flat')
+    expect(composer.t('toRoot')).toEqual('root')
+  })
+
   test('d', () => {
     const __root = createComposer({
       locale: 'en-US',
