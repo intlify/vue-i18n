@@ -1616,6 +1616,31 @@ describe('tm', () => {
     expect(messages1).toEqual({ bar: { buz: 'hello' } })
   })
 
+  test('not fallback to global with fallbackRoot false', () => {
+    const __root = createComposer({
+      locale: 'en',
+      fallbackRoot: false,
+      messages: {
+        en: {
+          foo: {
+            bar: 'hello'
+          }
+        }
+      }
+    })
+    const child = createComposer({
+      locale: 'en',
+      messages: {
+        en: {}
+      },
+      __root
+    })
+
+    expect(child.tm('foo')).toEqual({})
+    child.fallbackRoot = true
+    expect(child.tm('foo')).toEqual({ bar: 'hello' })
+  })
+
   test('flat key containing dots', () => {
     const { t, tm } = createComposer({
       locale: 'ja',
