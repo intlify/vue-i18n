@@ -39,7 +39,9 @@ const srcdocPattern = /^srcdoc$/i
 // `<plaintext>` turns the rest of the page into text
 const dangerousElementPattern = /^(?:base|animate|set|script|plaintext)$/i
 // The content of these elements is text up to their end tag when they are HTML elements, and markup when
-// they are SVG or MathML elements. Their content is turned into text, so that it reads the same in both
+// they are SVG or MathML elements. Their content is turned into text, so that it reads the same in both.
+// A self-closing start tag (`<style/>`) is written without `/>`: `/>` closes an SVG or MathML element,
+// and HTML elements ignore it. With its end tag kept, the content ends at the same place in both
 const textContentElementPattern = /^(?:iframe|noembed|noframes|noscript|style|textarea|title|xmp)$/i
 // The rules of the HTML tokenizer for tags, comments, and the end of a tag that is not closed (`$`):
 // - `<` or `</`, and the tag name
@@ -147,6 +149,8 @@ interface Neutralized {
   element?: boolean
   unclosed?: boolean
   closed?: boolean
+  encoding?: boolean
+  selfClosing?: boolean
 }
 
 function escapeLessThan(text: string): string {
@@ -279,7 +283,8 @@ function openElement(
   parts: string[],
   name: string,
   attributes: Map<string, string>,
-  selfClosing: boolean
+  selfClosing: boolean,
+  neutralized: Neutralized
 ): string | undefined {
   // the start tag is written after the end tags
   const part = parts.length + 1
@@ -287,6 +292,20 @@ function openElement(
   const top = stack[stack.length - 1]
   if (isForeignContext(top, name)) {
     if (!isBreakout(name, attributes)) {
+      // the encoding as browsers read it in the result, where the value is written escaped
+      const encoding =
+        top!.namespace === MATHML && name === 'annotation-xml'
+          ? sanitizeAttributeValue('encoding', attributes.get('encoding') || '').replace(
+              numericCharacterReferencePattern,
+              decodeNumericCharacterReference
+            )
+          : ''
+      if (encoding.includes('&')) {
+        // browsers also decode named character references (`&sol;` is `/`, `&amp;` is `&`), so an encoding
+        // with one may be HTML to them or not: the start tag becomes text
+        neutralized.encoding = true
+        return
+      }
       if (!selfClosing) {
         stack.push({
           name,
@@ -294,14 +313,7 @@ function openElement(
           integration:
             top!.namespace === SVG
               ? svgIntegrationPattern.test(name)
-              : mathmlIntegrationPattern.test(name) ||
-                (name === 'annotation-xml' &&
-                  htmlEncodingPattern.test(
-                    (attributes.get('encoding') || '').replace(
-                      numericCharacterReferencePattern,
-                      decodeNumericCharacterReference
-                    )
-                  )),
+              : mathmlIntegrationPattern.test(name) || htmlEncodingPattern.test(encoding),
           part
         })
       }
@@ -465,7 +477,11 @@ function findTextContentEnd(html: string, from: number, tagName: string): number
  * including SVG and MathML: an end tag that closes no element of the translation is removed, the elements
  * in the element that an end tag closes are closed before it, and the elements still open at the end are
  * closed. A `<form>` that the translation does not close becomes text, because browsers ignore it in a form
- * of the page, and `</form>` would close that form
+ * of the page, and `</form>` would close that form.
+ * An element whose content is text is never written as self-closing, so that browsers read it in
+ * the same way with the HTML rules and with the rules of SVG and MathML, even where the sanitizer
+ * does not follow the tree builder (in a table, or when the translation is rendered in an SVG or
+ * MathML element of the page)
  *
  * @param html - The translated HTML
  * @returns The sanitized HTML
@@ -508,6 +524,8 @@ export function sanitizeTranslatedHtml(html: string): string {
         parts.push(escapeLessThan(tag))
       } else {
         let content = ''
+        let startTag = tag
+        let closed = selfClosing
         if (textContentElementPattern.test(tagName)) {
           const contentEnd = findTextContentEnd(html, end, tagName)
           if (contentEnd === -1) {
@@ -518,13 +536,28 @@ export function sanitizeTranslatedHtml(html: string): string {
           }
           content = escapeLessThan(html.slice(end, contentEnd))
           index = contentEnd
+          if (selfClosing) {
+            // `/>` closes an SVG or MathML element, and HTML elements ignore it. Written without it,
+            // the element holds its content and is closed by its end tag, whichever rules browsers
+            // read it with
+            neutralized.selfClosing = true
+            startTag = tag.replace(/\/+>$/, '>')
+            closed = false
+          }
         }
-        const endTags = openElement(stack, parts, asciiLowercase(tagName), attributes, selfClosing)
+        const endTags = openElement(
+          stack,
+          parts,
+          asciiLowercase(tagName),
+          attributes,
+          closed,
+          neutralized
+        )
         if (endTags === undefined) {
           neutralized.closed = true
           parts.push(escapeLessThan(tag) + content)
         } else {
-          parts.push(endTags, tag + content)
+          parts.push(endTags, startTag + content)
         }
       }
       continue
@@ -585,6 +618,19 @@ export function sanitizeTranslatedHtml(html: string): string {
       warn(
         'Unclosed or misnested elements detected in translation. ' +
           'Consider closing every element in the right order in your translation messages.'
+      )
+    }
+    if (neutralized.encoding) {
+      warn(
+        'A character reference in the encoding of <annotation-xml> detected in translation. ' +
+          'Consider writing the encoding without character references in your translation messages.'
+      )
+    }
+    if (neutralized.selfClosing) {
+      warn(
+        'A self-closing element whose content is text (such as <style/> or <textarea/>) ' +
+          'detected in translation. ' +
+          'Consider writing its start tag without "/" in your translation messages.'
       )
     }
   }

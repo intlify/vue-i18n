@@ -709,6 +709,109 @@ describe('sanitizeTranslatedHtml: elements left open', () => {
     expect(sanitizeTranslatedHtml(html)).toBe(`&lt;${html.slice(1)}`)
   })
 
+  test('read the encoding of annotation-xml with numeric character references as browsers do', () => {
+    const html =
+      '<math><annotation-xml encoding="text&#x2F;html"><div>x</div></annotation-xml></math>'
+    expect(sanitizeTranslatedHtml(html)).toBe(html)
+    expect(JSDOM.fragment(html).querySelector('div')?.namespaceURI).toBe(HTML_NAMESPACE)
+  })
+
+  test.each([
+    ['text&sol;html', '<math><annotation-xml encoding="text&sol;html">'],
+    [
+      'application&sol;xhtml&plus;xml',
+      '<math><annotation-xml encoding="application&sol;xhtml&plus;xml">'
+    ],
+    ['unquoted', '<math><annotation-xml encoding=text&sol;html>']
+  ])(
+    'turn annotation-xml into text when its encoding has named character references: %s',
+    (_, start) => {
+      // browsers decode named character references in the encoding too (`&sol;` is `/`), and read the
+      // content of such an annotation-xml with the HTML rules
+      const html = `${start}<style/>a</style><!--</style><img src=x onerror=alert(1)>--></annotation-xml></math>`
+      vi.mocked(warn).mockClear()
+      const result = sanitizeTranslatedHtml(html)
+      expect(attributeNamesOf(result)).not.toContain('onerror')
+      expect(JSDOM.fragment(result).querySelector('img')).toBeNull()
+      expect(result.startsWith('<math>&lt;annotation-xml')).toBe(true)
+      expect(warn).toHaveBeenCalled()
+    }
+  )
+
+  test.each([
+    ['without `;`', 'text&#x2Fhtml'],
+    ['with leading zeros', 'text&#0000047;html'],
+    ['in xhtml', 'application&#x2F;xhtml&#43xml']
+  ])(
+    'turn annotation-xml into text when the numeric character references of its encoding are written escaped: %s',
+    (_, encoding) => {
+      // the `&` of such a reference is written as `&amp;`, and browsers do not read the encoding as HTML
+      const html = `<math><annotation-xml encoding="${encoding}"><x><svg><mi><style/>a</style><!--</style><img src=x onerror=alert(1)>--></mi></svg></x></annotation-xml></math>`
+      vi.mocked(warn).mockClear()
+      const result = sanitizeTranslatedHtml(html)
+      expect(attributeNamesOf(result)).not.toContain('onerror')
+      expect(JSDOM.fragment(result).querySelector('img')).toBeNull()
+      expect(result.startsWith('<math>&lt;annotation-xml')).toBe(true)
+      expect(warn).toHaveBeenCalled()
+    }
+  )
+
+  test.each([
+    ['in SVG', '<svg><style/>a</style></svg>', '<svg><style>a</style></svg>'],
+    ['in MathML', '<math><textarea/>a</textarea></math>', '<math><textarea>a</textarea></math>'],
+    ['in HTML', '<textarea/>a</textarea>', '<textarea>a</textarea>'],
+    ['with two slashes', '<svg><title//>a</title></svg>', '<svg><title>a</title></svg>'],
+    [
+      'with an attribute',
+      '<svg><style x="1" />a</style></svg>',
+      '<svg><style x="1" >a</style></svg>'
+    ]
+  ])(
+    'write an element whose content is text without `/>`, and keep its end tag: %s',
+    (_, html, expected) => {
+      // `/>` closes an SVG or MathML element, and HTML elements ignore it: without it, the content ends
+      // at the end tag in both
+      const result = sanitizeTranslatedHtml(html)
+      expect(result).toBe(expected)
+      expect(sanitizeTranslatedHtml(result)).toBe(result)
+    }
+  )
+
+  test('keep an element whose content is text as it is when it is not self-closing', () => {
+    const html = '<svg><style>a</style></svg>'
+    expect(sanitizeTranslatedHtml(html)).toBe(html)
+  })
+
+  test('turn a self-closing element whose content is text into text when its end tag is missing', () => {
+    expect(sanitizeTranslatedHtml('<svg><style/></svg>')).toBe('<svg>&lt;style/></svg>')
+  })
+
+  test('warn in development when the encoding of annotation-xml has a character reference', () => {
+    vi.mocked(warn).mockClear()
+    sanitizeTranslatedHtml(
+      '<math><annotation-xml encoding="text&sol;html">x</annotation-xml></math>'
+    )
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('encoding of <annotation-xml>'))
+
+    vi.mocked(warn).mockClear()
+    sanitizeTranslatedHtml(
+      '<math><annotation-xml encoding="text/html"><b>x</b></annotation-xml></math>'
+    )
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  test('warn in development when an element whose content is text is self-closing', () => {
+    vi.mocked(warn).mockClear()
+    sanitizeTranslatedHtml('<svg><style/>a</style></svg>')
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('self-closing element whose content is text')
+    )
+
+    vi.mocked(warn).mockClear()
+    sanitizeTranslatedHtml('<svg><style>a</style></svg>')
+    expect(warn).not.toHaveBeenCalled()
+  })
+
   test('warn in development when elements are not closed', () => {
     vi.mocked(warn).mockClear()
     sanitizeTranslatedHtml('<b>bold')
@@ -830,8 +933,11 @@ describe('sanitizeTranslatedHtml: compare with the HTML parser', () => {
     )
   }
 
-  function findActiveContent(root: Document | DocumentFragment): string | undefined {
+  function findActiveContent(root: ParentNode, ignore?: Element | null): string | undefined {
     for (const element of root.querySelectorAll('*')) {
+      if (element === ignore) {
+        continue
+      }
       if (DANGEROUS_ELEMENT_NAMES.has(element.localName.toLowerCase())) {
         return `<${element.localName}>`
       }
@@ -905,6 +1011,8 @@ describe('sanitizeTranslatedHtml: compare with the HTML parser', () => {
     '<mglyph>',
     '<annotation-xml>',
     '<annotation-xml encoding="text/html">',
+    '<annotation-xml encoding="text&sol;html">',
+    '<annotation-xml encoding="text&#x2Fhtml">',
     '</annotation-xml>',
     '<desc>',
     '</desc>',
@@ -969,6 +1077,11 @@ describe('sanitizeTranslatedHtml: compare with the HTML parser', () => {
     '<head>',
     '<style>s</style>',
     '<textarea>t</textarea>',
+    '<style/>',
+    '</style>',
+    '<textarea/>',
+    '</textarea>',
+    '<!--</style><img src=x onerror=x>-->',
     'x',
     ' ',
     '&amp;'
@@ -1014,6 +1127,11 @@ describe('sanitizeTranslatedHtml: compare with the HTML parser', () => {
       // an SVG script is parsed as markup, and character references in it are decoded before it runs
       return `the script after the translation is not an HTML script in ${name}`
     }
+    // what the translation leaves active in the page (the script of the page is not a part of it)
+    const active = findActiveContent(page, script)
+    if (active) {
+      return `${active} in ${name}`
+    }
     if (CONTAINERS_CLOSED_BY_START_TAGS.has(name)) {
       return
     }
@@ -1057,6 +1175,10 @@ describe('sanitizeTranslatedHtml: compare with the HTML parser', () => {
       for (let count = 0; count < 300; count++) {
         const html = pick(random, ELEMENT_PIECES, 10)
         const result = sanitizeTranslatedHtml(html)
+        const active = findActiveContent(JSDOM.fragment(result))
+        if (active) {
+          failures.push(`${active}: ${JSON.stringify(html)}`)
+        }
         for (const container of CONTAINERS) {
           const problem = checkInContainer(result, container)
           if (problem) {
@@ -1115,6 +1237,192 @@ describe('sanitizeTranslatedHtml: compare with the HTML parser', () => {
     'keep the rest of the page out of what a translation leaves open: %s in %s',
     (html, name, start, end) => {
       expect(checkInContainer(sanitizeTranslatedHtml(html), [name, start, end])).toBeUndefined()
+    }
+  )
+
+  // Elements of the page that a translation is rendered in: [name, namespace, start tags, end tags]
+  const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
+  const MATHML_NAMESPACE = 'http://www.w3.org/1998/Math/MathML'
+  const RENDERED_IN: Record<string, [string, string, string, string]> = {
+    div: ['div', HTML_NAMESPACE, '<div>', '</div>'],
+    'SVG g': ['g', SVG_NAMESPACE, '<svg><g>', '</g></svg>'],
+    'MathML mrow': ['mrow', MATHML_NAMESPACE, '<math><mrow>', '</mrow></math>'],
+    select: ['select', HTML_NAMESPACE, '<select>', '</select>'],
+    td: ['td', HTML_NAMESPACE, '<table><tbody><tr><td>', '</td></tr></tbody></table>']
+  }
+
+  // What a translation leaves active in an element of the page: on the client (`innerHTML` of the
+  // element), and on the server (SSR), where the HTML of the translation is a part of the page
+  function findActiveContentIn(
+    result: string,
+    [name, namespace, start, end]: [string, string, string, string],
+    document: Document,
+    parser: DOMParser
+  ): string | undefined {
+    const element = document.createElementNS(namespace, name)
+    element.innerHTML = result
+    const page = parser.parseFromString(
+      `<!doctype html><body><main>${start}${result}${end}</main><p>after</p></body>`,
+      'text/html'
+    )
+    const active = findActiveContent(element) || findActiveContent(page)
+    return active && `${active} in ${name}`
+  }
+
+  // Translations with an element whose content is text written as self-closing (`<style/>`), and its
+  // end tag in a comment after it with a handler. The sanitizer read such an element as an SVG or MathML
+  // element, which `/>` closes, and removed the end tag after it. Browsers read it with the HTML rules,
+  // and its content goes on to the end tag in the comment, when they and the sanitizer disagree on the
+  // namespace: in a table, a table start tag in an integration point closes `<svg>` and `<math>` for
+  // browsers; the old rules of `<select>` (which jsdom still has) ignore `<svg>` and `<math>`; and the
+  // element of the page that the translation is rendered in can be an SVG or MathML element, or, on the
+  // server, a table cell
+  const textElement = (name: string): string =>
+    `<${name}/>a</${name}><!--</${name}><img src=x onerror=alert(1)>-->`
+  const SELF_CLOSING_TEXT_ELEMENT_INPUTS: [string, string][] = [
+    [
+      `<table><svg><foreignObject><col></foreignObject>${textElement('style')}</svg></table>`,
+      'div'
+    ],
+    [
+      `<table><svg><foreignObject><tr></tr></foreignObject>${textElement('style')}</svg></table>`,
+      'div'
+    ],
+    [
+      `<table><tr><td><svg><foreignObject><td></td></foreignObject>${textElement('style')}</svg></td></tr></table>`,
+      'div'
+    ],
+    [`<table><svg><desc><col></desc>${textElement('textarea')}</svg></table>`, 'div'],
+    [`<table><math><mi><col></mi>${textElement('style')}</math></table>`, 'div'],
+    [
+      `<table><caption><svg><foreignObject><td></td></foreignObject>${textElement('style')}</svg></caption></table>`,
+      'div'
+    ],
+    [`<table><svg><foreignObject><col></foreignObject>${textElement('xmp')}</svg></table>`, 'div'],
+    [`<select><svg>${textElement('textarea')}</svg></select>`, 'div'],
+    [`<select><svg><input>${textElement('style')}</svg></select>`, 'div'],
+    [`<select><svg><select>${textElement('style')}</select></svg></select>`, 'div'],
+    [`<select><math>${textElement('textarea')}</math></select>`, 'div'],
+    [`<math><desc>${textElement('style')}</desc></math>`, 'SVG g'],
+    [`<svg><mi>${textElement('style')}</mi></svg>`, 'MathML mrow'],
+    [`<svg>${textElement('textarea')}</svg>`, 'select'],
+    [`<svg><foreignObject><td></td></foreignObject>${textElement('style')}</svg>`, 'td']
+  ]
+
+  test.each(SELF_CLOSING_TEXT_ELEMENT_INPUTS)(
+    'leave nothing active with a self-closing element whose content is text: %s in %s',
+    (html, context) => {
+      const result = sanitizeTranslatedHtml(html)
+      const document = new JSDOM().window.document
+      expect(
+        findActiveContentIn(result, RENDERED_IN[context], document, pageParser)
+      ).toBeUndefined()
+      expect(sanitizeTranslatedHtml(result)).toBe(result)
+    }
+  )
+
+  // Random translations of the same kind: SVG or MathML in a table, `<select>` or another element, an
+  // integration point, a tag that browsers read with the HTML rules there, the end tag of the integration
+  // point, and an element whose content is text, self-closing or not, with its end tag, and a comment or
+  // an end tag that has that end tag and a handler
+  const NESTED_CONTAINERS = [
+    '<table>',
+    '<table><tr><td>',
+    '<table><caption>',
+    '<table><tbody>',
+    '<select>',
+    '<div>',
+    '<p>',
+    ''
+  ]
+  const NESTED_FOREIGN = [
+    '<svg>',
+    '<math>',
+    '<svg><g>',
+    '<math><mrow>',
+    '<svg><math>',
+    '<math><svg>',
+    ''
+  ]
+  const NESTED_INTEGRATION_POINTS: [string, string][] = [
+    ['<foreignObject>', '</foreignObject>'],
+    ['<desc>', '</desc>'],
+    ['<mi>', '</mi>'],
+    ['<mtext>', '</mtext>'],
+    ['<annotation-xml encoding="text/html">', '</annotation-xml>'],
+    ['<x>', '</x>'],
+    ['', '']
+  ]
+  const NESTED_TAGS = [
+    '<col>',
+    '<colgroup>',
+    '<tr>',
+    '<td>',
+    '<th>',
+    '<caption>',
+    '<tbody>',
+    '<td></td>',
+    '<tr></tr>',
+    '<table>',
+    '<input>',
+    '<select>',
+    '<b>',
+    '<div>',
+    '<br>',
+    ''
+  ]
+  const NESTED_END_TAGS = ['', '</svg>', '</math>', '</table>', '</select>']
+  const TEXT_ELEMENT_NAMES = [
+    'style',
+    'textarea',
+    'title',
+    'xmp',
+    'iframe',
+    'noembed',
+    'noframes',
+    'noscript'
+  ]
+
+  function nestedInput(random: () => number): string {
+    const choose = <T>(list: T[]): T => list[Math.floor(random() * list.length)]
+    const [start, end] = choose(NESTED_INTEGRATION_POINTS)
+    const name = choose(TEXT_ELEMENT_NAMES)
+    return [
+      choose(NESTED_CONTAINERS),
+      choose(NESTED_FOREIGN),
+      start,
+      choose(NESTED_TAGS),
+      random() < 0.7 ? end : choose(NESTED_INTEGRATION_POINTS)[1],
+      random() < 0.8 ? `<${name}/>` : `<${name}>`,
+      choose(['a', '', '<b>x</b>']),
+      `</${name}>`,
+      random() < 0.7
+        ? `<!--</${name}><img src=x onerror=x>-->`
+        : `</b x="</${name}><img src=x onerror=x>">`,
+      choose(NESTED_END_TAGS)
+    ].join('')
+  }
+
+  test(
+    'leave nothing active with SVG and MathML nested in tables and integration points',
+    { timeout },
+    () => {
+      const random = createRandom(4)
+      // new parsers for this test: a parser of jsdom gets slower with every document that it reads
+      const { document, DOMParser } = new JSDOM().window
+      const parser = new DOMParser()
+      const failures: string[] = []
+      for (let count = 0; count < 1000; count++) {
+        const html = nestedInput(random)
+        const result = sanitizeTranslatedHtml(html)
+        for (const context of ['div', 'SVG g', 'MathML mrow', 'td']) {
+          const problem = findActiveContentIn(result, RENDERED_IN[context], document, parser)
+          if (problem) {
+            failures.push(`${problem}: ${JSON.stringify(html)}`)
+          }
+        }
+      }
+      expect(failures).toEqual([])
     }
   )
 
