@@ -345,6 +345,36 @@ describe('resolveLocale', () => {
     expect(resolveLocale(fn)).toEqual('en')
   })
 
+  test('function with resolvedOnce is called once', () => {
+    const fn = Object.assign(
+      vi.fn<() => string>(() => 'en'),
+      { resolvedOnce: true }
+    )
+    expect(resolveLocale(fn)).toEqual('en')
+    expect(resolveLocale(fn)).toEqual('en')
+    expect(fn).toHaveBeenCalledTimes(1)
+  })
+
+  test('each function with resolvedOnce resolves its own locale', () => {
+    const plain = vi.fn<() => string>(() => 'ja')
+    const once = Object.assign(
+      vi.fn<() => string>(() => 'en'),
+      { resolvedOnce: true }
+    )
+    const other = Object.assign(
+      vi.fn<() => string>(() => 'fr'),
+      { resolvedOnce: true }
+    )
+    // the locale of a function without resolvedOnce is not used for the others
+    expect(resolveLocale(plain)).toEqual('ja')
+    expect(resolveLocale(once)).toEqual('en')
+    expect(resolveLocale(other)).toEqual('fr')
+    expect(resolveLocale(once)).toEqual('en')
+    expect(resolveLocale(other)).toEqual('fr')
+    expect(once).toHaveBeenCalledTimes(1)
+    expect(other).toHaveBeenCalledTimes(1)
+  })
+
   test('async function', () => {
     expect(() => resolveLocale(async () => Promise.resolve('en'))).toThrowError(
       errorMessages[CoreErrorCodes.NOT_SUPPORT_LOCALE_ASYNC_FUNCTION]

@@ -54,6 +54,10 @@ export type Locale = IsNever<GeneratedLocale> extends true ? string : GeneratedL
 // prettier-ignore
 export interface LocaleDetector<Args extends any[] = any[]> {  
   (...args: Args): Locale | Promise<Locale>
+  /**
+   * If `true`, the detector is called only once, and the locale that it returned is used again for
+   * the detector. A detector made for each request resolves the locale of its request.
+   */
   resolvedOnce?: boolean
 }
 
