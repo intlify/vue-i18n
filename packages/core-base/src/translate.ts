@@ -11,7 +11,6 @@ import {
   isEmptyObject,
   isFunction,
   isNumber,
-  isObject,
   isPlainObject,
   isString,
   mark,
@@ -834,28 +833,23 @@ export function translate<
 }
 
 // values that are not strings, such as arrays and objects, are kept here,
-// and their text is escaped when they are interpolated (see `resolveProcessor()`)
+// and their text is escaped when they are interpolated (see `resolveProcessor()`).
+// named values are escaped when the message reads them (`escapeNamed` of the
+// message context), so that the message reads the same named values as without
+// escaping, such as the getters of class instances, and the values of the
+// caller are not rewritten
 function escapeParams(options: TranslateOptions) {
-  // a call can pass both list and named values, so escape each of them
   if (isArray(options.list)) {
     options.list = options.list.map(item =>
       isString(item) ? escapeHtml(item) : item
     )
   }
-  if (isObject(options.named)) {
-    // escape into a new object, so that the values of the caller are not rewritten
-    const source = options.named
-    const named = create() as NamedValue
-    for (const key of Object.keys(source)) {
-      const value = source[key]
-      named[key] = isString(value) ? escapeHtml(value) : value
-    }
-    options.named = named
-  }
 }
 
-// strings have been escaped by `escapeParams()`. other values are turned into text here,
-// with `JSON.stringify()` for arrays and plain objects and `String()` for the rest, so escape that text
+// strings have been escaped (the list by `escapeParams()`, and the named
+// values when the message reads them). other values are turned into text here,
+// with `JSON.stringify()` for arrays and plain objects and `String()` for the
+// rest, so escape that text
 function interpolateEscaped(value: unknown): string {
   return isString(value) ? value : escapeHtml(toDisplayString(value))
 }
@@ -1111,6 +1105,14 @@ function evaluateMessage<Messages, Message>(
   return messaged
 }
 
+// an object whose prototype is Object.prototype or null, such as an object
+// literal. an instance of a class can have its named values only in the getters
+// of its class
+function isLiteralObject(value: object): boolean {
+  const proto = Object.getPrototypeOf(value)
+  return proto === Object.prototype || proto === null
+}
+
 /** @internal */
 export function parseTranslateArgs<Message = string>(
   ...args: unknown[]
@@ -1142,7 +1144,10 @@ export function parseTranslateArgs<Message = string>(
     options.plural = arg2
   } else if (isString(arg2)) {
     options.default = arg2
-  } else if (isPlainObject(arg2) && !isEmptyObject(arg2)) {
+  } else if (
+    isPlainObject(arg2) &&
+    !(isEmptyObject(arg2) && isLiteralObject(arg2))
+  ) {
     options.named = arg2 as NamedValue
   } else if (isArray(arg2)) {
     options.list = arg2
@@ -1291,6 +1296,9 @@ function getMessageContextOptions<Messages, Message = string>(
   }
   if (options.named) {
     ctxOptions.named = options.named
+    if (escapeParameter) {
+      ctxOptions.escapeNamed = true
+    }
   }
   if (isNumber(options.plural)) {
     ctxOptions.pluralIndex = options.plural
