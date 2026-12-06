@@ -2258,10 +2258,10 @@ export function createComposer(options: any = {}): any {
 
   // setMissingHandler
   function setMissingHandler(handler: MissingHandler | null): void {
-    if (handler !== null) {
-      _runtimeMissing = defineCoreMissingHandler(handler)
-    }
-    _missing = handler
+    _runtimeMissing = isFunction(handler)
+      ? defineCoreMissingHandler(handler)
+      : null
+    _missing = isFunction(handler) ? handler : null
     _context.missing = _runtimeMissing
   }
 
