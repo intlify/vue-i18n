@@ -27,7 +27,7 @@ It compares a pull request with its base branch, so only the issues it adds fail
 
 ## Babelize CLI
 
-[Babelize CLI](https://docs.babelize.co/cli) (`npx babelize`) translates vue-i18n JSON locale files with AI. It reads the source locale file, translates the missing keys into each target language and writes one JSON file per locale, leaving placeholders untranslated. Translations can run on your own OpenAI, Anthropic, Gemini, Groq or OpenRouter key. Vue support is in beta.
+[Babelize CLI](https://docs.babelize.co/cli) (`npx babelize`) translates vue-i18n JSON locale files with AI. It reads the source locale, translates the missing keys into each target language and writes the result in the same layout as the source: one file per locale (`locales/de.json`) or a folder per locale with one file per namespace (`locales/de/auth.json`), leaving placeholders untranslated. Translations can run on your own OpenAI, Anthropic, Gemini, Groq or OpenRouter key. Vue support is in beta.
 
 ## Sherlock – i18n inspector (VS Code extension)
 
