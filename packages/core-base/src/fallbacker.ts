@@ -32,7 +32,11 @@ export function getLocale<Messages, Message>(
     : resolveLocale(context.locale)
 }
 
-let _resolveLocale: string
+// the locales that the detectors with `resolvedOnce` returned, so that each
+// detector is called once. The detectors are the keys, so that a detector that
+// is no longer used, such as one made for a request, is collected with its
+// locale
+const resolvedLocales = new WeakMap<LocaleDetector, string>()
 
 /** @internal */
 export function resolveLocale(locale: Locale | LocaleDetector) {
@@ -40,14 +44,20 @@ export function resolveLocale(locale: Locale | LocaleDetector) {
     return locale
   } else {
     if (isFunction(locale)) {
-      if (locale.resolvedOnce && _resolveLocale != null) {
-        return _resolveLocale
+      const resolved = locale.resolvedOnce
+        ? resolvedLocales.get(locale)
+        : undefined
+      if (resolved != null) {
+        return resolved
       } else if (locale.constructor.name === 'Function') {
         const resolve = locale()
         if (isPromise(resolve)) {
           throw createCoreError(CoreErrorCodes.NOT_SUPPORT_LOCALE_PROMISE_VALUE)
         }
-        return (_resolveLocale = resolve)
+        if (locale.resolvedOnce) {
+          resolvedLocales.set(locale, resolve)
+        }
+        return resolve
       } else {
         throw createCoreError(CoreErrorCodes.NOT_SUPPORT_LOCALE_ASYNC_FUNCTION)
       }
