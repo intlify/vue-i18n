@@ -1012,6 +1012,85 @@ describe('escapeParameter', () => {
     expect(named).toEqual({ name: '<b>kazupon</b>' })
   })
 
+  test('escape the named values of class instances', () => {
+    class Person {
+      first = '<b>kazuya</b>'
+      get name(): string {
+        return `${this.first} kawaguchi`
+      }
+    }
+    // the named values are only in the getters of the class
+    class User {
+      #name = '<i>kazupon</i>'
+      get name(): string {
+        return this.#name
+      }
+    }
+    const ctx = context({
+      locale: 'en',
+      warnHtmlMessage: false,
+      escapeParameter: true,
+      messages: {
+        en: {
+          hello: 'hello, {name}!'
+        }
+      }
+    })
+
+    expect(translate(ctx, 'hello', new Person() as any)).toEqual(
+      'hello, &lt;b&gt;kazuya&lt;&#x2F;b&gt; kawaguchi!'
+    )
+    expect(translate(ctx, 'hello', new User() as any)).toEqual(
+      'hello, &lt;i&gt;kazupon&lt;&#x2F;i&gt;!'
+    )
+    expect(translate(ctx, 'hello', {}, { named: new User() as any })).toEqual(
+      'hello, &lt;i&gt;kazupon&lt;&#x2F;i&gt;!'
+    )
+  })
+
+  test('read only the named values that the message uses', () => {
+    const read: string[] = []
+    class Person {
+      get name(): string {
+        read.push('name')
+        return 'kazupon'
+      }
+      get title(): string {
+        read.push('title')
+        throw new Error('not used in the message')
+      }
+    }
+    const ctx = context({
+      locale: 'en',
+      escapeParameter: true,
+      messages: {
+        en: {
+          hello: 'hello, {name}!'
+        }
+      }
+    })
+
+    expect(translate(ctx, 'hello', new Person() as any)).toEqual('hello, kazupon!')
+    expect(read).toEqual(['name'])
+  })
+
+  test('escape the values for custom message compilers', () => {
+    const ctx = context({
+      locale: 'en',
+      warnHtmlMessage: false,
+      escapeParameter: true,
+      messages: {
+        en: {
+          values: (ctx: MessageContext) => JSON.stringify(ctx.values)
+        }
+      }
+    })
+
+    expect(translate(ctx, 'values', { name: '<b>kazupon</b>' })).toEqual(
+      '{"name":"&lt;b&gt;kazupon&lt;&#x2F;b&gt;"}'
+    )
+  })
+
   test('no escape', () => {
     const ctx = context({
       locale: 'en',
