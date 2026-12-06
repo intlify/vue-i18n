@@ -1799,6 +1799,24 @@ test('locale detector', () => {
   expect(locale).toHaveBeenCalledTimes(2)
 })
 
+test('locale detector with resolvedOnce', () => {
+  const messages = {
+    en: { hi: 'hi kazupon !' },
+    ja: { hi: 'こんにちは　かずぽん！' }
+  }
+  const locale = Object.assign(
+    vi.fn<() => string>(() => 'en'),
+    { resolvedOnce: true }
+  )
+  // a context of another app or of another request, with its own detector
+  const other = context({ locale: () => 'ja', messages })
+  const ctx = context({ locale, messages })
+  expect(translate(other, 'hi')).toEqual('こんにちは　かずぽん！')
+  expect(translate(ctx, 'hi')).toEqual('hi kazupon !')
+  expect(translate(ctx, 'hi')).toEqual('hi kazupon !')
+  expect(locale).toHaveBeenCalledTimes(1)
+})
+
 describe('locales and keys named after Object.prototype properties', () => {
   const messages = {
     en: { hello: 'Hello', name: 'Name', keys: 'Keys', linked: 'x @:toString' }
