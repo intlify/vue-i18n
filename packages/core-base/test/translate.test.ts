@@ -376,6 +376,36 @@ describe('context missingWarn option', () => {
     expect(translate(ctx, 'hello', {}, { missingWarn: false })).toEqual('hello')
     expect(mockWarn).not.toHaveBeenCalled()
   })
+
+  test('missingWarn option of a linked key', () => {
+    const mockWarn = vi.spyOn(shared, 'warn')
+    mockWarn.mockImplementation(() => {})
+
+    const ctx = context({
+      locale: 'en',
+      fallbackWarn: false,
+      messages: {
+        en: { hi: 'hi @:name' }
+      }
+    })
+
+    expect(translate(ctx, 'hi', {}, { missingWarn: false })).toEqual('hi name')
+    expect(mockWarn).not.toHaveBeenCalled()
+
+    // the option of the call takes over the context, as the key of the call does
+    const quiet = context({
+      locale: 'en',
+      fallbackWarn: false,
+      missingWarn: false,
+      messages: {
+        en: { hi: 'hi @:name' }
+      }
+    })
+    expect(translate(quiet, 'hi', {}, { missingWarn: true })).toEqual('hi name')
+    expect(mockWarn.mock.calls.map(([message]) => message)).toEqual([
+      `Not found 'name' key in 'en' locale messages.`
+    ])
+  })
 })
 
 describe('context fallbackWarn option', () => {
@@ -499,6 +529,25 @@ describe('context fallbackWarn option', () => {
     expect(translate(ctx, 'hello')).toEqual('こんにちは！')
     expect(translate(ctx, 'hi', {}, { fallbackWarn: false })).toEqual('hi')
     expect(mockWarn).toHaveBeenCalledTimes(1)
+  })
+
+  test('fallbackWarn option of a linked key', () => {
+    const mockWarn = vi.spyOn(shared, 'warn')
+    mockWarn.mockImplementation(() => {})
+
+    const ctx = context({
+      locale: 'en',
+      fallbackLocale: ['ja'],
+      messages: {
+        en: { hi: 'hi @:name' },
+        ja: { name: 'kazupon' }
+      }
+    })
+
+    expect(translate(ctx, 'hi', {}, { fallbackWarn: false, missingWarn: false })).toEqual(
+      'hi kazupon'
+    )
+    expect(mockWarn).not.toHaveBeenCalled()
   })
 })
 
@@ -1515,6 +1564,97 @@ describe('fallback context', () => {
     expect(translate(ctx, 'no_results', ['apples'], { locale: 'en-variant' })).toEqual(
       'No apples found'
     )
+  })
+
+  test('linked key in the local context, with its fallback locales and dots', () => {
+    const root = context({
+      locale: 'ja',
+      fallbackLocale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: { ja: {}, en: {} }
+    })
+    const ctx = context({
+      locale: 'ja',
+      fallbackLocale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: {
+        ja: {
+          'flat.key': 'flat!',
+          fallback: '@:hello',
+          dots: '@:flat.key',
+          dotsFallback: '@:flat.other'
+        },
+        en: { hello: 'hello!', 'flat.other': 'other!' }
+      }
+    })
+    ctx.fallbackContext = root
+
+    expect(translate(ctx, 'fallback')).toEqual('hello!')
+    expect(translate(ctx, 'dots')).toEqual('flat!')
+    expect(translate(ctx, 'dotsFallback')).toEqual('other!')
+  })
+
+  test('linked key in the local context first, then in the root', () => {
+    const root = context({
+      locale: 'ja',
+      fallbackLocale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: { ja: { hello: 'hello of root!', root: 'root!' }, en: {} }
+    })
+    const ctx = context({
+      locale: 'ja',
+      fallbackLocale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: { ja: { local: '@:hello', toRoot: '@:root' }, en: { hello: 'hello of local!' } }
+    })
+    ctx.fallbackContext = root
+
+    // the fallback locale of the local context comes before the root, as the key of the call does
+    expect(translate(ctx, 'local')).toEqual('hello of local!')
+    expect(translate(ctx, 'toRoot')).toEqual('root!')
+  })
+
+  test('warnings and missing handler of a linked key in the local context', () => {
+    const mockWarn = vi.spyOn(shared, 'warn')
+    mockWarn.mockImplementation(() => {})
+    const rootMissing = vi.fn<(context: unknown, locale: string, key: string) => void>()
+    const localMissing = vi.fn<(context: unknown, locale: string, key: string) => void>()
+
+    const root = context({
+      locale: 'ja',
+      fallbackLocale: 'en',
+      missing: rootMissing,
+      messages: { ja: { root: 'root!' }, en: {} }
+    })
+    const ctx = context({
+      locale: 'ja',
+      fallbackLocale: 'en',
+      missing: localMissing,
+      messages: { ja: { local: '@:hello', toRoot: '@:root' }, en: { hello: 'hello!' } }
+    })
+    ctx.fallbackContext = root
+
+    // as a context without `fallbackContext` does
+    expect(translate(ctx, 'local')).toEqual('hello!')
+    expect(mockWarn.mock.calls.map(([message]) => message)).toEqual([
+      `Fall back to translate 'hello' key with 'en' locale.`
+    ])
+    expect(localMissing.mock.calls.map(([, locale, key]) => `${locale}:${key}`)).toEqual([
+      'ja:hello'
+    ])
+    expect(rootMissing).not.toHaveBeenCalled()
+
+    // no warnings nor missing handler of the local context, for a key that only the root has
+    mockWarn.mockClear()
+    localMissing.mockClear()
+    expect(translate(ctx, 'toRoot')).toEqual('root!')
+    expect(mockWarn).not.toHaveBeenCalled()
+    expect(localMissing).not.toHaveBeenCalled()
+    expect(rootMissing).not.toHaveBeenCalled()
   })
 })
 
