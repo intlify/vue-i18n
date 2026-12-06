@@ -1060,6 +1060,38 @@ function getSourceForCodeFrame(source: string | ResourceNode): string | undefine
   }
 }
 
+// find the message format of a key in a context through its fallback locales, as
+// `resolveMessageFormat()` does, but without the missing handler and the warnings.
+// `resolved` is the message that the caller has already looked up the key in with the message
+// resolver
+function findMessageFormat<Messages, Message>(
+  context: CoreContext<Message, Messages>,
+  key: string,
+  locale: Locale,
+  fallbackLocale: FallbackLocale,
+  resolved: LocaleMessageValue<Message>
+): PathValue {
+  const { messages, messageResolver: resolveValue, localeFallbacker } = context
+  const locales = localeFallbacker(context as any, fallbackLocale, locale)
+
+  for (let i = 0; i < locales.length; i++) {
+    const message = getOwn(messages, locales[i])
+    if (message == null) {
+      continue
+    }
+    let format = message === resolved ? null : resolveValue(message, key)
+    if (format === null) {
+      // the key that contains dots, from own properties only
+      format = getOwn(message as object, key)
+    }
+    if (isMessageFormat(format)) {
+      return format
+    }
+  }
+
+  return null
+}
+
 function getMessageContextOptions<Messages, Message = string>(
   context: CoreContext<Message, Messages>,
   locale: Locale,
@@ -1072,13 +1104,36 @@ function getMessageContextOptions<Messages, Message = string>(
     pluralRules,
     messageResolver: resolveValue,
     fallbackLocale,
-    fallbackWarn,
-    missingWarn,
     fallbackContext
   } = context
 
+  // a linked key warns with the warning options of the call, as the key of the call does
+  const fallbackWarn = isBoolean(options.fallbackWarn) ? options.fallbackWarn : context.fallbackWarn
+  const missingWarn = isBoolean(options.missingWarn) ? options.missingWarn : context.missingWarn
+
   const resolveMessage = (key: string, useLinked: boolean): MessageFunction<Message> => {
     let val = resolveValue(message, key)
+
+    // a context with `fallbackContext`, such as the one of a local composer, resolves a linked
+    // key in itself first, with its fallback locales and the keys that contain dots, as a context
+    // without `fallbackContext` does. When the context has the key, resolve it again with the
+    // missing handler and the warnings, as such a context does. Otherwise, the key is resolved in
+    // `fallbackContext` below, without them in this context
+    if (
+      val == null &&
+      useLinked &&
+      fallbackContext &&
+      findMessageFormat(context, key, locale, fallbackLocale as FallbackLocale, message) != null
+    ) {
+      val = resolveMessageFormat(
+        context,
+        key,
+        locale,
+        fallbackLocale as FallbackLocale,
+        fallbackWarn,
+        missingWarn
+      )[0]
+    }
 
     // fallback
     if (val == null && (fallbackContext || useLinked)) {
