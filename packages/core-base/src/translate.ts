@@ -109,6 +109,9 @@ export const isMessageFormat = <T>(
  *    // use key as default message
  *    translate(context, 'hi {0} !', ['kazupon'], { default: true })
  *
+ *    // no default message, override context.fallbackFormat
+ *    translate(context, 'hi {0} !', ['kazupon'], { default: false })
+ *
  *    // locale option, override context.locale
  *    translate(context, 'foo.bar', { name: 'kazupon' }, { locale: 'ja' })
  *
@@ -148,7 +151,12 @@ export interface TranslateOptions<Locales = Locale> extends LocaleOptions<Locale
   plural?: number
   /**
    * @remarks
-   * Default message when is occurred translation missing
+   * Default message when is occurred translation missing.
+   *
+   * A string is used as the default message. `true` uses the key as
+   * the default message, as the `fallbackFormat` option does, and
+   * `false` uses no default message, even when the `fallbackFormat`
+   * option is `true`.
    */
   default?: string | boolean
   /**
@@ -643,17 +651,17 @@ export function translate<Context extends CoreContext<Message, {}, {}, {}>, Mess
   // if you use default message, set it as message format!
   let cacheBaseKey = key
   if (!resolvedMessage && !isMessageFormat<Message>(format)) {
+    // a boolean `default` option is used in place of the `fallbackFormat` option
     // prettier-ignore
     const defaultMsgOrKey =
       isString(options.default)
         ? options.default // default by string option
-        : isBoolean(options.default) || context.fallbackFormat 
-          ? (!context.messageCompiler ? () => key : key) // default by `fallbackFormat` option
+        : (isBoolean(options.default) ? options.default : context.fallbackFormat)
+          ? (!context.messageCompiler ? () => key : key) // default by key
           : null
 
     const enableDefaultMsg =
-      context.fallbackFormat ||
-      (defaultMsgOrKey != null && (isString(defaultMsgOrKey) || isFunction(defaultMsgOrKey)))
+      defaultMsgOrKey != null && (isString(defaultMsgOrKey) || isFunction(defaultMsgOrKey))
 
     if (enableDefaultMsg) {
       format = defaultMsgOrKey
