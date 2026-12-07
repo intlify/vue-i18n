@@ -273,6 +273,11 @@ export function createTokenizer(source: string, options: TokenizeOptions = {}): 
     }
 
     const fn = (): boolean => {
+      // Skip the line breaks in a loop. A recursive call for each of them overflows the stack for a
+      // long run of them.
+      while (scnr.currentPeek() === NEW_LINE) {
+        scnr.peek()
+      }
       const ch = scnr.currentPeek()
       if (ch === TokenChars.BraceLeft) {
         return isIdentifierStart(scnr.peek())
@@ -285,9 +290,6 @@ export function createTokenizer(source: string, options: TokenizeOptions = {}): 
         !ch
       ) {
         return false
-      } else if (ch === NEW_LINE) {
-        scnr.peek()
-        return fn()
       } else {
         // other characters
         return isTextStart(scnr, false)
@@ -310,26 +312,21 @@ export function createTokenizer(source: string, options: TokenizeOptions = {}): 
   }
 
   function isTextStart(scnr: Scanner, reset = true): boolean {
-    const fn = (hasSpace = false, prev = ''): boolean => {
-      const ch = scnr.currentPeek()
-      if (ch === TokenChars.BraceLeft) {
-        return hasSpace
-      } else if (ch === TokenChars.LinkedAlias || !ch) {
-        return hasSpace
-      } else if (ch === TokenChars.Pipe) {
-        return !(prev === SPACE || prev === NEW_LINE)
-      } else if (ch === SPACE) {
-        scnr.peek()
-        return fn(true, SPACE)
-      } else if (ch === NEW_LINE) {
-        scnr.peek()
-        return fn(true, NEW_LINE)
-      } else {
-        return true
-      }
+    // Skip the spaces and line breaks in a loop. A recursive call for each of them overflows the
+    // stack for a long run of them.
+    let hasSpace = false
+    let ch = scnr.currentPeek()
+    while (ch === SPACE || ch === NEW_LINE) {
+      hasSpace = true
+      scnr.peek()
+      ch = scnr.currentPeek()
     }
-
-    const ret = fn()
+    let ret = true
+    if (ch === TokenChars.BraceLeft || ch === TokenChars.LinkedAlias || !ch) {
+      ret = hasSpace
+    } else if (ch === TokenChars.Pipe) {
+      ret = !hasSpace
+    }
     reset && scnr.resetPeek()
 
     return ret
@@ -445,8 +442,14 @@ export function createTokenizer(source: string, options: TokenizeOptions = {}): 
         break
       } else if (ch === SPACE || ch === NEW_LINE) {
         if (isTextStart(scnr)) {
-          buf += ch
-          scnr.next()
+          // The whole run of spaces and line breaks is text. Take it at once, so that the rest of
+          // the run is not read again for each of them.
+          let c = ch
+          do {
+            buf += c
+            scnr.next()
+            c = scnr.currentChar()
+          } while (c === SPACE || c === NEW_LINE)
         } else if (isPluralStart(scnr)) {
           break
         } else {
