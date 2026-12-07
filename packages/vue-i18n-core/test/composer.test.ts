@@ -653,6 +653,111 @@ describe('fallbackRoot', () => {
     expect(mockWarn).not.toHaveBeenCalledTimes(1)
   })
 
+  test('warning options of the call', () => {
+    const mockWarn = vi.spyOn(shared, 'warn')
+    mockWarn.mockImplementation(() => {})
+
+    const root = createComposer({
+      locale: 'en',
+      messages: {
+        en: { hello: 'Hello!' }
+      }
+    })
+    const { t } = createComposer({
+      locale: 'en',
+      messages: {
+        en: {}
+      },
+      __root: root
+    })
+    const fallbackToRoot = getWarnMessage(I18nWarnCodes.FALLBACK_TO_ROOT, {
+      type: 'translate',
+      key: 'hello'
+    })
+
+    expect(t('hello', {}, { missingWarn: false, fallbackWarn: false })).toEqual(
+      'Hello!'
+    )
+    expect(mockWarn.mock.calls.map(call => call[0])).not.toContain(
+      fallbackToRoot
+    )
+
+    // `fallbackWarn` of the global composer still outputs it
+    mockWarn.mockClear()
+    expect(t('hello', {}, { missingWarn: false })).toEqual('Hello!')
+    expect(mockWarn.mock.calls.map(call => call[0])).toContain(fallbackToRoot)
+  })
+
+  test('warning options of the call for datetime and number formats', () => {
+    const mockWarn = vi.spyOn(shared, 'warn')
+    mockWarn.mockImplementation(() => {})
+
+    const root = createComposer({
+      locale: 'en-US',
+      datetimeFormats: {
+        'en-US': { short: { year: 'numeric', timeZone: 'UTC' } }
+      },
+      numberFormats: {
+        'en-US': { currency: { style: 'currency', currency: 'USD' } }
+      }
+    })
+    const { d, n } = createComposer({
+      locale: 'en-US',
+      datetimeFormats: { 'en-US': {} },
+      numberFormats: { 'en-US': {} },
+      __root: root
+    })
+
+    expect(
+      d(new Date(0), { key: 'short', missingWarn: false, fallbackWarn: false })
+    ).toEqual('1970')
+    expect(
+      n(1, { key: 'currency', missingWarn: false, fallbackWarn: false })
+    ).toEqual('$1.00')
+    const messages = mockWarn.mock.calls.map(call => call[0])
+    expect(messages).not.toContain(
+      getWarnMessage(I18nWarnCodes.FALLBACK_TO_ROOT, {
+        type: 'datetime format',
+        key: 'short'
+      })
+    )
+    expect(messages).not.toContain(
+      getWarnMessage(I18nWarnCodes.FALLBACK_TO_ROOT, {
+        type: 'number format',
+        key: 'currency'
+      })
+    )
+  })
+
+  test('warning options of the call turn on the warning', () => {
+    const mockWarn = vi.spyOn(shared, 'warn')
+    mockWarn.mockImplementation(() => {})
+
+    const root = createComposer({
+      locale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: {
+        en: { hello: 'Hello!' }
+      }
+    })
+    const { t } = createComposer({
+      locale: 'en',
+      messages: {
+        en: {}
+      },
+      __root: root
+    })
+
+    expect(t('hello', {}, { missingWarn: true })).toEqual('Hello!')
+    expect(mockWarn.mock.calls.map(call => call[0])).toContain(
+      getWarnMessage(I18nWarnCodes.FALLBACK_TO_ROOT, {
+        type: 'translate',
+        key: 'hello'
+      })
+    )
+  })
+
   test('default: false falls back to the root', () => {
     const root = createComposer({
       locale: 'en',

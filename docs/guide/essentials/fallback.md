@@ -74,6 +74,8 @@ If you set a regular expression to `missingWarn` or `fallbackWarn`, the warnings
 
 The warning when a component falls back to the global scope (`Fall back to translate '…' with root locale.`) is output if either `missingWarn` or `fallbackWarn` outputs a warning for the key.
 
+The `missingWarn` and `fallbackWarn` options of a call, such as `t('hello', {}, { missingWarn: false, fallbackWarn: false })`, take the place of these options for that call, also for this warning.
+
 ### Warning only when no locale has the key
 
 To warn only when no locale has the key, turn off both warnings and use the `missing` handler. Vue I18n calls it for each locale that does not have the key, in the order of the fallback, so it is called with the last locale to fall back to only when no locale has the key:
