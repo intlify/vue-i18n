@@ -229,6 +229,45 @@ describe('default option', () => {
       'hi kazupon!'
     )
   })
+
+  test('boolean false', () => {
+    const ctx = context({
+      locale: 'en',
+      messages: {
+        en: {}
+      }
+    })
+    expect(translate(ctx, 'hi {name}!', { name: 'kazupon' }, { default: false })).toEqual(
+      'hi {name}!'
+    )
+  })
+
+  test('boolean false with unresolving', () => {
+    const ctx = context({
+      locale: 'en',
+      unresolving: true,
+      messages: {
+        en: {}
+      }
+    })
+    expect(translate(ctx, 'hi {name}!', { name: 'kazupon' }, { default: false })).toEqual(
+      NOT_RESOLVED
+    )
+  })
+
+  test('boolean false with fallbackFormat', () => {
+    const ctx = context({
+      locale: 'en',
+      fallbackFormat: true,
+      messages: {
+        en: {}
+      }
+    })
+    expect(translate(ctx, 'hi {name}!', { name: 'kazupon' })).toEqual('hi kazupon!')
+    expect(translate(ctx, 'hi {name}!', { name: 'kazupon' }, { default: false })).toEqual(
+      'hi {name}!'
+    )
+  })
 })
 
 describe('context fallbackLocale option', () => {
