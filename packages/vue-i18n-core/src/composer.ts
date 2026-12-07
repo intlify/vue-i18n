@@ -2258,11 +2258,20 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
         ret === NOT_RESOLVED) ||
       (warnType === 'translate exists' && !ret) // for `te`
     ) {
-      const [key, arg2] = argumentParser()
+      const [key, arg2, arg3] = argumentParser()
       if (__DEV__ && __root && isString(key) && isResolvedTranslateMessage(warnType, arg2)) {
+        // the warning options of the call take the place of the ones of the composer, as in
+        // `translate()`. They are in the 2nd of the parsed arguments of `t()`, and in the 3rd of
+        // `d()` and `n()`
+        const options = ((warnType === 'translate' ? arg2 : arg3) || {}) as {
+          missingWarn?: unknown
+          fallbackWarn?: unknown
+        }
+        const missingWarn = isBoolean(options.missingWarn) ? options.missingWarn : _missingWarn
+        const fallbackWarn = isBoolean(options.fallbackWarn) ? options.fallbackWarn : _fallbackWarn
         if (
           _fallbackRoot &&
-          (isTranslateFallbackWarn(_fallbackWarn, key) || isTranslateMissingWarn(_missingWarn, key))
+          (isTranslateFallbackWarn(fallbackWarn, key) || isTranslateMissingWarn(missingWarn, key))
         ) {
           warn(
             getWarnMessage(I18nWarnCodes.FALLBACK_TO_ROOT, {
