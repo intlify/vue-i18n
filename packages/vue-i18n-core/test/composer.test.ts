@@ -652,6 +652,43 @@ describe('fallbackRoot', () => {
     expect(t('hello')).toEqual('hello')
     expect(mockWarn).not.toHaveBeenCalledTimes(1)
   })
+
+  test('default: false falls back to the root', () => {
+    const root = createComposer({
+      locale: 'en',
+      messages: {
+        en: { car: 'car | cars' }
+      }
+    })
+    const { t } = createComposer({
+      locale: 'en',
+      messages: {
+        en: {}
+      },
+      __root: root
+    })
+    expect(t('car', 2)).toEqual('cars')
+    expect(t('car', 2, { default: false })).toEqual('cars')
+  })
+
+  test('default: false falls back to the root with fallbackFormat', () => {
+    const root = createComposer({
+      locale: 'en',
+      messages: {
+        en: { car: 'car | cars' }
+      }
+    })
+    const { t } = createComposer({
+      locale: 'en',
+      fallbackFormat: true,
+      messages: {
+        en: {}
+      },
+      __root: root
+    })
+    expect(t('car', 2)).toEqual('car')
+    expect(t('car', 2, { default: false })).toEqual('cars')
+  })
 })
 
 describe('warnHtmlMessage', () => {
