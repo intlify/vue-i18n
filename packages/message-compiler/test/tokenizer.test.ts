@@ -1,9 +1,29 @@
-import { parse } from '../src/tokenizer'
+import { CompileErrorCodes } from '../src/errors'
+import { parse, TokenTypes } from '../src/tokenizer'
 import path from 'node:path'
 import { promises as fs } from 'node:fs'
 
 import type { CompileError } from '../src/errors'
 import type { TokenizeOptions } from '../src/options'
+import type { Scanner } from '../src/scanner'
+
+// count how many times the tokenizer looks ahead
+const scanner = vi.hoisted(() => ({ peeks: 0 }))
+vi.mock('../src/scanner', async importOriginal => {
+  const actual = await importOriginal<typeof import('../src/scanner')>()
+  return {
+    ...actual,
+    createScanner: (str: string): Scanner => {
+      const scnr = actual.createScanner(str)
+      const peek = scnr.peek
+      scnr.peek = () => {
+        scanner.peeks++
+        return peek()
+      }
+      return scnr
+    }
+  }
+})
 
 const CASES = [
   `hello world`,
@@ -134,5 +154,48 @@ describe('edge cases', () => {
       'utf8'
     )
     expect(parse(data).length).toEqual(2)
+  })
+
+  test('long run of spaces and line breaks', () => {
+    const run = ' \n'.repeat(50_000)
+    expect(parse(`a${run}b`, { location: false })).toEqual([
+      { type: TokenTypes.Text, value: `a${run}b` },
+      { type: TokenTypes.EOF }
+    ])
+    expect(parse(`a${run}| b`, { location: false })).toEqual([
+      { type: TokenTypes.Text, value: 'a' },
+      { type: TokenTypes.Pipe, value: '|' },
+      { type: TokenTypes.Text, value: 'b' },
+      { type: TokenTypes.EOF }
+    ])
+  })
+
+  test('long run of line breaks after a linked delimiter', () => {
+    const errors: number[] = []
+    const tokens = parse(`@:${'\n'.repeat(100_000)}a`, {
+      location: false,
+      onError: err => {
+        errors.push(err.code)
+      }
+    })
+    expect(tokens).toEqual([
+      { type: TokenTypes.LinkedAlias, value: '@' },
+      { type: TokenTypes.LinkedDelimiter, value: ':' },
+      { type: TokenTypes.LinkedKey, value: 'a' },
+      { type: TokenTypes.EOF }
+    ])
+    expect(errors).toEqual([CompileErrorCodes.INVALID_LINKED_FORMAT])
+  })
+
+  test('read a run of spaces in linear time', () => {
+    const run = ' '.repeat(2_000)
+    scanner.peeks = 0
+    expect(parse(`a${run}b`, { location: false })).toEqual([
+      { type: TokenTypes.Text, value: `a${run}b` },
+      { type: TokenTypes.EOF }
+    ])
+    // the tokenizer reads the run a few times, not the rest of it again for
+    // each space
+    expect(scanner.peeks).toBeLessThan(run.length * 3)
   })
 })
