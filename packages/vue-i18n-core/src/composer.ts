@@ -2551,7 +2551,7 @@ export function createComposer(options: any = {}): any {
     // prettier-ignore
     return messages != null
       ? messages
-      : __root
+      : __root && _fallbackRoot
         ? __root.tm(key) as LocaleMessageValue<Message> || {}
         : {}
   }
