@@ -289,7 +289,8 @@ export interface VueI18nOptions<
    *   - Neutralizing event handler attributes (onclick, onerror, etc.)
    *   - Neutralizing the `srcdoc` attribute of `<iframe>`
    *   - Neutralizing `<base>`, `<script>` and `<plaintext>` elements, and SVG `<animate>` and `<set>` elements
-   *   - Disabling javascript: URLs in href (and xlink:href of SVG), src, action, formaction, and style attributes
+   *   - Disabling javascript: URLs in href (and xlink:href of SVG), src, data, action, formaction, and style attributes
+   *   - Disabling data: URLs in href and xlink:href of SVG `<use>`
    *   - Escaping `<` in the content of `<textarea>`, `<title>`, `<style>`, `<iframe>` and similar elements
    *   - Following elements as browsers do, closing those still open at the end and removing end tags that close nothing
    *   - Turning a tag, a comment, or an element like `<textarea>` that is not closed at the end into text
