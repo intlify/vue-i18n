@@ -1528,6 +1528,22 @@ const ErrorCodes = {
 type ErrorCodes = (typeof ErrorCodes)[keyof typeof ErrorCodes]
 
 describe('message compiler', () => {
+  test('passes onCacheKey to a custom message compiler', () => {
+    // the built-in compiler does not use it for a string, but a custom one can key its own cache with it
+    const cacheKeys: unknown[] = []
+    const ctx = context({
+      locale: 'en',
+      messageCompiler: (message: string, compileContext: MessageCompilerContext) => {
+        cacheKeys.push(compileContext.onCacheKey?.(message))
+        return () => `compiled ${message}`
+      },
+      messages: { en: { hello: 'hello {name}' } }
+    })
+
+    expect(translate(ctx, 'hello', { name: 'kazupon' })).toEqual('compiled hello {name}')
+    expect(cacheKeys).toEqual(['{"l":"en","k":"hello","s":"hello {name}"}'])
+  })
+
   test('warn without a message compiler', () => {
     const mockWarn = vi.spyOn(shared, 'warn')
     mockWarn.mockImplementation(() => {})

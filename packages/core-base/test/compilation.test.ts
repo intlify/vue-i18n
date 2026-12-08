@@ -127,6 +127,14 @@ describe('compile', () => {
       expect(compile(ast, DEFAULT_CONTEXT)).not.toBe(msg)
     })
 
+    test('does not make a cache key for a string', () => {
+      // a string is cached by itself, so a `cacheKey` on the root of its AST would only keep memory
+      const onCacheKey = vi.fn<(source: string) => string>(source => `key:${source}`)
+      const msg = compile('hello {name}, no cache key!', { ...DEFAULT_CONTEXT, onCacheKey })
+      expect(msg(context({ named: { name: 'kazupon' } }))).toBe('hello kazupon, no cache key!')
+      expect(onCacheKey).not.toHaveBeenCalled()
+    })
+
     test('compiles again after clearCompileCache', () => {
       const msg = compile('hello {name}!', DEFAULT_CONTEXT)
       clearCompileCache()

@@ -114,9 +114,11 @@ export function compile<Message = string, MessageSource = string | ResourceNode>
       return cached
     }
 
-    // compile message
+    // compile message, without `onCacheKey`: a string is cached by itself, so its AST does not need
+    // `cacheKey` (the parser would keep a JSON of the locale, the key and the source on its root)
     const { ast, detectError } = baseCompile(message, {
       ...context,
+      onCacheKey: undefined,
       location: __DEV__,
       mangle: !__DEV__,
       optimize: !__DEV__
