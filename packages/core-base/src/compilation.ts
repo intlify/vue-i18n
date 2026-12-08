@@ -117,9 +117,12 @@ export function compile<
       return cached
     }
 
-    // compile with JIT mode
+    // compile with JIT mode, without `onCacheKey`: a string is cached by
+    // itself, so its AST does not need `cacheKey` (the parser would keep a JSON
+    // of the locale, the key and the source on its root)
     const { ast, detectError } = baseCompile(message, {
       ...context,
+      onCacheKey: undefined,
       location: __DEV__,
       jit: true
     })
