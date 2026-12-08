@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 reviews:
-  base_branches:
-    - master
-    - v11
+  auto_review:
+    base_branches:
+      - master
+      - v11
