@@ -1127,6 +1127,38 @@ describe('escapeParameter', () => {
     ).toEqual('<svg><a xlink:href="about:blank"><text>x</text></a></svg>')
   })
 
+  test('neutralize javascript URLs in data of object, and data URLs in href of use', () => {
+    const ctx = context({
+      locale: 'en',
+      warnHtmlMessage: false,
+      escapeParameter: true,
+      messages: {
+        en: {
+          object: '<object data="javascript:alert(1)"></object>',
+          objectParameter: '<object data="{url}"></object>',
+          use: '<svg><use href="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=#x"></use></svg>',
+          useParameter: '<svg><use href="{url}"></use></svg>'
+        }
+      }
+    })
+
+    expect(translate(ctx, 'object')).toEqual(
+      '<object data="about:blank"></object>'
+    )
+    expect(
+      translate(ctx, 'objectParameter', { url: 'javascript:alert(1)' })
+    ).toEqual('<object data="about:blank"></object>')
+    expect(translate(ctx, 'use')).toEqual(
+      '<svg><use href="about:blank"></use></svg>'
+    )
+    // the parameter is escaped (`/` and `=`), and browsers decode it back in the attribute value
+    expect(
+      translate(ctx, 'useParameter', {
+        url: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=#x'
+      })
+    ).toEqual('<svg><use href="about:blank"></use></svg>')
+  })
+
   test('neutralize base and SVG animation elements in messages', () => {
     const ctx = context({
       locale: 'en',
