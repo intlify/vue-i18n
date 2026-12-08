@@ -11,6 +11,8 @@ import { warn } from '../src/warn'
 
 const XLINK_NAMESPACE = 'http://www.w3.org/1999/xlink'
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml'
+// an SVG document in a `data:` URL, and an element in it
+const SVG_DATA_URL = 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=#x'
 
 // The attribute names of every element, as a browser reads the HTML
 function attributeNamesOf(html: string): string[] {
@@ -297,6 +299,74 @@ describe('sanitizeTranslatedHtml', () => {
   test('keep other URLs in xlink:href as is', () => {
     const html =
       '<svg><a xlink:href="https://example.com/"><text>x</text></a><use xlink:href="#icon"/></svg>'
+    expect(sanitizeTranslatedHtml(html)).toBe(html)
+  })
+
+  test('neutralize javascript URLs in data of object', () => {
+    // Firefox ESR 115, and Firefox before 141, run a `javascript:` URL in `data` of an `<object>`
+    const html = '<object data="javascript:alert(1)"></object>'
+    const result = sanitizeTranslatedHtml(html)
+    expect(result).toBe('<object data="about:blank"></object>')
+    expect(JSDOM.fragment(result).querySelector('object')?.getAttribute('data')).toBe('about:blank')
+  })
+
+  test.each([
+    ['uppercase', '<OBJECT DATA="JAVASCRIPT:alert(1)"></OBJECT>'],
+    ['single quotes', "<object data='javascript:alert(1)'></object>"],
+    ['unquoted value', '<object data=javascript:alert(1)></object>'],
+    ['entity-encoded scheme', '<object data="&#106;avascript:alert(1)"></object>'],
+    ['tab in the scheme', '<object data="java&Tab;script:alert(1)"></object>'],
+    ['leading spaces', '<object data="  javascript:alert(1)"></object>'],
+    ['after another attribute', '<object type="text/html" data="javascript:alert(1)"></object>'],
+    [
+      'in an SVG foreignObject',
+      '<svg><foreignObject><object data="javascript:alert(1)"></object></foreignObject></svg>'
+    ]
+  ])('neutralize javascript URLs in data of object: %s', (_, html) => {
+    const result = sanitizeTranslatedHtml(html)
+    expect(JSDOM.fragment(result).querySelector('object')?.getAttribute('data')).toBe('about:blank')
+  })
+
+  test('keep other URLs in data, and data-* attributes, as is', () => {
+    const html =
+      '<object data="/files/report.pdf" type="application/pdf"></object>' +
+      '<object data="data:image/png;base64,iVBORw0KGgo="></object>' +
+      '<div data-url="javascript:alert(1)" data="x">Test</div>'
+    expect(sanitizeTranslatedHtml(html)).toBe(html)
+  })
+
+  test('neutralize data URLs in href and xlink:href of use', () => {
+    // `<use>` copies the element that the URL refers to into the page, and Firefox ESR 115 follows
+    // a `data:` URL there. The markup in the URL is not sanitized
+    const html = `<svg><use href="${SVG_DATA_URL}"></use><use xlink:href="${SVG_DATA_URL}"></use></svg>`
+    const result = sanitizeTranslatedHtml(html)
+    expect(result).toBe(
+      '<svg><use href="about:blank"></use><use xlink:href="about:blank"></use></svg>'
+    )
+    const [href, xlinkHref] = JSDOM.fragment(result).querySelectorAll('use')
+    expect(href.getAttribute('href')).toBe('about:blank')
+    expect(xlinkHref.getAttributeNS(XLINK_NAMESPACE, 'href')).toBe('about:blank')
+  })
+
+  test.each([
+    ['uppercase', `<svg><USE HREF="${SVG_DATA_URL.toUpperCase()}"></USE></svg>`],
+    ['single quotes', `<svg><use href='${SVG_DATA_URL}'></use></svg>`],
+    ['unquoted value', `<svg><use href=${SVG_DATA_URL}></use></svg>`],
+    ['entity-encoded scheme', `<svg><use href="&#100;${SVG_DATA_URL.slice(1)}"></use></svg>`],
+    ['tab in the scheme', `<svg><use href="da&Tab;${SVG_DATA_URL.slice(2)}"></use></svg>`],
+    ['leading spaces', `<svg><use href="  ${SVG_DATA_URL}"></use></svg>`],
+    ['self-closing', `<svg><use href="${SVG_DATA_URL}"/></svg>`],
+    ['after another attribute', `<svg><use width="10" href="${SVG_DATA_URL}"></use></svg>`]
+  ])('neutralize data URLs in href of use: %s', (_, html) => {
+    const result = sanitizeTranslatedHtml(html)
+    expect(JSDOM.fragment(result).querySelector('use')?.getAttribute('href')).toBe('about:blank')
+  })
+
+  test('keep other URLs of use, and data URLs of other elements, as is', () => {
+    const html =
+      '<svg><use href="#icon"></use><use href="/sprite.svg#icon"></use>' +
+      '<image href="data:image/png;base64,iVBORw0KGgo="></image></svg>' +
+      '<img src="data:image/png;base64,iVBORw0KGgo="><a href="data:text/plain,hello">x</a>'
     expect(sanitizeTranslatedHtml(html)).toBe(html)
   })
 

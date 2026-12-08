@@ -21,8 +21,15 @@ function escapeAttributeValue(value: string): string {
 }
 
 const javascriptSchemePattern = /^javascript:/i
-// `xlink:href` is the older spelling of `href` on SVG elements, and an SVG `<a>` follows either of them
-const urlAttributePattern = /^(?:href|xlink:href|src|action|formaction)$/i
+const dataSchemePattern = /^data:/i
+// `xlink:href` is the older spelling of `href` on SVG elements, and an SVG `<a>` follows either of them.
+// `data` is the URL of an `<object>`: Firefox ESR 115, and Firefox before 141, run a `javascript:` URL
+// there, as they do for `src` of an `<embed>`
+const urlAttributePattern = /^(?:href|xlink:href|src|data|action|formaction)$/i
+// SVG `<use>` copies the element that its `href` or `xlink:href` refers to into the page. Browsers no
+// longer follow a `data:` URL there, but Firefox ESR 115 does, and the markup in that URL is not sanitized
+const useElementPattern = /^use$/i
+const hrefAttributePattern = /^(?:href|xlink:href)$/i
 const numericCharacterReferencePattern = /&#(?:x([0-9a-f]+)|(\d+));?/gi
 const namedWhitespaceCharacterReferencePattern = /&(?:Tab|NewLine);/g
 const colonCharacterReferencePattern = /&colon;?/gi
@@ -66,14 +73,18 @@ function decodeNumericCharacterReference(
   return codePoint <= 0x7f ? String.fromCharCode(codePoint) : match
 }
 
-function hasJavascriptScheme(value: string): boolean {
-  const normalized = value
+// The URL as its scheme is read: without the character references, whitespace and control characters
+// that browsers skip
+function normalizeUrl(value: string): string {
+  return value
     .replace(numericCharacterReferencePattern, decodeNumericCharacterReference)
     .replace(namedWhitespaceCharacterReferencePattern, '')
     .replace(colonCharacterReferencePattern, ':')
     .replace(controlOrWhitespacePattern, '')
+}
 
-  return javascriptSchemePattern.test(normalized)
+function hasJavascriptScheme(value: string): boolean {
+  return javascriptSchemePattern.test(normalizeUrl(value))
 }
 
 function sanitizeStyleValue(value: string): string {
@@ -132,9 +143,17 @@ function sanitizeStyleValue(value: string): string {
   return sanitized + value.slice(cursor)
 }
 
-function sanitizeAttributeValue(attrName: string, value: string): string {
-  if (urlAttributePattern.test(attrName) && hasJavascriptScheme(value)) {
-    return 'about:blank'
+function sanitizeAttributeValue(attrName: string, value: string, tagName = ''): string {
+  if (urlAttributePattern.test(attrName)) {
+    const url = normalizeUrl(value)
+    if (
+      javascriptSchemePattern.test(url) ||
+      (dataSchemePattern.test(url) &&
+        hrefAttributePattern.test(attrName) &&
+        useElementPattern.test(tagName))
+    ) {
+      return 'about:blank'
+    }
   }
 
   const sanitizedValue = attrName.toLowerCase() === 'style' ? sanitizeStyleValue(value) : value
@@ -158,6 +177,7 @@ function escapeLessThan(text: string): string {
 }
 
 function serializeAttribute(
+  tagName: string,
   attrName: string,
   value: string | undefined,
   quote: string | undefined,
@@ -178,7 +198,7 @@ function serializeAttribute(
   }
   // An unquoted value stays unquoted: it has no whitespace or `>`, and escaping does not add them
   const valueQuote = quote || ''
-  return `${name}=${valueQuote}${sanitizeAttributeValue(attrName, value)}${valueQuote}`
+  return `${name}=${valueQuote}${sanitizeAttributeValue(attrName, value, tagName)}${valueQuote}`
 }
 
 const HTML = 0
@@ -441,7 +461,7 @@ function readTag(
       if (!attributes.has(name)) {
         attributes.set(name, value || '')
       }
-      tag += separator + serializeAttribute(attrName, value, quote, neutralized)
+      tag += separator + serializeAttribute(tagName, attrName, value, quote, neutralized)
     }
   }
 
