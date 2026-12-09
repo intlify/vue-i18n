@@ -298,7 +298,7 @@ describe('sanitizeTranslatedHtml', () => {
 
   test('keep other URLs in xlink:href as is', () => {
     const html =
-      '<svg><a xlink:href="https://example.com/"><text>x</text></a><use xlink:href="#icon"/></svg>'
+      '<svg><a xlink:href="https://example.com/"><text>x</text></a><use xlink:href="#icon"></use></svg>'
     expect(sanitizeTranslatedHtml(html)).toBe(html)
   })
 
@@ -438,7 +438,7 @@ describe('sanitizeTranslatedHtml', () => {
   test('keep elements whose name only starts with base, animate, set or script', () => {
     const html =
       '<base-icon></base-icon><settings-panel></settings-panel><script-editor></script-editor>' +
-      '<svg><animateTransform attributeName="transform" type="rotate" values="0;90"/></svg>'
+      '<svg><animateTransform attributeName="transform" type="rotate" values="0;90"></animateTransform></svg>'
     expect(sanitizeTranslatedHtml(html)).toBe(html)
   })
 
@@ -713,7 +713,7 @@ describe('sanitizeTranslatedHtml: elements left open', () => {
     ['table', '<table><tbody><tr><td>a</td><td>b</td></tr></tbody></table>'],
     ['select', '<select><option>a</option><option>b</option></select>'],
     ['template', '<template><div>a</div></template>'],
-    ['SVG icon', '<svg viewBox="0 0 10 10"><path d="M0 0L10 10"/></svg> icon'],
+    ['SVG icon', '<svg viewBox="0 0 10 10"><path d="M0 0L10 10"></path></svg> icon'],
     ['MathML', '<math><mi>x</mi><mo>=</mo><mn>1</mn></math>'],
     ['SVG foreignObject', '<svg><foreignObject><div>x</div></foreignObject></svg>'],
     ['form', '<form action="/search"><input name="q"><button>Search</button></form>'],
@@ -737,7 +737,7 @@ describe('sanitizeTranslatedHtml: elements left open', () => {
     [
       'SVG',
       '<svg viewBox="0 0 1 1"><path d="M0 0"/>',
-      '<svg viewBox="0 0 1 1"><path d="M0 0"/></svg>'
+      '<svg viewBox="0 0 1 1"><path d="M0 0"></path></svg>'
     ],
     ['tag that leaves SVG', '<svg><g><p>x', '<svg><g></g></svg><p>x</p>']
   ])('close the elements that are left open: %s', (_, html, expected) => {
@@ -746,6 +746,37 @@ describe('sanitizeTranslatedHtml: elements left open', () => {
     // browsers close them in the same way when the translation is rendered on the client
     expect(render(result)).toBe(render(html))
     expect(sanitizeTranslatedHtml(result)).toBe(result)
+  })
+
+  test.each([
+    [
+      'SVG icon',
+      '<svg viewBox="0 0 10 10"><path d="M0 0L10 10"/></svg> icon',
+      '<svg viewBox="0 0 10 10"><path d="M0 0L10 10"></path></svg> icon'
+    ],
+    ['SVG use', '<svg><use href="#icon" /></svg>', '<svg><use href="#icon" ></use></svg>'],
+    ['SVG link', '<svg><a href="/x"/></svg>', '<svg><a href="/x"></a></svg>'],
+    ['MathML', '<math><mspace width="1em"/></math>', '<math><mspace width="1em"></mspace></math>'],
+    ['MathML in mi', '<math><mi><mglyph/></mi></math>', '<math><mi><mglyph></mglyph></mi></math>'],
+    ['HTML name in SVG', '<svg><template/></svg>', '<svg><template></template></svg>']
+  ])(
+    'write an SVG or MathML element written as self-closing with its end tag: %s',
+    (_, html, expected) => {
+      // in a table, browsers may read it with the HTML rules, which ignore `/>`
+      const result = sanitizeTranslatedHtml(html)
+      expect(result).toBe(expected)
+      // browsers make the same elements on the client
+      expect(render(result)).toBe(render(html))
+      expect(sanitizeTranslatedHtml(result)).toBe(result)
+    }
+  )
+
+  test('turn a self-closing form in SVG or MathML into text', () => {
+    // with the HTML rules, `<form>` stays open, and `</form>` would close the form of the page when
+    // browsers ignore `<form>` in it
+    expect(sanitizeTranslatedHtml('<svg><form action="/x"/></svg>')).toBe(
+      '<svg>&lt;form action="/x"/></svg>'
+    )
   })
 
   test('close the elements in an element before its end tag', () => {
@@ -1270,6 +1301,16 @@ describe('sanitizeTranslatedHtml: compare with the HTML parser', () => {
   // became an SVG script, whose character references are decoded before it runs
   const IN_DIV: [string, string, string] = ['div', '<div>', '</div>']
   const IN_SPAN: [string, string, string] = ['span', '<span>', '</span>']
+  const IN_FORM: [string, string, string] = [
+    'div in a form',
+    '<form id="outer-form"><div>',
+    '</div><input id="outer-input"></form>'
+  ]
+  const IN_TD: [string, string, string] = [
+    'td',
+    '<table><tbody><tr><td>',
+    '</td></tr></tbody></table>'
+  ]
   const IN_FOOTER: [string, string, string] = [
     'small in a footer',
     '<footer><small>',
@@ -1277,6 +1318,16 @@ describe('sanitizeTranslatedHtml: compare with the HTML parser', () => {
   ]
   const OPEN_ELEMENT_INPUTS: [string, string, string, string][] = [
     ['<template><div>hidden</div>', ...IN_DIV],
+    // in a table, a table start tag in an integration point closes the `<svg>` without an end tag, and
+    // browsers read the self-closing start tags after it with the HTML rules, which ignore `/>`
+    ['<table><svg><foreignObject><col></foreignObject><template/>', ...IN_DIV],
+    ['<table><svg><foreignObject><col></foreignObject><form action="/x"/>', ...IN_DIV],
+    // `<a>` and `<font>` are made again around the text after them (the link after this one ends `<a>`)
+    ['<table><svg><foreignObject><col></foreignObject><font/>', ...IN_DIV],
+    ['<table><svg><foreignObject><table></table></foreignObject><object/>', ...IN_DIV],
+    ['<svg><foreignObject><td></td></foreignObject><form action="/x"/>', ...IN_TD],
+    ['<table><svg><foreignObject><col></foreignObject><form action="/x"/>', ...IN_FORM],
+    ['<svg><foreignObject><colgroup><table></colgroup></foreignObject><x/>', ...IN_TD],
     ['<select><option>x</option>', ...IN_DIV],
     ['<form action="/x">', ...IN_DIV],
     ['<object><svg>', ...IN_DIV],

@@ -501,7 +501,9 @@ function findTextContentEnd(html: string, from: number, tagName: string): number
  * An element whose content is text is never written as self-closing, so that browsers read it in
  * the same way with the HTML rules and with the rules of SVG and MathML, even where the sanitizer
  * does not follow the tree builder (in a table, or when the translation is rendered in an SVG or
- * MathML element of the page)
+ * MathML element of the page). Neither is an SVG or MathML element: it is written with its end tag
+ * (`<path/>` becomes `<path></path>`), so that it is closed with the HTML rules too, and a `<form/>`
+ * there becomes text, as a `<form>` that the translation does not close
  *
  * @param html - The translated HTML
  * @returns The sanitized HTML
@@ -565,14 +567,27 @@ export function sanitizeTranslatedHtml(html: string): string {
             closed = false
           }
         }
-        const endTags = openElement(
-          stack,
-          parts,
-          asciiLowercase(tagName),
-          attributes,
-          closed,
-          neutralized
-        )
+        const name = asciiLowercase(tagName)
+        if (
+          closed &&
+          isForeignContext(stack[stack.length - 1], name) &&
+          !isBreakout(name, attributes)
+        ) {
+          // `/>` closes an SVG or MathML element, and HTML elements ignore it. Where the sanitizer does not
+          // follow the tree builder (in a table, a table start tag in an integration point closes the `<svg>`
+          // without an end tag), browsers read the start tag with the HTML rules, and the element would stay
+          // open. Written with its end tag, and without `/>` so that the end tag closes this element, it is
+          // closed whichever rules browsers read it with
+          if (name === 'form') {
+            // except `<form/>`, which becomes text as a `<form>` that the translation does not close: with
+            // the HTML rules, browsers ignore it in a form of the page, and `</form>` would close that form
+            neutralized.closed = true
+            parts.push(escapeLessThan(tag))
+            continue
+          }
+          startTag = `${tag.replace(/\/+>$/, '>')}</${tagName}>`
+        }
+        const endTags = openElement(stack, parts, name, attributes, closed, neutralized)
         if (endTags === undefined) {
           neutralized.closed = true
           parts.push(escapeLessThan(tag) + content)
