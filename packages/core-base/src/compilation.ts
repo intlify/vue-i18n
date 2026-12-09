@@ -5,7 +5,13 @@ import {
   NodeTypes
 } from '@intlify/message-compiler'
 import { create, format, isBoolean, isString, warn } from '@intlify/shared'
-import { isMessageAST, resolveBody, resolveStatic, resolveType } from './ast'
+import {
+  isMessageAST,
+  rebuildMangled,
+  resolveBody,
+  resolveStatic,
+  resolveType
+} from './ast'
 import { format as formatMessage } from './format'
 import { StaticMessageSymbol } from './symbols'
 
@@ -83,7 +89,17 @@ function baseCompile(
   }
 
   // compile with mesasge-compiler
-  return { ...baseCompileCore(message, options), detectError }
+  const compiled = baseCompileCore(message, options)
+
+  // in production, make the AST again in the shape of the `minify` option, as
+  // new objects, which take much less memory (see `rebuildMangled()`)
+  return {
+    ...compiled,
+    ast: __DEV__
+      ? compiled.ast
+      : (rebuildMangled(compiled.ast) as ResourceNode),
+    detectError
+  }
 }
 
 /* #__NO_SIDE_EFFECTS__ */

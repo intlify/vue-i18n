@@ -8,7 +8,7 @@ vi.mock('@intlify/shared', async () => {
 })
 
 import { baseCompile } from '@intlify/message-compiler'
-import { isMessageAST } from '../src/ast'
+import { isMessageAST, rebuildMangled } from '../src/ast'
 import { clearCompileCache, compile } from '../src/compilation'
 import { createMessageContext as context } from '../src/runtime'
 import { StaticMessageSymbol } from '../src/symbols'
@@ -38,6 +38,36 @@ describe('isMessageAST', () => {
     test('should be false', () => {
       expect(isMessageAST({ b: '' })).toBe(false)
     })
+  })
+})
+
+describe('rebuildMangled', () => {
+  // the ASTs as `compile()` makes them in production: without locations, and
+  // optimized
+  test.each([
+    'hello',
+    '',
+    'hello {name}!',
+    'hello {0} and {1}',
+    "{''} and {name}",
+    "{'literal'} text",
+    'hi @:greeting',
+    '@.upper:greeting and {name}',
+    "@.lower:{'greeting'}",
+    '@:{name} and @:{0}',
+    'no apples | one apple | {count} apples',
+    'zero | one'
+  ])('makes the shape of the minify option as new objects: %j', message => {
+    const { ast } = baseCompile(message, { location: false, jit: true })
+    const source = structuredClone(ast)
+    const { ast: minified } = baseCompile(message, {
+      location: false,
+      jit: true,
+      minify: true
+    })
+    expect(rebuildMangled(ast)).toStrictEqual(minified)
+    // the AST is not changed
+    expect(ast).toStrictEqual(source)
   })
 })
 

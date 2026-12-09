@@ -4,10 +4,13 @@ import { hasOwn, isObject } from '@intlify/shared'
 import type {
   LinkedModifierNode,
   LinkedNode,
+  ListNode,
   MessageNode,
+  NamedNode,
   Node,
   PluralNode,
-  ResourceNode
+  ResourceNode,
+  TextNode
 } from '@intlify/message-compiler'
 import type { MessageType } from './runtime'
 
@@ -123,6 +126,86 @@ export const AST_NODE_PROPS_KEYS = [
   'loc',
   'cacheKey'
 ]
+
+/**
+ * Make a node of an AST again, in the shape that the `minify` option of the
+ * message compiler makes (the short names), as new objects
+ *
+ * @remarks
+ * The parser adds the properties of each node after it makes the node, and
+ * grows its arrays by `push()`, and the optimizer deletes the values of the
+ * texts of a static message. In V8, such nodes take much more memory than new
+ * objects that have only their own properties and arrays of the exact length.
+ * The values are the same as those of the `minify` option, which keeps an empty
+ * value and an empty static text with their long names.
+ *
+ * @param node - A node of an AST, which is not changed
+ *
+ * @returns The node in the shape of the `minify` option
+ *
+ * @internal
+ */
+export function rebuildMangled(node: Node): Node {
+  switch (node.type) {
+    case NodeTypes.Resource: {
+      const resource = node as ResourceNode
+      return {
+        t: resource.type,
+        b: rebuildMangled(resource.body)
+      } as ResourceNode
+    }
+    case NodeTypes.Plural: {
+      const plural = node as PluralNode
+      return {
+        t: plural.type,
+        c: plural.cases.map(rebuildMangled)
+      } as PluralNode
+    }
+    case NodeTypes.Message: {
+      const message = node as MessageNode
+      const items = message.items.map(rebuildMangled)
+      return (
+        message.static
+          ? { t: message.type, i: items, s: message.static }
+          : message.static === undefined
+            ? { t: message.type, i: items }
+            : { static: message.static, t: message.type, i: items }
+      ) as MessageNode
+    }
+    case NodeTypes.Text:
+    case NodeTypes.Literal:
+    case NodeTypes.LinkedModifier:
+    case NodeTypes.LinkedKey: {
+      const value = (node as TextNode).value
+      return (
+        value
+          ? { t: node.type, v: value }
+          : value === undefined
+            ? { t: node.type }
+            : { value, t: node.type }
+      ) as TextNode
+    }
+    case NodeTypes.Linked: {
+      const linked = node as LinkedNode
+      const key = rebuildMangled(linked.key)
+      return (
+        linked.modifier
+          ? { t: linked.type, k: key, m: rebuildMangled(linked.modifier) }
+          : { t: linked.type, k: key }
+      ) as LinkedNode
+    }
+    case NodeTypes.List: {
+      const list = node as ListNode
+      return { t: list.type, i: list.index } as ListNode
+    }
+    case NodeTypes.Named: {
+      const named = node as NamedNode
+      return { t: named.type, k: named.key } as NamedNode
+    }
+    default:
+      return node
+  }
+}
 
 export function createUnhandleNodeError(type: NodeTypes) {
   return new Error(`unhandled node type: ${type}`)
