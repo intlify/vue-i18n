@@ -2,12 +2,11 @@ import {
   createParser,
   defaultOnError,
   detectHtmlTag,
-  mangle,
   NodeTypes,
   optimize
 } from '@intlify/message-compiler'
 import { create, format, isBoolean, isString, warn } from '@intlify/shared'
-import { isMessageAST, resolveBody, resolveStatic, resolveType } from './ast'
+import { isMessageAST, rebuildMangled, resolveBody, resolveStatic, resolveType } from './ast'
 import { format as formatMessage } from './format'
 import { StaticMessageSymbol } from './symbols'
 
@@ -85,10 +84,13 @@ function baseCompile(
   // optimize ASTs
   options.optimize && optimize(ast)
 
-  // minimize ASTs
-  options.mangle && mangle(ast)
-
-  return { ast, detectError, code: '' }
+  // minimize ASTs: in the shape of `mangle()`, as new objects, which take much less memory than the nodes that
+  // `mangle()` deletes the long names from (see `rebuildMangled()`)
+  return {
+    ast: options.mangle ? (rebuildMangled(ast) as ResourceNode) : ast,
+    detectError,
+    code: ''
+  }
 }
 
 /* #__NO_SIDE_EFFECTS__ */
