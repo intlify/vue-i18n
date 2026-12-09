@@ -320,7 +320,10 @@ export function createConfigsForPackage({
   function createMinifiedConfig(format: string, output: OutputOptions): RolldownOptions {
     const newOutput: OutputOptions = {
       file: String(output.file).replace(/\.js$/, '.prod.js'),
-      format: output.format
+      format: output.format,
+      // the oxc-minify plugin minifies the chunk in `renderChunk`. Rolldown's own minifier runs after it
+      // ('dce-only' by default since Rolldown 1.0.0-rc.7) and would print the code again with whitespace
+      minify: false
       // minify: {
       //   compress: {
       //     target: 'es2015'

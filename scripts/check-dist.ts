@@ -7,6 +7,7 @@
 // - the type declarations have no type errors with `skipLibCheck: false`
 // - the Node.js builds and the bundler builds of vue-i18n and petite-vue-i18n render on Node.js
 //   without bundlers, in development and production
+// - the production builds (`*.prod.js`) are minified without whitespace
 //
 
 import { spawnSync } from 'node:child_process'
@@ -160,6 +161,27 @@ async function checkDevBranches(target: string): Promise<{ count: number; errors
       errors.push(
         `packages/${target}/dist/${file}: has no \`process.env.NODE_ENV\` checks, ` +
           `so its development-only code does not follow NODE_ENV`
+      )
+    }
+  }
+  return { count: files.length, errors }
+}
+
+// a minified production build has a few lines, from the line breaks in its template literals and its banner.
+// Rolldown's own minifier ('dce-only' by default) printed them again with whitespace after the `oxc-minify` plugin,
+// with one line for each statement
+const MAX_PRODUCTION_BUILD_LINES = 100
+
+async function checkProductionBuilds(target: string): Promise<{ count: number; errors: string[] }> {
+  const distDir = path.resolve(packagesDir, target, 'dist')
+  const files = (await fs.readdir(distDir)).filter(file => file.endsWith('.prod.js'))
+
+  const errors: string[] = []
+  for (const file of files) {
+    const lines = (await fs.readFile(path.resolve(distDir, file), 'utf8')).split('\n').length
+    if (lines > MAX_PRODUCTION_BUILD_LINES) {
+      errors.push(
+        `packages/${target}/dist/${file}: has ${lines} lines, so it is not minified without whitespace`
       )
     }
   }
@@ -340,18 +362,22 @@ async function main() {
   let entryCount = 0
   let buildCount = 0
   let declarationCount = 0
+  let productionCount = 0
 
   for (const target of targets) {
     const entries = await checkEntries(target)
     const builds = await checkDevBranches(target)
     const declarations = await checkDeclarationImports(target)
+    const productions = await checkProductionBuilds(target)
     entryCount += entries.count
     buildCount += builds.count
     declarationCount += declarations.count
+    productionCount += productions.count
     errors.push(
       ...entries.errors,
       ...builds.errors,
       ...declarations.errors,
+      ...productions.errors,
       ...checkDeclarationTypes(target)
     )
   }
@@ -371,6 +397,7 @@ async function main() {
       `${buildCount} bundler and Node.js builds keep \`process.env.NODE_ENV\`, ` +
       `${declarationCount} type declarations import only their dependencies ` +
       `and have no type errors with \`skipLibCheck: false\`, ` +
+      `${productionCount} production builds are minified without whitespace, ` +
       `and ${renders.count} renders with the Node.js and bundler builds succeed on Node.js`
   )
 }
