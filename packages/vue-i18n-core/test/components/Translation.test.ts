@@ -208,6 +208,42 @@ test('scope', async () => {
   expect(wrapper.html()).toEqual(`this is rootthis is global`)
 })
 
+test('the messages of the global scope come before the key of fallbackFormat', async () => {
+  const i18n = createI18n({
+    locale: 'en',
+    messages: {
+      en: {
+        named: 'hello, {name}!'
+      }
+    }
+  })
+
+  const App = defineComponent({
+    setup() {
+      useI18n({
+        fallbackFormat: true,
+        messages: {
+          en: {}
+        }
+      })
+      return {}
+    },
+    template: `
+<i18n-t tag="p" keypath="named">
+  <template #name><span>kazupon</span></template>
+</i18n-t>
+<i18n-t tag="p" keypath="nothing {name}">
+  <template #name><span>kazupon</span></template>
+</i18n-t>
+`
+  })
+  const wrapper = await mount(App, i18n)
+
+  expect(wrapper.html()).toEqual(
+    `<p>hello, <span>kazupon</span>!</p><p>nothing <span>kazupon</span></p>`
+  )
+})
+
 test('component', async () => {
   const i18n = createI18n({
     locale: 'en',
