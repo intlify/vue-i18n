@@ -142,6 +142,35 @@ test('$t', async () => {
   expect(vm.$t!('hello')).toEqual('hello!')
 })
 
+test('$t with formatFallbackMessages of the i18n option', async () => {
+  const i18n = createI18n({
+    legacy: true,
+    locale: 'en',
+    messages: {
+      en: {
+        hello: 'hello, {name}!'
+      }
+    }
+  })
+
+  const App = defineComponent({
+    template: '<br/>',
+    i18n: {
+      formatFallbackMessages: true,
+      messages: {
+        en: {}
+      }
+    }
+  })
+  const { vm } = await mount(App, i18n)
+
+  expect(vm.$t!('hello', { name: 'kazupon' })).toEqual('hello, kazupon!')
+  // no messages have the key
+  expect(vm.$t!('nothing {name}', { name: 'kazupon' })).toEqual(
+    'nothing kazupon'
+  )
+})
+
 test('$rt', async () => {
   const i18n = createI18n({
     legacy: true,

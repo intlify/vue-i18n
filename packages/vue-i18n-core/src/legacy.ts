@@ -258,6 +258,8 @@ export interface VueI18nOptions<
    * @remarks
    * Whether do template interpolation on translation keys when your language lacks a translation for a key.
    *
+   * In a local scope, the key is used only when the messages of the global scope do not have it either, as the `fallbackRoot` option does.
+   *
    * If `true`, skip writing templates for your "base" language; the keys are your templates.
    *
    * @VueI18nSee [Fallbacking](../guide/essentials/fallback)
@@ -554,6 +556,8 @@ export interface VueI18nTranslation<
    *
    * In this overloaded `t`, if no translation was found, return a default message.
    *
+   * In a local scope, the messages of the global scope are looked up before the default message is used, as the `fallbackRoot` option does.
+   *
    * You can also suppress the warning, when the translation missing according to the options.
    *
    * @param key - A target locale message key
@@ -572,6 +576,8 @@ export interface VueI18nTranslation<
    * Overloaded `t`. About details, see the [call signature](legacy#key-key-resourcekeys-translateresult) details.
    *
    * In this overloaded `t`, if no translation was found, return a default message.
+   *
+   * In a local scope, the messages of the global scope are looked up before the default message is used, as the `fallbackRoot` option does.
    *
    * You can also suppress the warning, when the translation missing according to the options.
    *
@@ -634,6 +640,8 @@ export interface VueI18nTranslation<
    * Overloaded `t`. About details, see the [call signature](legacy#key-key-resourcekeys-translateresult) details.
    *
    * In this overloaded `t`, the locale messages should contain a `{0}`, `{1}`, … for each placeholder in the list, and if no translation was found, return a default message.
+   *
+   * In a local scope, the messages of the global scope are looked up before the default message is used, as the `fallbackRoot` option does.
    *
    * @param key - A target locale message key
    * @param list - A values of list interpolation
@@ -719,6 +727,8 @@ export interface VueI18nTranslation<
    * Overloaded `t`. About details, see the [call signature](legacy#key-key-resourcekeys-translateresult) details.
    *
    * In this overloaded `t`, for each placeholder x, the locale messages should contain a `{x}` token, and if no translation was found, return a default message.
+   *
+   * In a local scope, the messages of the global scope are looked up before the default message is used, as the `fallbackRoot` option does.
    *
    * @param key - A target locale message key
    * @param named - A values of named interpolation
@@ -1082,6 +1092,8 @@ export interface VueI18n<
   /**
    * @remarks
    * Whether do template interpolation on translation keys when your language lacks a translation for a key.
+   *
+   * In a local scope, the key is used only when the messages of the global scope do not have it either, as the `fallbackRoot` option does.
    *
    * @VueI18nSee [Fallbacking](../guide/essentials/fallback)
    */

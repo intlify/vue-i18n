@@ -2,6 +2,8 @@ import { makeSymbol } from '@intlify/shared'
 
 export const TranslateVNodeSymbol =
   /* #__PURE__*/ makeSymbol('__translateVNode')
+export const ResolveTranslateSymbol =
+  /* #__PURE__*/ makeSymbol('__resolveTranslate')
 export const DatetimePartsSymbol = /* #__PURE__*/ makeSymbol('__datetimeParts')
 export const NumberPartsSymbol = /* #__PURE__*/ makeSymbol('__numberParts')
 export const EnableEmitter = /* #__PURE__*/ makeSymbol('__enableEmitter')
