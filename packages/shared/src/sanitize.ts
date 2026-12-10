@@ -176,6 +176,17 @@ function escapeLessThan(text: string): string {
   return text.replace(/</g, '&lt;')
 }
 
+// The start tag without the `/` before `>` that makes it self-closing. It is scanned back from `>`,
+// because `/\/+>$/` tries again from each `/` of a run in an attribute value, in time of the square
+// of the length of the run
+function withoutSelfClosingSlash(tag: string): string {
+  let end = tag.length - 1
+  while (tag[end - 1] === '/') {
+    end--
+  }
+  return `${tag.slice(0, end)}>`
+}
+
 function serializeAttribute(
   tagName: string,
   attrName: string,
@@ -563,7 +574,7 @@ export function sanitizeTranslatedHtml(html: string): string {
             // the element holds its content and is closed by its end tag, whichever rules browsers
             // read it with
             neutralized.selfClosing = true
-            startTag = tag.replace(/\/+>$/, '>')
+            startTag = withoutSelfClosingSlash(tag)
             closed = false
           }
         }
@@ -585,7 +596,7 @@ export function sanitizeTranslatedHtml(html: string): string {
             parts.push(escapeLessThan(tag))
             continue
           }
-          startTag = `${tag.replace(/\/+>$/, '>')}</${tagName}>`
+          startTag = `${withoutSelfClosingSlash(tag)}</${tagName}>`
         }
         const endTags = openElement(stack, parts, name, attributes, closed, neutralized)
         if (endTags === undefined) {
