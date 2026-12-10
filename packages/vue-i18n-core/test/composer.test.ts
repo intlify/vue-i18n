@@ -910,6 +910,66 @@ describe('fallbackRoot', () => {
     expect(rootMissing.mock.calls[0].slice(0, 2)).toEqual(['en', 'nothing'])
   })
 
+  test('a translation in postTranslation calls the missing handler while the default message is used', () => {
+    const root = createComposer({
+      locale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: {
+        en: {}
+      }
+    })
+    const { t, setPostTranslationHandler } = createComposer({
+      locale: 'en',
+      missing: (_locale: Locale, key: Path) =>
+        key === 'suffix' ? 'Suffix' : undefined,
+      messages: {
+        en: {}
+      },
+      __root: root
+    })
+    setPostTranslationHandler(
+      <VueMessageType>(str: VueMessageType, key: string) =>
+        (key === 'outer' ? `${str} ${t('suffix')}` : str) as VueMessageType
+    )
+    expect(t('outer', 'default')).toEqual('default Suffix')
+  })
+
+  test('a missing handler set while the default message is used stays', () => {
+    const root = createComposer({
+      locale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: {
+        en: {}
+      }
+    })
+    const first = vi.fn()
+    const second = vi.fn()
+    const {
+      t,
+      getMissingHandler,
+      setMissingHandler,
+      setPostTranslationHandler
+    } = createComposer({
+      locale: 'en',
+      missing: first as MissingHandler,
+      messages: {
+        en: {}
+      },
+      __root: root
+    })
+    setPostTranslationHandler(<VueMessageType>(str: VueMessageType) => {
+      setMissingHandler(second as MissingHandler)
+      return str
+    })
+    expect(t('outer', 'default')).toEqual('default')
+    expect(getMissingHandler()).toBe(second)
+    t('next')
+    expect(first.mock.calls.map(call => call[1])).toEqual(['outer'])
+    expect(second.mock.calls.map(call => call[1])).toEqual(['next'])
+  })
+
   test('escapeParameter and postTranslation with the default message', () => {
     const root = createComposer({
       locale: 'en',
