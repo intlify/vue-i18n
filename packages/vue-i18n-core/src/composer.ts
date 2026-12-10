@@ -46,6 +46,7 @@ import {
   EnableEmitter,
   InejctWithOptionSymbol,
   NumberPartsSymbol,
+  ResolveTranslateSymbol,
   SetPluralRulesSymbol,
   TranslateVNodeSymbol
 } from './symbols'
@@ -447,6 +448,8 @@ export interface ComposerOptions<
    * @remarks
    * Whether do template interpolation on translation keys when your language lacks a translation for a key.
    *
+   * In a local scope, the key is used only when the messages of the global scope (and of the parent scopes) do not have it either, as the `fallbackRoot` option does.
+   *
    * If `true`, skip writing templates for your "base" language; the keys are your templates.
    *
    * @VueI18nSee [Fallbacking](../guide/essentials/fallback)
@@ -783,6 +786,8 @@ export interface ComposerTranslation<
    *
    * In this overloaded `t`, if no translation was found, return a default message.
    *
+   * In a local scope, the messages of the global scope (and of the parent scopes) are looked up before the default message is used, as the `fallbackRoot` option does.
+   *
    * You can also suppress the warning, when the translation missing according to the options.
    *
    * @param key - A target locale message key
@@ -801,6 +806,8 @@ export interface ComposerTranslation<
    * Overloaded `t`. About details, see the [call signature](composition#key-key-resourcekeys-number-string) details.
    *
    * In this overloaded `t`, if no translation was found, return a default message.
+   *
+   * In a local scope, the messages of the global scope (and of the parent scopes) are looked up before the default message is used, as the `fallbackRoot` option does.
    *
    * You can also suppress the warning, when the translation missing according to the options.
    *
@@ -867,6 +874,8 @@ export interface ComposerTranslation<
    * Overloaded `t`. About details, see the [call signature](composition#key-key-resourcekeys-number-string) details.
    *
    * In this overloaded `t`, the locale messages should contain a `{0}`, `{1}`, … for each placeholder in the list, and if no translation was found, return a default message.
+   *
+   * In a local scope, the messages of the global scope (and of the parent scopes) are looked up before the default message is used, as the `fallbackRoot` option does.
    *
    * @param key - A target locale message key
    * @param list - A values of list interpolation
@@ -956,6 +965,8 @@ export interface ComposerTranslation<
    * Overloaded `t`. About details, see the [call signature](composition#key-key-resourcekeys-number-string) details.
    *
    * In this overloaded `t`, for each placeholder x, the locale messages should contain a `{x}` token, and if no translation was found, return a default message.
+   *
+   * In a local scope, the messages of the global scope (and of the parent scopes) are looked up before the default message is used, as the `fallbackRoot` option does.
    *
    * @param key - A target locale message key
    * @param named - A values of named interpolation
@@ -1468,6 +1479,8 @@ export interface Composer<
   /**
    * @remarks
    * Whether do template interpolation on translation keys when your language lacks a translation for a key.
+   *
+   * In a local scope, the key is used only when the messages of the global scope (and of the parent scopes) do not have it either, as the `fallbackRoot` option does.
    *
    * @VueI18nSee [Fallbacking](../guide/essentials/fallback)
    */
@@ -2357,8 +2370,108 @@ export function createComposer(options: any = {}): any {
     }
   }
 
+  // run a translation of this composer, with the processor of `<i18n-t>` for VNodes
+  function translateWith(
+    context: unknown,
+    vnode: boolean,
+    args: unknown[]
+  ): unknown {
+    if (!vnode) {
+      return Reflect.apply(translate, null, [context, ...args])
+    }
+    const _context = context as CoreContext<
+      VNode,
+      LocaleMessages<LocaleMessage<Message>>
+    >
+    try {
+      _context.processor = processor
+      return Reflect.apply(translate, null, [_context, ...args])
+    } finally {
+      _context.processor = null
+    }
+  }
+
+  // the message of `key` in this composer, or in its roots when this one does not have it, without
+  // the default message and the key of `fallbackFormat`: `NOT_RESOLVED` when none of them has it
+  function resolveTranslate(
+    key: unknown,
+    options: TranslateOptions,
+    vnode = false
+  ): unknown {
+    return wrapWithDeps<{}, unknown>(
+      context =>
+        translateWith(context, vnode, [
+          key,
+          {},
+          assign({}, options, { default: false })
+        ]),
+      () => [key, options],
+      'translate',
+      root => (root as any)[ResolveTranslateSymbol](key, options, vnode),
+      () => NOT_REOSLVED,
+      val => (vnode ? isArray(val) : isString(val))
+    )
+  }
+
+  // in a local scope, the messages of this composer and of its roots come before the default message
+  // (and the key of `fallbackFormat`), which this composer uses only when none of them has the message.
+  // `NOT_RESOLVED` when the call uses no default message, for `t()` and `<i18n-t>` to translate as usual
+  function translateRootsFirst(args: unknown[], vnode: boolean): unknown {
+    if (!__root || !_fallbackRoot) {
+      return NOT_REOSLVED
+    }
+    // a default message comes in the 2nd or 3rd argument: a cheap check first,
+    // for the calls without it not to parse the arguments twice
+    const [, arg2, arg3] = args
+    if (
+      !_fallbackFormat &&
+      !isString(arg2) &&
+      !isString(arg3) &&
+      !(isPlainObject(arg3) && (arg3 as TranslateOptions).default != null)
+    ) {
+      return NOT_REOSLVED
+    }
+    const [key, options] = parseTranslateArgs(...args)
+    const useDefault =
+      isString(options.default) ||
+      options.default === true ||
+      (options.default !== false && _fallbackFormat)
+    if (!useDefault || options.resolvedMessage) {
+      return NOT_REOSLVED
+    }
+    // the roots escape the parameters too when this composer does, as it would for its default message
+    const ret = resolveTranslate(
+      key,
+      _escapeParameter && !isBoolean(options.escapeParameter)
+        ? assign({}, options, { escapeParameter: true })
+        : options,
+      vnode
+    )
+    if (ret !== NOT_REOSLVED) {
+      return ret
+    }
+    // the missing handler and the warnings have already been called for the locales
+    const missing = _context.missing
+    _context.missing = null
+    try {
+      return withRootFallbackContext(() =>
+        translateWith(_context, vnode, [
+          key,
+          {},
+          assign({}, options, { missingWarn: false, fallbackWarn: false })
+        ])
+      )
+    } finally {
+      _context.missing = missing
+    }
+  }
+
   // t
   function t(...args: unknown[]): string {
+    const ret = translateRootsFirst(args, false)
+    if (ret !== NOT_REOSLVED) {
+      return ret as string
+    }
     return wrapWithDeps<{}, string>(
       context => Reflect.apply(translate, null, [context, ...args]) as string,
       () => parseTranslateArgs(...args),
@@ -2427,6 +2540,10 @@ export function createComposer(options: any = {}): any {
 
   // translateVNode, using for `i18n-t` component
   function translateVNode(...args: unknown[]): VNodeArrayChildren {
+    const ret = translateRootsFirst(args, true)
+    if (ret !== NOT_REOSLVED) {
+      return ret as VNodeArrayChildren
+    }
     return wrapWithDeps<VNode, VNodeArrayChildren>(
       context => {
         let ret: unknown
@@ -2775,6 +2892,7 @@ export function createComposer(options: any = {}): any {
     ;(composer as any)[DatetimePartsSymbol] = datetimeParts
     ;(composer as any)[NumberPartsSymbol] = numberParts
   }
+  ;(composer as any)[ResolveTranslateSymbol] = resolveTranslate
   // for vue-devtools timeline event
   if (__DEV__) {
     ;(composer as any)[EnableEmitter] = (emitter: VueDevToolsEmitter): void => {

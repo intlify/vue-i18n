@@ -776,7 +776,7 @@ describe('fallbackRoot', () => {
     expect(t('car', 2, { default: false })).toEqual('cars')
   })
 
-  test('default: false falls back to the root with fallbackFormat', () => {
+  test('fallbackFormat and default: false fall back to the root', () => {
     const root = createComposer({
       locale: 'en',
       messages: {
@@ -791,8 +791,151 @@ describe('fallbackRoot', () => {
       },
       __root: root
     })
-    expect(t('car', 2)).toEqual('car')
+    expect(t('car', 2)).toEqual('cars')
     expect(t('car', 2, { default: false })).toEqual('cars')
+  })
+
+  test('the messages of the root come before the default message', () => {
+    const root = createComposer({
+      locale: 'en',
+      messages: {
+        en: {
+          hello: 'hello!',
+          list: 'hello, {0}!',
+          named: 'hello, {name}!',
+          car: 'car | cars'
+        }
+      }
+    })
+    const { t } = createComposer({
+      locale: 'en',
+      messages: {
+        en: {}
+      },
+      __root: root
+    })
+    expect(t('hello', 'default')).toEqual('hello!')
+    expect(t('hello', 'default', { locale: 'en' })).toEqual('hello!')
+    expect(t('list', ['kazupon'], 'default')).toEqual('hello, kazupon!')
+    expect(t('named', { name: 'kazupon' }, 'default')).toEqual(
+      'hello, kazupon!'
+    )
+    expect(t('named', { name: 'kazupon' }, { default: 'default' })).toEqual(
+      'hello, kazupon!'
+    )
+    expect(t('named', { name: 'kazupon' }, { default: true })).toEqual(
+      'hello, kazupon!'
+    )
+    expect(t('car', 2, { default: 'default' })).toEqual('cars')
+    // no messages have the key
+    expect(t('nothing', 'default')).toEqual('default')
+    expect(t('nothing {name}', { name: 'kazupon' }, { default: true })).toEqual(
+      'nothing kazupon'
+    )
+  })
+
+  test('the messages of the root come before the key of fallbackFormat', () => {
+    const root = createComposer({
+      locale: 'en',
+      messages: {
+        en: { named: 'hello, {name}!', car: 'car | cars' }
+      }
+    })
+    const { t } = createComposer({
+      locale: 'en',
+      fallbackFormat: true,
+      messages: {
+        en: {}
+      },
+      __root: root
+    })
+    expect(t('named', { name: 'kazupon' })).toEqual('hello, kazupon!')
+    expect(t('car', 2)).toEqual('cars')
+    // no messages have the key
+    expect(t('nothing {name}', { name: 'kazupon' })).toEqual('nothing kazupon')
+  })
+
+  test('the messages of the parent scopes come before the default message', () => {
+    const global = createComposer({
+      locale: 'en',
+      messages: {
+        en: { inGlobal: 'global' }
+      }
+    })
+    const parent = createComposer({
+      locale: 'en',
+      messages: {
+        en: { inParent: 'parent' }
+      },
+      __root: global
+    })
+    const { t } = createComposer({
+      locale: 'en',
+      fallbackFormat: true,
+      messages: {
+        en: {}
+      },
+      __root: parent
+    })
+    expect(t('inParent', 'default')).toEqual('parent')
+    expect(t('inGlobal', 'default')).toEqual('global')
+    expect(t('inGlobal')).toEqual('global')
+    expect(t('nothing', 'default')).toEqual('default')
+  })
+
+  test('the missing handlers are called once for the default message', () => {
+    const rootMissing = vi.fn()
+    const localMissing = vi.fn()
+    const root = createComposer({
+      locale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      missing: rootMissing,
+      messages: {
+        en: {}
+      }
+    })
+    const { t } = createComposer({
+      locale: 'en',
+      missing: localMissing,
+      messages: {
+        en: {}
+      },
+      __root: root
+    })
+    expect(t('nothing', 'default')).toEqual('default')
+    expect(localMissing).toHaveBeenCalledTimes(1)
+    expect(localMissing.mock.calls[0].slice(0, 2)).toEqual(['en', 'nothing'])
+    expect(rootMissing).toHaveBeenCalledTimes(1)
+    expect(rootMissing.mock.calls[0].slice(0, 2)).toEqual(['en', 'nothing'])
+  })
+
+  test('escapeParameter and postTranslation with the default message', () => {
+    const root = createComposer({
+      locale: 'en',
+      warnHtmlMessage: false,
+      postTranslation: (str: unknown) => `root: ${str}`,
+      messages: {
+        en: { named: 'hello, <b>{name}</b>!' }
+      }
+    })
+    const { t } = createComposer({
+      locale: 'en',
+      escapeParameter: true,
+      postTranslation: (str: unknown) => `local: ${str}`,
+      messages: {
+        en: {}
+      },
+      __root: root
+    })
+    // the message of the root, with the parameters escaped as this composer does
+    expect(t('named', { name: '<i>kazupon</i>' }, 'default')).toEqual(
+      'root: hello, <b>&lt;i&gt;kazupon&lt;&#x2F;i&gt;</b>!'
+    )
+    // the default message, with the settings of this composer
+    expect(
+      t('nothing', { name: '<i>kazupon</i>' }, 'default <b>{name}</b>')
+    ).toEqual('local: default <b>&lt;i&gt;kazupon&lt;&#x2F;i&gt;</b>')
   })
 })
 
