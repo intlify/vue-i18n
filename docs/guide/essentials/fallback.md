@@ -144,6 +144,8 @@ Will result in the following fallback chains:
 
 Set `fallbackFormat: true` to do template interpolation on translation keys when your language lacks a translation for a key.
 
+In the local scope of a component, the key is used only when the global scope does not have the message either. A default message given to `$t` or `t` is used in the same way.
+
 Since the keys to the translations are strings, you can use a user-readable message (for a particular language) as a key.
 E.g.
 
