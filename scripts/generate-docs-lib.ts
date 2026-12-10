@@ -22,9 +22,11 @@ export function normalizeGeneratedFiles(files: Record<string, string>): Record<s
       continue
     }
 
-    normalized[filePath] = replaceModuleLinks(
-      filePath.endsWith('/index.md') ? removeModulesSection(content) : content,
-      linkReplacements
+    normalized[filePath] = removeHiddenTags(
+      replaceModuleLinks(
+        filePath.endsWith('/index.md') ? removeModulesSection(content) : content,
+        linkReplacements
+      )
     )
   }
 
@@ -68,6 +70,33 @@ export function removeModulesSection(content: string): string {
   }
 
   return `${content.slice(0, sectionStart).trimEnd()}\n${content.slice(nextSectionStart)}`
+}
+
+// JSDoc tags that the pages do not show: v11 splits its API pages with the `@VueI18n...` tags, which
+// the JSDoc keeps as long as v11 shares it, and knip reads `@alias`
+const HIDDEN_TAGS = new Set([
+  'VueI18nGeneral',
+  'VueI18nLegacy',
+  'VueI18nComposition',
+  'VueI18nComponent',
+  'VueI18nDirective',
+  'VueI18nInjection',
+  'alias'
+])
+
+/**
+ * Remove the hidden tags from the `Tags` sections, and the sections that they leave empty
+ */
+export function removeHiddenTags(content: string): string {
+  return content.replace(
+    /\n\n(#{2,} Tags\n\n)((?:- `@[^`\n]+`[^\n]*\n)+)/g,
+    (_, heading: string, items: string) => {
+      const kept = items
+        .split('\n')
+        .filter(item => item !== '' && !HIDDEN_TAGS.has(item.match(/^- `@([^`]+)`/)?.[1] ?? ''))
+      return kept.length > 0 ? `\n\n${heading}${kept.join('\n')}\n` : '\n'
+    }
+  )
 }
 
 interface OverloadParam {

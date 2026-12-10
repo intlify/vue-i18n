@@ -6,6 +6,7 @@ import {
   isAllowedDiagnostic,
   labelOverloadHeadings,
   normalizeGeneratedFiles,
+  removeHiddenTags,
   removeModulesSection
 } from './generate-docs-lib'
 import baseline from './api-docs-symbol-baseline.json' with { type: 'json' }
@@ -68,6 +69,23 @@ describe('generateApiDocs', () => {
       )
     ).toBe(true)
     expect(isAllowedDiagnostic('export "Path" could not be resolved')).toBe(false)
+  })
+
+  test('removeHiddenTags removes the page tags of v11 and @alias from the Tags sections', () => {
+    // a section with hidden tags only goes away with its blank line
+    expect(
+      removeHiddenTags('# I18nT\n\n## Signature\n\n```ts\nx\n```\n\n## Tags\n\n- `@alias`\n')
+    ).toBe('# I18nT\n\n## Signature\n\n```ts\nx\n```\n')
+    expect(
+      removeHiddenTags(
+        '# createI18n\n\n### Example\n\nx\n\n### Tags\n\n- `@VueI18nGeneral`\n\n## Next\n'
+      )
+    ).toBe('# createI18n\n\n### Example\n\nx\n\n## Next\n')
+    // other tags stay
+    expect(
+      removeHiddenTags('# Composer\n\n## Tags\n\n- `@VueI18nComposition`\n- `@experimental` v12\n')
+    ).toBe('# Composer\n\n## Tags\n\n- `@experimental` v12\n')
+    expect(removeHiddenTags('# n\n\n- `@VueI18nGeneral`\n')).toBe('# n\n\n- `@VueI18nGeneral`\n')
   })
 
   test('removeModulesSection keeps later headings', () => {
@@ -142,6 +160,10 @@ describe('generateApiDocs', () => {
       const filePath = firstPages.find(entry => entry.endsWith(`${path.sep}${name}.md`))
       expect(filePath, `${name} page`).toBeTruthy()
       expect((await readFile(filePath!, 'utf8')).trim().length).toBeGreaterThan(0)
+    }
+    // the hidden tags, in whatever form the pages write tags
+    for (const filePath of firstPages) {
+      expect(await readFile(filePath, 'utf8'), filePath).not.toMatch(/@(?:VueI18n[A-Z]\w*|alias)\b/)
     }
 
     const v11Path = path.join(rootDir, 'docs/api/v11/general.md')
