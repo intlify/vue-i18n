@@ -182,6 +182,17 @@ function escapeLessThan(text: string): string {
   return text.replace(/</g, '&lt;')
 }
 
+// The start tag without the `/` before `>` that makes it self-closing. It is scanned back from `>`,
+// because `/\/+>$/` tries again from each `/` of a run in an attribute value, in time of the square
+// of the length of the run
+function withoutSelfClosingSlash(tag: string): string {
+  let end = tag.length - 1
+  while (tag[end - 1] === '/') {
+    end--
+  }
+  return `${tag.slice(0, end)}>`
+}
+
 function serializeAttribute(
   tagName: string,
   attrName: string,
@@ -558,7 +569,9 @@ function findTextContentEnd(
  * An element whose content is text is never written as self-closing, so that browsers read it in
  * the same way with the HTML rules and with the rules of SVG and MathML, even where the sanitizer
  * does not follow the tree builder (in a table, or when the translation is rendered in an SVG or
- * MathML element of the page)
+ * MathML element of the page). Neither is an SVG or MathML element: it is written with its end tag
+ * (`<path/>` becomes `<path></path>`), so that it is closed with the HTML rules too, and a `<form/>`
+ * there becomes text, as a `<form>` that the translation does not close
  *
  * @param html - The translated HTML
  * @returns The sanitized HTML
@@ -618,14 +631,34 @@ export function sanitizeTranslatedHtml(html: string): string {
             // the element holds its content and is closed by its end tag, whichever rules browsers
             // read it with
             neutralized.selfClosing = true
-            startTag = tag.replace(/\/+>$/, '>')
+            startTag = withoutSelfClosingSlash(tag)
             closed = false
           }
+        }
+        const name = asciiLowercase(tagName)
+        if (
+          closed &&
+          isForeignContext(stack[stack.length - 1], name) &&
+          !isBreakout(name, attributes)
+        ) {
+          // `/>` closes an SVG or MathML element, and HTML elements ignore it. Where the sanitizer does not
+          // follow the tree builder (in a table, a table start tag in an integration point closes the `<svg>`
+          // without an end tag), browsers read the start tag with the HTML rules, and the element would stay
+          // open. Written with its end tag, and without `/>` so that the end tag closes this element, it is
+          // closed whichever rules browsers read it with
+          if (name === 'form') {
+            // except `<form/>`, which becomes text as a `<form>` that the translation does not close: with
+            // the HTML rules, browsers ignore it in a form of the page, and `</form>` would close that form
+            neutralized.closed = true
+            parts.push(escapeLessThan(tag))
+            continue
+          }
+          startTag = `${withoutSelfClosingSlash(tag)}</${tagName}>`
         }
         const endTags = openElement(
           stack,
           parts,
-          asciiLowercase(tagName),
+          name,
           attributes,
           closed,
           neutralized
