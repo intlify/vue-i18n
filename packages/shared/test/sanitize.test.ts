@@ -943,6 +943,18 @@ describe('sanitizeTranslatedHtml: elements left open', () => {
     )
   })
 
+  test('remove only the slashes before `>` of a self-closing tag', () => {
+    // the run of `/` in the attribute value is kept, and read once: `/\/+>$/` took time of the square
+    // of its length, which is more than the timeout of the test here
+    const slashes = '/'.repeat(200_000)
+    expect(
+      sanitizeTranslatedHtml(`<svg><path data-x="${slashes}"//></svg>`)
+    ).toBe(`<svg><path data-x="${slashes}"></path></svg>`)
+    expect(
+      sanitizeTranslatedHtml(`<svg><style data-x="${slashes}"/>x</style></svg>`)
+    ).toBe(`<svg><style data-x="${slashes}">x</style></svg>`)
+  })
+
   test('close the elements in an element before its end tag', () => {
     // browsers would make `<b>` again for `y`, which the translation does not ask for
     expect(sanitizeTranslatedHtml('<p><b>x</p>y')).toBe('<p><b>x</b></p>y')
