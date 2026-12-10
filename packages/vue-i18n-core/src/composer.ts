@@ -2383,9 +2383,15 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     if (ret !== NOT_RESOLVED) {
       return ret
     }
-    // the missing handler and the warnings have already been called for the locales
+    // the missing handler has already been called for `key` in the locales, and the warnings shown:
+    // skip only those calls, not the ones for other keys in the meantime, such as a translation in
+    // `postTranslation`
     const missing = _context.missing
-    _context.missing = null
+    const skipKey: typeof missing = missing
+      ? (context, locale, path, ...rest) =>
+          path === key ? undefined : missing(context, locale, path, ...rest)
+      : null
+    _context.missing = skipKey
     try {
       return withRootFallbackContext(() =>
         translateWith(_context, vnode, [
@@ -2395,7 +2401,10 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
         ])
       )
     } finally {
-      _context.missing = missing
+      // keep a missing handler that is set in the meantime (`setMissingHandler()`)
+      if (_context.missing === skipKey) {
+        _context.missing = missing
+      }
     }
   }
 
