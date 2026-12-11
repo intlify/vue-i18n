@@ -86,6 +86,35 @@ test('escapeParameter: neutralize script elements in v-html', async () => {
   expect(await renderToString(app)).toBe('<p>&lt;script>alert(1)hello</p>')
 })
 
+test('escapeParameter: the local scopes use the setting of createI18n', async () => {
+  const i18n = createI18n({
+    locale: 'en',
+    escapeParameter: true,
+    warnHtmlMessage: false,
+    messages: {}
+  })
+  const messages = { en: { hello: 'hello, <b>{name}</b>!' } }
+  const name = '<i>kazupon</i>'
+
+  const Child = defineComponent({
+    setup() {
+      const { t } = useI18n({ messages })
+      return () => h('p', { innerHTML: t('hello', { name }) })
+    }
+  })
+  const App = defineComponent({
+    setup() {
+      const { t } = useI18n({ messages })
+      return () => [h('p', { innerHTML: t('hello', { name }) }), h(Child)]
+    }
+  })
+  const app = createSSRApp(App)
+  app.use(i18n)
+
+  const escaped = '<p>hello, <b>&lt;i&gt;kazupon&lt;&#x2F;i&gt;</b>!</p>'
+  expect(await renderToString(app)).toBe(`<!--[-->${escaped}${escaped}<!--]-->`)
+})
+
 test('escapeParameter: turn unclosed tags in v-html into text', async () => {
   const i18n = createI18n({
     locale: 'en',

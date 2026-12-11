@@ -1012,6 +1012,90 @@ describe('warnHtmlMessage', () => {
   })
 })
 
+describe('escapeParameter', () => {
+  const messages = { en: { named: 'hello, <b>{name}</b>!', list: 'hello, <b>{0}</b>!' } }
+
+  test('default', () => {
+    const { escapeParameter } = createComposer({})
+    expect(escapeParameter).toEqual(false)
+  })
+
+  test('a local scope takes the setting of the root', () => {
+    const root = createComposer({ locale: 'en', escapeParameter: true })
+    const { t, escapeParameter } = createComposer({
+      locale: 'en',
+      warnHtmlMessage: false,
+      messages,
+      __root: root
+    })
+    expect(escapeParameter).toEqual(true)
+    expect(t('named', { name: '<i>kazupon</i>' })).toEqual(
+      'hello, <b>&lt;i&gt;kazupon&lt;&#x2F;i&gt;</b>!'
+    )
+    expect(t('list', ['<i>kazupon</i>'])).toEqual('hello, <b>&lt;i&gt;kazupon&lt;&#x2F;i&gt;</b>!')
+  })
+
+  test('a local scope in a local scope takes the setting of the global scope', () => {
+    const root = createComposer({ locale: 'en', escapeParameter: true })
+    const parent = createComposer({ locale: 'en', __root: root })
+    const local = createComposer({ locale: 'en', __root: parent })
+    expect(parent.escapeParameter).toEqual(true)
+    expect(local.escapeParameter).toEqual(true)
+  })
+
+  test('the option of a local scope comes before the setting of the root', () => {
+    const root = createComposer({ locale: 'en', escapeParameter: true })
+    const local = createComposer({
+      locale: 'en',
+      warnHtmlMessage: false,
+      escapeParameter: false,
+      messages,
+      __root: root
+    })
+    expect(local.escapeParameter).toEqual(false)
+    expect(local.t('named', { name: '<i>kazupon</i>' })).toEqual('hello, <b><i>kazupon</i></b>!')
+
+    const strict = createComposer({
+      locale: 'en',
+      escapeParameter: true,
+      __root: createComposer({ locale: 'en' })
+    })
+    expect(strict.escapeParameter).toEqual(true)
+  })
+
+  test('the messages of the root are escaped when the local scope escapes the parameters', () => {
+    const root = createComposer({
+      locale: 'en',
+      warnHtmlMessage: false,
+      messages: {
+        en: {
+          ...messages.en,
+          apples: 'no apples | one apple for <b>{name}</b> | {count} apples for <b>{name}</b>'
+        }
+      }
+    })
+    const { t } = createComposer({
+      locale: 'en',
+      escapeParameter: true,
+      messages: { en: {} },
+      __root: root
+    })
+    expect(t('named', { name: '<i>kazupon</i>' })).toEqual(
+      'hello, <b>&lt;i&gt;kazupon&lt;&#x2F;i&gt;</b>!'
+    )
+    expect(t('list', ['<i>kazupon</i>'])).toEqual('hello, <b>&lt;i&gt;kazupon&lt;&#x2F;i&gt;</b>!')
+    expect(t('apples', { name: '<i>kazupon</i>' }, 2)).toEqual(
+      '2 apples for <b>&lt;i&gt;kazupon&lt;&#x2F;i&gt;</b>'
+    )
+    // the option of the call comes first
+    expect(t('named', { name: '<i>kazupon</i>' }, { escapeParameter: false })).toEqual(
+      'hello, <b><i>kazupon</i></b>!'
+    )
+    // the root itself does not escape them
+    expect(root.t('named', { name: '<i>kazupon</i>' })).toEqual('hello, <b><i>kazupon</i></b>!')
+  })
+})
+
 describe('postTranslation', () => {
   test('default', () => {
     const { getPostTranslationHandler, setPostTranslationHandler, t } = createComposer({
