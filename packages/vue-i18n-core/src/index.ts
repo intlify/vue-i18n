@@ -2,7 +2,7 @@ import { setDevToolsHook } from '@intlify/core-base'
 import { getGlobalThis } from '@intlify/shared'
 import { initDev, initFeatureFlags } from './misc'
 
-export {
+export type {
   CompileError,
   DateTimeOptions,
   FallbackLocale,
@@ -37,20 +37,22 @@ export {
   TranslateOptions
 } from '@intlify/core-base'
 export {
-  BaseFormatProps,
-  ComponentI18nScope,
   DatetimeFormat,
-  DatetimeFormatProps,
-  FormattableProps,
   I18nD,
   I18nN,
   I18nT,
   NumberFormat,
+  Translation
+} from './components'
+export type {
+  BaseFormatProps,
+  ComponentI18nScope,
+  DatetimeFormatProps,
+  FormattableProps,
   NumberFormatProps,
-  Translation,
   TranslationProps
 } from './components'
-export {
+export type {
   Composer,
   ComposerCustom,
   ComposerDateTimeFormatting,
@@ -69,26 +71,21 @@ export {
   MissingHandler,
   VueMessageType
 } from './composer'
-export {
-  TranslationDirective,
-  vTDirective,
-  VTDirectiveValue
-} from './directive'
-export {
+export { vTDirective } from './directive'
+export type { TranslationDirective, VTDirectiveValue } from './directive'
+export { createI18n, I18nInjectionKey, useI18n } from './i18n'
+export type {
   ComposerAdditionalOptions,
   ComposerExtender,
-  createI18n,
   ExportedGlobalComposer,
   I18n,
   I18nAdditionalOptions,
-  I18nInjectionKey,
   I18nMode,
   I18nOptions,
   I18nScope,
-  useI18n,
   UseI18nOptions
 } from './i18n'
-export {
+export type {
   Choice,
   DateTimeFormatResult,
   LocaleMessageObject,
@@ -105,8 +102,8 @@ export {
   WarnHtmlInMessageLevel
 } from './legacy'
 export { VERSION } from './misc'
-export { I18nPluginOptions } from './plugin'
-export {
+export type { I18nPluginOptions } from './plugin'
+export type {
   Disposer,
   GeneratedInstanceType,
   GeneratedTypeConfig,
