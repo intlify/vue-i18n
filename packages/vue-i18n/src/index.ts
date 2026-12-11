@@ -23,7 +23,7 @@ registerMessageResolver(resolveValue)
 // register fallback locale at vue-i18n
 registerLocaleFallbacker(fallbackWithLocaleChain)
 
-export {
+export type {
   CompileError,
   DateTimeOptions,
   FallbackLocale,
@@ -56,20 +56,22 @@ export {
   TranslateOptions
 } from '@intlify/core-base'
 export {
-  BaseFormatProps,
-  ComponentI18nScope,
   DatetimeFormat,
-  DatetimeFormatProps,
-  FormattableProps,
   I18nD,
   I18nN,
   I18nT,
   NumberFormat,
+  Translation
+} from '../../vue-i18n-core/src/components'
+export type {
+  BaseFormatProps,
+  ComponentI18nScope,
+  DatetimeFormatProps,
+  FormattableProps,
   NumberFormatProps,
-  Translation,
   TranslationProps
 } from '../../vue-i18n-core/src/components'
-export {
+export type {
   Composer,
   ComposerCustom,
   ComposerDateTimeFormatting,
@@ -88,26 +90,28 @@ export {
   MissingHandler,
   VueMessageType
 } from '../../vue-i18n-core/src/composer'
-export {
+export { vTDirective } from '../../vue-i18n-core/src/directive'
+export type {
   TranslationDirective,
-  vTDirective,
   VTDirectiveValue
 } from '../../vue-i18n-core/src/directive'
 export {
+  createI18n,
+  I18nInjectionKey,
+  useI18n
+} from '../../vue-i18n-core/src/i18n'
+export type {
   ComposerAdditionalOptions,
   ComposerExtender,
-  createI18n,
   ExportedGlobalComposer,
   I18n,
   I18nAdditionalOptions,
-  I18nInjectionKey,
   I18nMode,
   I18nOptions,
   I18nScope,
-  useI18n,
   UseI18nOptions
 } from '../../vue-i18n-core/src/i18n'
-export {
+export type {
   Choice,
   DateTimeFormatResult,
   LocaleMessageObject,
@@ -123,9 +127,9 @@ export {
   VueI18nTranslation,
   WarnHtmlInMessageLevel
 } from '../../vue-i18n-core/src/legacy'
-export { I18nPluginOptions } from '../../vue-i18n-core/src/plugin'
+export type { I18nPluginOptions } from '../../vue-i18n-core/src/plugin'
 export { VERSION } from './../../vue-i18n-core/src/misc'
-export { Disposer, VueI18nInstance } from './../../vue-i18n-core/src/types'
+export type { Disposer, VueI18nInstance } from './../../vue-i18n-core/src/types'
 
 export type {
   IsEmptyObject,
