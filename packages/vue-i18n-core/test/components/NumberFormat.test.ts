@@ -11,7 +11,7 @@ import {
   resolveValue
 } from '@intlify/core-base'
 import { defineComponent, h, SetupContext, VNodeChild } from 'vue'
-import { createI18n } from '../../src/index'
+import { createI18n, useI18n } from '../../src/index'
 import { mount } from '../helper'
 
 import type { IntlNumberFormats } from '../../src/index'
@@ -139,4 +139,22 @@ test('component', async () => {
   expect(spy).not.toHaveBeenCalledWith(
     expect.stringContaining('Non-function value encountered for default slot')
   )
+})
+
+test('a local scope of useI18n in the Legacy API mode', async () => {
+  const i18n = createI18n({
+    legacy: true,
+    locale: 'en-US'
+  })
+
+  const App = defineComponent({
+    setup() {
+      useI18n({ useScope: 'local', numberFormats })
+      return {}
+    },
+    template: `<i18n-n tag="p" :value="100" format="currency"></i18n-n>`
+  })
+  const wrapper = await mount(App, i18n)
+
+  expect(wrapper.html()).toEqual(`<p>$100.00</p>`)
 })

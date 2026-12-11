@@ -27,7 +27,7 @@ import {
 import { format } from '@intlify/shared'
 import { defineComponent, h, ref, resolveDirective, withDirectives } from 'vue'
 import { errorMessages, I18nErrorCodes } from '../src/errors'
-import { createI18n } from '../src/index'
+import { createI18n, useI18n } from '../src/index'
 import { mount } from './helper'
 
 beforeAll(() => {
@@ -290,3 +290,36 @@ describe('errors', () => {
 })
 
 /* eslint-enable @typescript-eslint/no-empty-function */
+
+test('a local scope of useI18n in the Legacy API mode', async () => {
+  const mockWarn = vi.spyOn(shared, 'warnOnce')
+  // eslint-disable-next-line @typescript-eslint/no-empty-function
+  mockWarn.mockImplementation(() => {})
+
+  const i18n = createI18n({
+    legacy: true,
+    locale: 'en',
+    messages: {
+      en: {
+        hello: 'hello!'
+      }
+    }
+  })
+
+  const App = defineComponent({
+    setup() {
+      useI18n({
+        useScope: 'local',
+        messages: { en: { hello: 'local hello!' } }
+      })
+      // <p v-t="'hello'"></p>
+      const t = resolveDirective('t')
+      return () => {
+        return withDirectives(h('p'), [[t!, 'hello']])
+      }
+    }
+  })
+  const wrapper = await mount(App, i18n)
+
+  expect(wrapper.html()).toEqual('<p>local hello!</p>')
+})

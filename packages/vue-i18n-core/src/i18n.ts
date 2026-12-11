@@ -973,14 +973,18 @@ function getComposer(
       if (!__LITE__ && __FEATURE_LEGACY_API__) {
         const vueI18n = i18nInternal.__getInstance(current)
         if (vueI18n != null) {
-          composer = (vueI18n as VueI18n & VueI18nInternal)
-            .__composer as Composer
-          if (
-            useComponent &&
-            composer &&
-            !(composer as any)[InejctWithOptionSymbol] // eslint-disable-line @typescript-eslint/no-explicit-any
-          ) {
-            composer = null
+          const _composer = (vueI18n as VueI18n & VueI18nInternal).__composer
+          if (_composer) {
+            composer = _composer as Composer
+            if (
+              useComponent &&
+              !(composer as any)[InejctWithOptionSymbol] // eslint-disable-line @typescript-eslint/no-explicit-any
+            ) {
+              composer = null
+            }
+          } else {
+            // the composer of the local scope that `useI18n()` made in the component
+            composer = vueI18n as Composer
           }
         }
       }

@@ -1953,3 +1953,103 @@ test('`t` on Composition API mode', async () => {
     'こんにちは、世界！'
   )
 })
+
+describe('a local scope of useI18n in the Legacy API mode', () => {
+  test('parent scope', async () => {
+    const i18n = createI18n({
+      legacy: true,
+      locale: 'en',
+      messages: {
+        en: {
+          hello: 'hello!'
+        }
+      }
+    })
+
+    const Child = defineComponent({
+      setup() {
+        const { t } = useI18n({ useScope: 'parent' })
+        return { t }
+      },
+      template: `<p>{{ t('world') }}</p>`
+    })
+    const App = defineComponent({
+      components: { Child },
+      setup() {
+        useI18n({
+          useScope: 'local',
+          messages: { en: { world: 'world!' } }
+        })
+        return {}
+      },
+      template: `<Child />`
+    })
+    const { html } = await mount(App, i18n)
+
+    expect(html()).toEqual('<p>world!</p>')
+  })
+
+  test('the i18n option comes first for the components', async () => {
+    const i18n = createI18n({
+      legacy: true,
+      locale: 'en',
+      messages: {
+        en: {}
+      }
+    })
+
+    const App = defineComponent({
+      i18n: {
+        messages: { en: { hello: 'option {name}' } }
+      },
+      setup() {
+        const { t } = useI18n({
+          useScope: 'local',
+          messages: { en: { hello: 'local {name}' } }
+        })
+        return { t }
+      },
+      template: `<i18n-t tag="p" keypath="hello"><template #name>x</template></i18n-t><p>{{ t('hello', { name: 'x' }) }}</p>`
+    })
+    const { html } = await mount(App, i18n)
+
+    // `<i18n-t>` uses the local scope of the `i18n` option, as `$t` does
+    expect(html()).toEqual('<p>option x</p><p>local x</p>')
+  })
+
+  test('the i18n option of the root component comes first', async () => {
+    const i18n = createI18n({
+      legacy: true,
+      locale: 'en',
+      messages: {
+        en: {}
+      }
+    })
+
+    // the root component of the app itself (`mount()` puts a wrapper above
+    // the component), whose `i18n` option is merged into the global scope
+    const App = defineComponent({
+      i18n: {
+        messages: { en: { hello: 'option {name}' } }
+      },
+      setup() {
+        useI18n({
+          useScope: 'local',
+          messages: { en: { hello: 'local {name}' } }
+        })
+        return {}
+      },
+      template: `<div><p v-t="{ path: 'hello', args: { name: 'x' } }"></p><i18n-t tag="p" keypath="hello"><template #name>x</template></i18n-t></div>`
+    })
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const app = createApp(App)
+    app.use(i18n)
+    app.mount(el)
+    await nextTick()
+
+    expect(el.innerHTML).toEqual('<div><p>option x</p><p>option x</p></div>')
+    app.unmount()
+    el.remove()
+  })
+})

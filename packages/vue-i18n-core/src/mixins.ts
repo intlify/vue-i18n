@@ -116,7 +116,17 @@ export function defineMixin(
       this.$tm = (key: Path): LocaleMessageValue<VueMessageType> | {} =>
         this.$i18n.tm(key)
 
-      i18n.__setInstance(instance, this.$i18n as VueI18n)
+      // `setup()` runs before `beforeCreate`: keep the composer that `useI18n()` registered there for a
+      // component without the `i18n` option or `<i18n>` blocks, for `<i18n-t>`, `v-t` and the child scopes
+      // to use it. Check the options, not `this.$i18n`: the root component of the app merges them into the
+      // global scope, and has the global `VueI18n`
+      if (
+        options.i18n ||
+        options.__i18n ||
+        i18n.__getInstance(instance) == null
+      ) {
+        i18n.__setInstance(instance, this.$i18n as VueI18n)
+      }
 
       // Clean up also when the effect scope of the component stops.
       // `<Suspense>` stops the scope of a component in a discarded pending
@@ -144,7 +154,14 @@ export function defineMixin(
           return
         }
         const _vueI18n = this.$i18n as unknown as VueI18nInternal
-        instance.__VUE_I18N__ = _vueI18n.__composer
+        // keep the composer of `useI18n()` (its `onMounted` runs first) for the devtools
+        if (
+          this.$options.i18n ||
+          this.$options.__i18n ||
+          !instance.__VUE_I18N__
+        ) {
+          instance.__VUE_I18N__ = _vueI18n.__composer
+        }
         const emitter: VueDevToolsEmitter = (this.__v_emitter =
           createEmitter<VueDevToolsEmitterEvents>())
         _vueI18n.__enableEmitter && _vueI18n.__enableEmitter(emitter)
