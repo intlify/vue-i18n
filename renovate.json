@@ -70,6 +70,15 @@
       "matchBaseBranches": ["v11"],
       "matchPackageNames": ["@microsoft/api-extractor"],
       "enabled": false
+    },
+    {
+      "description": [
+        "v11 builds with rolldown, and its output goes into the published dist.",
+        "Keep the version that we checked, and update it by hand after comparing the dist."
+      ],
+      "matchBaseBranches": ["v11"],
+      "matchPackageNames": ["rolldown"],
+      "enabled": false
     }
   ]
 }
