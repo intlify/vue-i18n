@@ -345,6 +345,41 @@ describe('useI18n', () => {
     expect((composer as Composer).locale.value).toEqual('ja')
   })
 
+  test('escapeParameter of createI18n, when have i18n custom blocks', async () => {
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      escapeParameter: true,
+      warnHtmlMessage: false,
+      messages: {}
+    })
+
+    let composer: unknown
+    const App = defineComponent({
+      setup() {
+        const instance = getCurrentInstance()
+        if (instance == null) {
+          throw new Error()
+        }
+        const options = instance.type as ComponentOptions
+        options.__i18n = [
+          {
+            locale: 'en',
+            resource: { hello: 'hello, <b>{name}</b>!' }
+          }
+        ] as any // eslint-disable-line @typescript-eslint/no-explicit-any
+        composer = useI18n()
+        return { t: (composer as Composer).t, name: '<i>kazupon</i>' }
+      },
+      template: `<p v-html="t('hello', { name })"></p>`
+    })
+    const { html } = await mount(App, i18n)
+
+    expect((composer as Composer).escapeParameter).toEqual(true)
+    // the parameter is text, not an element (the DOM writes the text back without `&#x2F;`)
+    expect(html()).toEqual('<p>hello, <b>&lt;i&gt;kazupon&lt;/i&gt;</b>!</p>')
+  })
+
   test(errorMessages[I18nErrorCodes.MUST_BE_CALL_SETUP_TOP], async () => {
     let error = ''
     try {

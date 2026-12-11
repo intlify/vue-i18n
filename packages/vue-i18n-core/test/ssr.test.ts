@@ -121,6 +121,66 @@ test('legacy mode: escapeParameterHtml neutralizes script elements', async () =>
   expect(await renderToString(app)).toBe('<p>&lt;script>alert(1)hello</p>')
 })
 
+test('composition mode: the local scopes use escapeParameter of createI18n', async () => {
+  const i18n = createI18n({
+    legacy: false,
+    locale: 'en',
+    escapeParameter: true,
+    warnHtmlMessage: false,
+    messages: {}
+  })
+  const messages = { en: { hello: 'hello, <b>{name}</b>!' } }
+  const name = '<i>kazupon</i>'
+
+  const App = defineComponent({
+    setup() {
+      const { t } = useI18n({ messages })
+      return () => h('p', { innerHTML: t('hello', { name }) })
+    }
+  })
+  const app = createSSRApp(App)
+  app.use(i18n)
+
+  expect(await renderToString(app)).toBe(
+    '<p>hello, <b>&lt;i&gt;kazupon&lt;&#x2F;i&gt;</b>!</p>'
+  )
+})
+
+test('legacy mode: the local scopes use escapeParameterHtml of createI18n', async () => {
+  const i18n = createI18n({
+    locale: 'en',
+    escapeParameterHtml: true,
+    warnHtmlInMessage: 'off',
+    messages: {}
+  })
+  const messages = { en: { hello: 'hello, <b>{name}</b>!' } }
+  const name = '<i>kazupon</i>'
+
+  // the `i18n` component option, and the `<i18n>` custom block
+  const Option = defineComponent({
+    i18n: { messages },
+    render() {
+      return h('p', { innerHTML: this.$t('hello', { name }) })
+    }
+  })
+  const Block = defineComponent({
+    __i18n: [
+      {
+        locale: '',
+        resource: messages as any // eslint-disable-line @typescript-eslint/no-explicit-any
+      }
+    ],
+    render() {
+      return h('p', { innerHTML: this.$t('hello', { name }) })
+    }
+  })
+  const app = createSSRApp({ render: () => [h(Option), h(Block)] })
+  app.use(i18n)
+
+  const escaped = '<p>hello, <b>&lt;i&gt;kazupon&lt;&#x2F;i&gt;</b>!</p>'
+  expect(await renderToString(app)).toBe(`<!--[-->${escaped}${escaped}<!--]-->`)
+})
+
 test('composition mode: escapeParameter turns unclosed tags into text', async () => {
   const i18n = createI18n({
     legacy: false,

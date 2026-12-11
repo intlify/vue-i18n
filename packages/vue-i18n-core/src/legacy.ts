@@ -303,6 +303,8 @@ export interface VueI18nOptions<
    *
    * Setting `escapeParameterHtml` as true should not break existing functionality but provides a safeguard against a subtle type of XSS attack vectors.
    *
+   * In a local scope (the `i18n` component option), the setting of the global scope is used when this option is not set. The messages of the global scope that a local scope falls back to are escaped too when the local scope escapes the parameters.
+   *
    * @VueI18nSee [HTML Message - Using the escapeParameter option](../guide/essentials/syntax#using-the-escapeparameter-option)
    *
    * @defaultValue `false`
@@ -1433,7 +1435,11 @@ function convertComposerOptions<
   const warnHtmlMessage = isString(options.warnHtmlInMessage)
     ? options.warnHtmlInMessage !== 'off'
     : true
-  const escapeParameter = !!options.escapeParameterHtml
+  // not given: a local scope (`__root`) takes the setting of the global scope in `createComposer()`
+  const escapeParameter =
+    options.escapeParameterHtml == null
+      ? undefined
+      : !!options.escapeParameterHtml
   const inheritLocale = isBoolean(options.sync) ? options.sync : true
 
   let messages = options.messages

@@ -468,6 +468,8 @@ The option name depends on which API mode you're using:
 - **Composition API**: use `escapeParameter`
 :::
 
+When you enable it globally, the local scopes, such as the `i18n` component option (Legacy API), `useI18n()` with options (Composition API), and the `<i18n>` custom blocks of single-file components, use the setting too, unless they set the option themselves.
+
 #### Legacy API
 
 ```js
