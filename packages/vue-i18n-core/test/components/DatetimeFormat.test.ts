@@ -11,7 +11,7 @@ import {
   resolveValue
 } from '@intlify/core-base'
 import { defineComponent, h, SetupContext, VNodeChild } from 'vue'
-import { createI18n } from '../../src/index'
+import { createI18n, useI18n } from '../../src/index'
 import { mount } from '../helper'
 
 import type { IntlDateTimeFormats } from '../../src/index'
@@ -149,4 +149,27 @@ test('component', async () => {
   expect(spy).not.toHaveBeenCalledWith(
     expect.stringContaining('Non-function value encountered for default slot')
   )
+})
+
+test('a local scope of useI18n in the Legacy API mode', async () => {
+  const i18n = createI18n({
+    legacy: true,
+    locale: 'en-US'
+  })
+
+  const App = defineComponent({
+    setup() {
+      useI18n({
+        useScope: 'local',
+        datetimeFormats: {
+          'en-US': { year: { year: 'numeric', timeZone: 'UTC' } }
+        }
+      })
+      return { date: new Date(Date.UTC(2026, 11, 11)) }
+    },
+    template: `<i18n-d tag="p" :value="date" format="year"></i18n-d>`
+  })
+  const wrapper = await mount(App, i18n)
+
+  expect(wrapper.html()).toEqual(`<p>2026</p>`)
 })

@@ -46,7 +46,9 @@ function getComposer(
   } else {
     const vueI18n = i18nInternal.__getInstance(instance)
     return vueI18n != null
-      ? (vueI18n as unknown as VueI18nInternal).__composer
+      ? // the composer of the local scope that `useI18n()` made has no `__composer`
+        (vueI18n as unknown as VueI18nInternal).__composer ||
+          (vueI18n as unknown as Composer)
       : (i18n.global as unknown as VueI18nInternal).__composer
   }
 }

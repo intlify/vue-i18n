@@ -307,7 +307,8 @@ function registerScope(
     // prettier-ignore
     const composer = i18n.mode === 'composition'
       ? instance
-      : (instance as unknown as VueI18nInternal).__composer
+      : (instance as unknown as VueI18nInternal).__composer ||
+        (instance as unknown as Composer)
     if (global === composer) {
       continue
     }
@@ -349,7 +350,8 @@ function getComposer(nodeId: string, i18n: _I18n): Composer | null {
     if (instance) {
       return i18n.mode === 'composition'
         ? (instance as unknown as Composer)
-        : (instance as unknown as VueI18nInternal).__composer
+        : (instance as unknown as VueI18nInternal).__composer ||
+            (instance as unknown as Composer)
     } else {
       return null
     }

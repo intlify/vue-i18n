@@ -464,3 +464,32 @@ test('vue/core slot changing', async () => {
     `<h1>hello</h1><form><label>language: </label><select><option value="en">en</option><option value="ja">ja</option></select><br> First slot <br><div>with_single_slot</div><br> Second slot <br><div>with_double_slot</div></form>`
   )
 })
+
+test('a local scope of useI18n in the Legacy API mode', async () => {
+  const i18n = createI18n({
+    legacy: true,
+    locale: 'en',
+    messages: {}
+  })
+
+  const App = defineComponent({
+    setup() {
+      useI18n({ useScope: 'local', fallbackFormat: true, messages })
+      return {}
+    },
+    template: `
+<i18n-t tag="p" keypath="message.named">
+  <template #name><span>kazupon</span></template>
+</i18n-t>
+<i18n-t tag="p" keypath="nothing {name}">
+  <template #name><span>kazupon</span></template>
+</i18n-t>
+`
+  })
+  const wrapper = await mount(App, i18n)
+
+  // the messages and the fallbackFormat of the local scope, not of the global scope
+  expect(wrapper.html()).toEqual(
+    `<p>hello, <span>kazupon</span>!</p><p>nothing <span>kazupon</span></p>`
+  )
+})
