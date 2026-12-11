@@ -7,6 +7,7 @@ import { globbySync } from 'globby'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { RolldownMagicString } from 'rolldown'
 import ts from 'typescript'
 
 import type { Plugin } from 'rolldown'
@@ -15,21 +16,34 @@ const __dirname = fileURLToPath(new URL('.', import.meta.url))
 const packagesDir = path.resolve(__dirname, '../packages')
 
 type EnumValues = Map<string, Map<string, string | number>>
+type Edit = [start: number, end: number, text: string]
 
-let enums: EnumValues | undefined
-const transformed = new Map<string, string | null>()
+interface EnumState {
+  enums: EnumValues
+  /** the files that declare the `const enum`s */
+  files: Set<string>
+  /** the code that may need the transform */
+  pattern: RegExp
+}
 
-function collect(): EnumValues {
-  const result: EnumValues = new Map()
+// every build of a process shares the state: `pnpm build` runs many builds of the same sources.
+// in watch mode, a change to a file with `const enum`s resets it (see `watchChange`)
+let state: EnumState | undefined
+const transformed = new Map<string, { source: string; edits: Edit[] | null }>()
+
+function collect(): EnumState {
+  const enums: EnumValues = new Map()
+  const files = new Set<string>()
   for (const rel of globbySync('*/src/**/*.ts', { cwd: packagesDir })) {
     const file = path.join(packagesDir, rel)
     const code = readFileSync(file, 'utf8')
     if (!/\bconst\s+enum\b/.test(code)) continue
+    files.add(file)
     const sf = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true)
     for (const st of sf.statements) {
       if (!isConstEnum(st)) continue
       const name = st.name.text
-      if (result.has(name)) {
+      if (enums.has(name)) {
         throw new Error(`const enum "${name}" is declared twice (${rel})`)
       }
       const members = new Map<string, string | number>()
@@ -72,10 +86,18 @@ function collect(): EnumValues {
         next = typeof value === 'number' ? value + 1 : undefined
         members.set(key, value)
       }
-      result.set(name, members)
+      enums.set(name, members)
     }
   }
-  return result
+  const names = [...enums.keys()]
+  const pattern = names.length
+    ? new RegExp(`\\b(?:${names.join('|')})\\b|\\bconst\\s+enum\\b`)
+    : /\bconst\s+enum\b/
+  return { enums, files, pattern }
+}
+
+function current(): EnumState {
+  return (state ||= collect())
 }
 
 function isConstEnum(node: ts.Node): node is ts.EnumDeclaration {
@@ -85,9 +107,13 @@ function isConstEnum(node: ts.Node): node is ts.EnumDeclaration {
   )
 }
 
-function inline(code: string, id: string, enums: EnumValues): string | null {
+function collectEdits(
+  code: string,
+  id: string,
+  enums: EnumValues
+): Edit[] | null {
   const sf = ts.createSourceFile(id, code, ts.ScriptTarget.Latest, true)
-  const edits: [number, number, string][] = []
+  const edits: Edit[] = []
   const visit = (node: ts.Node) => {
     if (isConstEnum(node)) {
       edits.push([node.getStart(sf), node.getEnd(), ''])
@@ -122,29 +148,48 @@ function inline(code: string, id: string, enums: EnumValues): string | null {
     ts.forEachChild(node, visit)
   }
   visit(sf)
-  if (!edits.length) return null
-  let result = code
-  for (const [start, end, text] of edits.sort((a, b) => b[0] - a[0])) {
-    result = result.slice(0, start) + text + result.slice(end)
-  }
-  return result
+  return edits.length ? edits : null
 }
 
 export function inlineConstEnums(): Plugin {
-  enums ||= collect()
-  const names = [...enums.keys()]
-  const filter = new RegExp(`\\b(?:${names.join('|')})\\b|\\bconst\\s+enum\\b`)
   return {
     name: 'inline-const-enums',
+    watchChange(id) {
+      if (!state || !id.endsWith('.ts')) return
+      let declares = false
+      try {
+        declares = /\bconst\s+enum\b/.test(readFileSync(id, 'utf8'))
+      } catch {
+        // removed
+      }
+      // the values may have changed: collect them again, and transform the users again
+      if (declares || state.files.has(path.resolve(id))) {
+        state = undefined
+        transformed.clear()
+      }
+    },
     transform: {
-      filter: { id: /\.ts$/, code: filter },
+      filter: { id: /\.ts$/ },
       handler(code, id) {
-        // the result does not depend on the format, so every build of this process shares it
-        if (!transformed.has(id)) {
-          transformed.set(id, inline(code, id, enums!))
+        const { enums, pattern } = current()
+        if (!pattern.test(code)) return null
+        let entry = transformed.get(id)
+        // the edits do not depend on the format, so the builds of a process share them
+        if (!entry || entry.source !== code) {
+          entry = { source: code, edits: collectEdits(code, id, enums) }
+          transformed.set(id, entry)
         }
-        const result = transformed.get(id)
-        return result == null ? null : { code: result, map: null }
+        if (!entry.edits) return null
+        // a magic string, so that Rolldown generates the source map of the edits
+        const s = new RolldownMagicString(code, { filename: id })
+        for (const [start, end, text] of entry.edits) {
+          if (text) {
+            s.overwrite(start, end, text)
+          } else {
+            s.remove(start, end)
+          }
+        }
+        return { code: s }
       }
     }
   }
