@@ -136,8 +136,8 @@ importers:
         specifier: ^0.0.95
         version: 0.0.95
       playwright-core:
-        specifier: ^1.65.2
-        version: 1.65.2
+        specifier: ^1.66.0
+        version: 1.66.0
       prettier:
         specifier: ^3.3.3
         version: 3.3.3
@@ -204,10 +204,10 @@ importers:
     devDependencies:
       '@intlify/bundle-utils':
         specifier: next
-        version: 12.0.0-alpha.4(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)(petite-vue-i18n@11.4.25(vue@3.6.0-rc.18(typescript@5.3.3)))(vue-i18n@packages+vue-i18n)
+        version: 12.0.0-alpha.4(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)(petite-vue-i18n@11.4.28(vue@3.6.0-rc.18(typescript@5.3.3)))(vue-i18n@packages+vue-i18n)
       '@intlify/unplugin-vue-i18n':
         specifier: ^0.12.0
-        version: 0.12.3(petite-vue-i18n@11.4.25(vue@3.6.0-rc.18(typescript@5.3.3)))(rollup@4.59.0)(vue-i18n@packages+vue-i18n)
+        version: 0.12.3(petite-vue-i18n@11.4.28(vue@3.6.0-rc.18(typescript@5.3.3)))(rollup@4.59.0)(vue-i18n@packages+vue-i18n)
       '@types/body-parser':
         specifier: ^1.19.2
         version: 1.19.5
@@ -256,7 +256,7 @@ importers:
     devDependencies:
       '@intlify/unplugin-vue-i18n':
         specifier: ^0.12.0
-        version: 0.12.3(petite-vue-i18n@11.4.25(vue@3.6.0-rc.18(typescript@5.3.3)))(rollup@4.59.0)(vue-i18n@packages+vue-i18n)
+        version: 0.12.3(petite-vue-i18n@11.4.28(vue@3.6.0-rc.18(typescript@5.3.3)))(rollup@4.59.0)(vue-i18n@packages+vue-i18n)
       '@vitejs/plugin-vue':
         specifier: ^4.2.3
         version: 4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.18(typescript@5.3.3))
@@ -428,7 +428,7 @@ importers:
     devDependencies:
       '@intlify/unplugin-vue-i18n':
         specifier: ^0.12.0
-        version: 0.12.3(petite-vue-i18n@11.4.25(vue@3.6.0-rc.18(typescript@5.3.3)))(rollup@4.59.0)(vue-i18n@packages+vue-i18n)
+        version: 0.12.3(petite-vue-i18n@11.4.28(vue@3.6.0-rc.18(typescript@5.3.3)))(rollup@4.59.0)(vue-i18n@packages+vue-i18n)
       '@vitejs/plugin-vue':
         specifier: ^4.2.3
         version: 4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.18(typescript@5.3.3))
@@ -1285,8 +1285,8 @@ packages:
       vue-i18n:
         optional: true
 
-  '@intlify/core-base@11.4.25':
-    resolution: {integrity: sha512-sGAkDj2IT/2uqvPHkaVsjAHZhR9OeXt76PMndBXXfcNALO8YsOe96rou0VxQq4kYJKjBwVnnjwufldZOCYbXLQ==}
+  '@intlify/core-base@11.4.28':
+    resolution: {integrity: sha512-zg+DUB1H85j7xTb+VIhfllQKdlPSkrBAI1qGndLQzPa4YVbmJ5TB9jrLslbmuPL3RZds1bCw2Dwkbn3/wU/jOQ==}
     engines: {node: '>= 22'}
 
   '@intlify/core-base@9.10.2':
@@ -1297,16 +1297,16 @@ packages:
     resolution: {integrity: sha512-t/RVemtM3bTE/wa7zqR+zkumy4dda5skVhxAh+3oYbOyJRw1y3B0FWiuB2Awa1HgoYC0DuPYrsAsQoeLy2eQPQ==}
     engines: {node: '>= 16'}
 
-  '@intlify/devtools-types@11.4.25':
-    resolution: {integrity: sha512-9jkIHw261L3v9GpqS/AcouzYQ8tSw1Njch6fitwwA5qcllIjGxuG169YRfd3qYVXxAFQf4QNw62vgnOymurO8A==}
+  '@intlify/devtools-types@11.4.28':
+    resolution: {integrity: sha512-fdJ54QC5+BvHKUJ5iy8r7rblXSR0wWVoj26wh9dwQM0zMBhbIhvI3AGm2BW1PMg1pgKC1Up3CjbwBLm2acyNjQ==}
     engines: {node: '>= 22'}
 
-  '@intlify/message-compiler@11.4.25':
-    resolution: {integrity: sha512-VKvQSW5AcdoeUy7hJGSmtWqU5gtSX8JdRjeNvWhUVWmIXKWrBcQYKyffmtZAqdWBtLR4xXNS8ZXkUqlN3XtCUw==}
+  '@intlify/message-compiler@11.4.28':
+    resolution: {integrity: sha512-wsel+xJWCqD94Uuzw1dIyQlxDS7TmQXa7/kh6XkyLMbfXLMYQpYTedFvYTjkPN3l2zxU0T9gR28QIMBUl42WjQ==}
     engines: {node: '>= 22'}
 
-  '@intlify/message-compiler@12.0.0-alpha.16':
-    resolution: {integrity: sha512-3ku2dA3d+2Uh5xqU4i7V3CE94VYxdEpPkTku/ub2wcfoFs4kcQ1208nf0Pd7Itrse5UFF95yDjHbQe5/cpoTSQ==}
+  '@intlify/message-compiler@12.0.0-alpha.19':
+    resolution: {integrity: sha512-M3E9ZSmu8tsaWIUOZ4I7YgGC3tyRr0fo44samR5hVQsmNBGz0gfDttbPUwUfa0tioR8YPX1GL+1BTV2OB955tA==}
     engines: {node: '>= 22'}
 
   '@intlify/message-compiler@9.10.2':
@@ -1317,12 +1317,12 @@ packages:
     resolution: {integrity: sha512-IHzgEu61/YIpQV5Pc3aRWScDcnFKWvQA9kigcINcCBXN8mbW+vk9SK+lDxA6STzKQsVJxUPg9ACC52pKKo3SVQ==}
     engines: {node: '>= 16'}
 
-  '@intlify/shared@11.4.25':
-    resolution: {integrity: sha512-Q60EqIc54FZHxMNgsud9FwQywPwhCzcB02OTfD8s4popoZn6AV24sV8MQkDzBb0Ll27v3YBp4KGwbbjnEsFEag==}
+  '@intlify/shared@11.4.28':
+    resolution: {integrity: sha512-Sl1S6zEZlt6xEPfth+JFtNh9IuLwLywtS1wNq8awbj01TNUs4IlGw8ZaBWTjPOP37L4UbLNZ/yksYR00Rt3wzw==}
     engines: {node: '>= 22'}
 
-  '@intlify/shared@12.0.0-alpha.16':
-    resolution: {integrity: sha512-Qlk9z5cQTuslw/SLIMlHvZOLCZ5AFWpfoWDlt3BF0HfXEHdz0dqVVF3DKhUZDjAy+16MePX4Fr3d8U2f+WytXw==}
+  '@intlify/shared@12.0.0-alpha.19':
+    resolution: {integrity: sha512-lYb/Nqi98bimA825bdreamfw309tG+gDlNS9hYccDNx+uwsEFtO83hvXb5csuR4DsiaLZxZhte1d/Iia2Daojg==}
     engines: {node: '>= 22'}
 
   '@intlify/shared@9.10.2':
@@ -5420,8 +5420,8 @@ packages:
   perfect-debounce@1.0.0:
     resolution: {integrity: sha512-xCy9V055GLEqoFaHoC1SoLIaLmWctgCUaBaWxDZ7/Zx4CTyX7cJQLJOok/orfjZAh9kEYpjJa4d0KcJmCbctZA==}
 
-  petite-vue-i18n@11.4.25:
-    resolution: {integrity: sha512-ucMCXZAk2zY/5XPcuhO4cpJRGkM9z/uIdrdXeN+sm0xsD2lW3DrOdXAMjKmbvnPt0RvQk6hdPDwpadW3N44j/w==}
+  petite-vue-i18n@11.4.28:
+    resolution: {integrity: sha512-6HlZ2cz9iDOWdkOv106iI8vaJeUGMFAMgJO/3kTQIIMakZxcUSarbSEGaH56O12j/88W121hpFgXYgUDXOGS2Q==}
     engines: {node: '>= 22'}
     peerDependencies:
       vue: 3.6.0-rc.18
@@ -5486,8 +5486,8 @@ packages:
   pkg-types@1.3.1:
     resolution: {integrity: sha512-/Jm5M4RvtBFVkKWRu2BLUTNP8/M2a+UwuAX+ae4770q1qVGtfjG+WTCupoZixokjmHiry8uI+dlY8KXYV5HVVQ==}
 
-  playwright-core@1.65.2:
-    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
+  playwright-core@1.66.0:
+    resolution: {integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -7684,10 +7684,10 @@ snapshots:
       source-map: 0.6.1
       yaml-eslint-parser: 0.3.2
 
-  '@intlify/bundle-utils@12.0.0-alpha.4(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)(petite-vue-i18n@11.4.25(vue@3.6.0-rc.18(typescript@5.3.3)))(vue-i18n@packages+vue-i18n)':
+  '@intlify/bundle-utils@12.0.0-alpha.4(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)(petite-vue-i18n@11.4.28(vue@3.6.0-rc.18(typescript@5.3.3)))(vue-i18n@packages+vue-i18n)':
     dependencies:
-      '@intlify/message-compiler': 12.0.0-alpha.16
-      '@intlify/shared': 12.0.0-alpha.16
+      '@intlify/message-compiler': 12.0.0-alpha.19
+      '@intlify/shared': 12.0.0-alpha.19
       escodegen: 2.1.0
       jsonc-eslint-parser: 2.4.2
       oxc-parser: 0.131.0
@@ -7696,13 +7696,13 @@ snapshots:
       source-map-js: 1.2.1
       yaml-eslint-parser: 1.3.2
     optionalDependencies:
-      petite-vue-i18n: 11.4.25(vue@3.6.0-rc.18(typescript@5.3.3))
+      petite-vue-i18n: 11.4.28(vue@3.6.0-rc.18(typescript@5.3.3))
       vue-i18n: link:packages/vue-i18n
     transitivePeerDependencies:
       - '@emnapi/core'
       - '@emnapi/runtime'
 
-  '@intlify/bundle-utils@7.5.1(petite-vue-i18n@11.4.25(vue@3.6.0-rc.18(typescript@5.3.3)))(vue-i18n@packages+vue-i18n)':
+  '@intlify/bundle-utils@7.5.1(petite-vue-i18n@11.4.28(vue@3.6.0-rc.18(typescript@5.3.3)))(vue-i18n@packages+vue-i18n)':
     dependencies:
       '@intlify/message-compiler': 9.10.2
       '@intlify/shared': 9.14.5
@@ -7715,14 +7715,14 @@ snapshots:
       source-map-js: 1.0.2
       yaml-eslint-parser: 1.2.2
     optionalDependencies:
-      petite-vue-i18n: 11.4.25(vue@3.6.0-rc.18(typescript@5.3.3))
+      petite-vue-i18n: 11.4.28(vue@3.6.0-rc.18(typescript@5.3.3))
       vue-i18n: link:packages/vue-i18n
 
-  '@intlify/core-base@11.4.25':
+  '@intlify/core-base@11.4.28':
     dependencies:
-      '@intlify/devtools-types': 11.4.25
-      '@intlify/message-compiler': 11.4.25
-      '@intlify/shared': 11.4.25
+      '@intlify/devtools-types': 11.4.28
+      '@intlify/message-compiler': 11.4.28
+      '@intlify/shared': 11.4.28
     optional: true
 
   '@intlify/core-base@9.10.2':
@@ -7735,22 +7735,22 @@ snapshots:
       '@intlify/core-base': 9.10.2
       '@intlify/shared': 9.10.2
 
-  '@intlify/devtools-types@11.4.25':
+  '@intlify/devtools-types@11.4.28':
     dependencies:
-      '@intlify/core-base': 11.4.25
-      '@intlify/shared': 11.4.25
+      '@intlify/core-base': 11.4.28
+      '@intlify/shared': 11.4.28
     optional: true
 
-  '@intlify/message-compiler@11.4.25':
+  '@intlify/message-compiler@11.4.28':
     dependencies:
-      '@intlify/shared': 11.4.25
-      source-map-js: 1.2.4
+      '@intlify/shared': 11.4.28
+      source-map-js: 1.3.0
     optional: true
 
-  '@intlify/message-compiler@12.0.0-alpha.16':
+  '@intlify/message-compiler@12.0.0-alpha.19':
     dependencies:
-      '@intlify/shared': 12.0.0-alpha.16
-      source-map-js: 1.2.4
+      '@intlify/shared': 12.0.0-alpha.19
+      source-map-js: 1.3.0
 
   '@intlify/message-compiler@9.10.2':
     dependencies:
@@ -7760,11 +7760,11 @@ snapshots:
   '@intlify/message-compiler@9.14.5':
     dependencies:
       '@intlify/shared': 9.14.5
-      source-map-js: 1.2.4
+      source-map-js: 1.3.0
 
-  '@intlify/shared@11.4.25': {}
+  '@intlify/shared@11.4.28': {}
 
-  '@intlify/shared@12.0.0-alpha.16': {}
+  '@intlify/shared@12.0.0-alpha.19': {}
 
   '@intlify/shared@9.10.2': {}
 
@@ -7774,9 +7774,9 @@ snapshots:
 
   '@intlify/shared@9.3.0-beta.24': {}
 
-  '@intlify/unplugin-vue-i18n@0.12.3(petite-vue-i18n@11.4.25(vue@3.6.0-rc.18(typescript@5.3.3)))(rollup@4.59.0)(vue-i18n@packages+vue-i18n)':
+  '@intlify/unplugin-vue-i18n@0.12.3(petite-vue-i18n@11.4.28(vue@3.6.0-rc.18(typescript@5.3.3)))(rollup@4.59.0)(vue-i18n@packages+vue-i18n)':
     dependencies:
-      '@intlify/bundle-utils': 7.5.1(petite-vue-i18n@11.4.25(vue@3.6.0-rc.18(typescript@5.3.3)))(vue-i18n@packages+vue-i18n)
+      '@intlify/bundle-utils': 7.5.1(petite-vue-i18n@11.4.28(vue@3.6.0-rc.18(typescript@5.3.3)))(vue-i18n@packages+vue-i18n)
       '@intlify/shared': 9.3.0-beta.24
       '@rollup/pluginutils': 5.1.0(rollup@4.59.0)
       '@vue/compiler-sfc': 3.4.19
@@ -7789,7 +7789,7 @@ snapshots:
       source-map-js: 1.0.2
       unplugin: 1.7.1
     optionalDependencies:
-      petite-vue-i18n: 11.4.25(vue@3.6.0-rc.18(typescript@5.3.3))
+      petite-vue-i18n: 11.4.28(vue@3.6.0-rc.18(typescript@5.3.3))
       vue-i18n: link:packages/vue-i18n
     transitivePeerDependencies:
       - rollup
@@ -8730,7 +8730,7 @@ snapshots:
       '@vue/shared': 3.5.14
       entities: 4.5.0
       estree-walker: 2.0.2
-      source-map-js: 1.2.4
+      source-map-js: 1.3.0
 
   '@vue/compiler-core@3.6.0-rc.18':
     dependencies:
@@ -8777,7 +8777,7 @@ snapshots:
       estree-walker: 2.0.2
       magic-string: 0.30.21
       postcss: 8.5.34
-      source-map-js: 1.2.4
+      source-map-js: 1.3.0
 
   '@vue/compiler-sfc@3.6.0-rc.18':
     dependencies:
@@ -9147,7 +9147,7 @@ snapshots:
 
   api-docs-gen@0.4.0(@types/node@22.5.3):
     dependencies:
-      '@intlify/shared': 11.4.25
+      '@intlify/shared': 11.4.28
       '@microsoft/api-extractor-model': 7.28.9(@types/node@22.5.3)
       '@microsoft/tsdoc': 0.13.2
       '@microsoft/tsdoc-config': 0.15.2
@@ -12403,11 +12403,11 @@ snapshots:
 
   perfect-debounce@1.0.0: {}
 
-  petite-vue-i18n@11.4.25(vue@3.6.0-rc.18(typescript@5.3.3)):
+  petite-vue-i18n@11.4.28(vue@3.6.0-rc.18(typescript@5.3.3)):
     dependencies:
-      '@intlify/core-base': 11.4.25
-      '@intlify/devtools-types': 11.4.25
-      '@intlify/shared': 11.4.25
+      '@intlify/core-base': 11.4.28
+      '@intlify/devtools-types': 11.4.28
+      '@intlify/shared': 11.4.28
       '@vue/devtools-api': 6.5.1
       vue: 3.6.0-rc.18(typescript@5.3.3)
     optional: true
@@ -12458,7 +12458,7 @@ snapshots:
       mlly: 1.8.2
       pathe: 2.0.3
 
-  playwright-core@1.65.2: {}
+  playwright-core@1.66.0: {}
 
   portfinder@1.0.32(supports-color@6.1.0):
     dependencies:
