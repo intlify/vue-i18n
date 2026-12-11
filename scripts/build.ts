@@ -17,14 +17,20 @@ pnpm build core --formats cjs
 import { Extractor, ExtractorConfig } from '@microsoft/api-extractor'
 import { compress } from 'brotli'
 import { execa } from 'execa'
+import { globby } from 'globby'
 import minimist from 'minimist'
 import { promises as fs } from 'node:fs'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { Worker } from 'node:worker_threads'
 import { gzip as _gzip } from 'node:zlib'
 import pc from 'picocolors'
 import { rimrafSync } from 'rimraf'
+import { rolldown } from 'rolldown'
+import { createConfigsForPackage } from './rolldown'
 import {
   targets as allTargets,
   checkSizeDistFiles,
@@ -32,7 +38,12 @@ import {
   readJson
 } from './utils'
 
+import type { BuildConfig } from './rolldown'
+
 const gzip = promisify(_gzip)
+const require = createRequire(import.meta.url)
+const __dirname = fileURLToPath(new URL('.', import.meta.url))
+const rootDir = path.resolve(__dirname, '..')
 
 async function main() {
   const args = minimist(process.argv.slice(2))
@@ -47,67 +58,19 @@ async function main() {
   const { stdout } = await execa('git', ['rev-parse', 'HEAD'])
   const commit = stdout.slice(0, 7)
 
-  await run()
+  targets = targets.length
+    ? await fuzzyMatchTarget(targets, buildAllMatching)
+    : await allTargets()
 
-  async function run() {
-    if (isRelease) {
-      // remove build cache for release builds to avoid outdated enum values
-      rimrafSync(path.resolve(path.dirname('.'), './node_modules/.rts2_cache'))
-    }
-    if (!targets.length) {
-      targets = await allTargets()
-      await buildAll(targets)
-      await checkAllSizes(targets)
-    } else {
-      targets = await fuzzyMatchTarget(targets, buildAllMatching)
-      await buildAll(targets)
-      await checkAllSizes(targets)
-    }
-  }
-
-  async function buildAll(targets: string[]) {
-    await runParallel(os.cpus().length, targets, build)
-  }
-
-  async function runParallel(
-    maxConcurrency: number,
-    source: string[],
-    iteratorFn: (item: string, source: string[]) => Promise<void>
-  ) {
-    const ret: Promise<void>[] = []
-    const executing: Promise<void>[] = []
-    for (const item of source) {
-      const p = Promise.resolve().then(() => iteratorFn(item, source))
-      ret.push(p)
-
-      if (maxConcurrency <= source.length) {
-        // @ts-expect-error
-        const e = p.then(() => executing.splice(executing.indexOf(e), 1))
-        executing.push(e)
-        if (executing.length >= maxConcurrency) {
-          await Promise.race(executing)
-        }
-      }
-    }
-    return Promise.all(ret)
-  }
-
-  async function isExist(filePath: string) {
-    try {
-      await fs.access(filePath)
-      return true
-    } catch {
-      return false
-    }
-  }
-
-  async function build(target: string) {
-    const pkgDir = path.resolve(path.dirname('.'), `./packages/${target}`)
+  const configs: BuildConfig[] = []
+  const builtTargets: string[] = []
+  for (const target of targets) {
+    const pkgDir = path.resolve(rootDir, `packages/${target}`)
     const pkg = await readJson(`${pkgDir}/package.json`)
 
     // only build published packages for release
     if (isRelease && pkg.private) {
-      return
+      continue
     }
 
     // if building a specific format, do not remove dist.
@@ -118,27 +81,138 @@ async function main() {
     const env =
       (pkg.buildOptions && pkg.buildOptions.env) ||
       (devOnly ? 'development' : 'production')
-    await execa(
-      'rollup',
-      [
-        '-c',
-        '--environment',
-        [
-          `COMMIT:${commit}`,
-          `NODE_ENV:${env}`,
-          `TARGET:${target}`,
-          formats ? `FORMATS:${formats}` : ``,
-          buildTypes ? `TYPES:true` : ``,
-          prodOnly ? `PROD_ONLY:true` : ``,
-          sourceMap ? `SOURCE_MAP:true` : ``
-        ]
-          .filter(Boolean)
-          .join(',')
-      ],
-      { stdio: 'inherit' }
+    builtTargets.push(target)
+    configs.push(
+      ...createConfigsForPackage({
+        target,
+        commit,
+        env,
+        formats: formats ? String(formats).split(',') : undefined,
+        prodOnly,
+        sourceMap: !!sourceMap
+      })
     )
+  }
 
-    if (buildTypes && pkg.types) {
+  await buildAll(configs)
+  await minifyAll(
+    configs.filter(c => c.minify),
+    !!sourceMap
+  )
+
+  if (buildTypes) {
+    await emitDeclarations()
+    await checkDeclarations()
+    await rollupTypes(builtTargets)
+    // the declarations are only the input of API Extractor
+    rimrafSync(path.resolve(rootDir, 'temp/dts'))
+  }
+
+  await checkAllSizes(builtTargets)
+
+  async function buildAll(configs: BuildConfig[]) {
+    await Promise.all(
+      configs.map(async c => {
+        const bundle = await rolldown(c.options)
+        try {
+          await bundle.write(c.options.output)
+        } finally {
+          await bundle.close()
+        }
+        console.log(
+          pc.green(`created ${pc.bold(path.relative(rootDir, c.file))}`)
+        )
+      })
+    )
+  }
+
+  // terser minifies the written files in worker threads, with the same options as before
+  // (`module` is false for every format name of the packages)
+  async function minifyAll(configs: BuildConfig[], sourceMap: boolean) {
+    if (!configs.length) return
+    const queue = configs.slice()
+    const worker = path.resolve(__dirname, './terser-worker.mjs')
+    await Promise.all(
+      Array.from(
+        { length: Math.min(os.cpus().length, queue.length) },
+        async () => {
+          const w = new Worker(worker)
+          try {
+            for (let c = queue.shift(); c; c = queue.shift()) {
+              const file = c.file
+              await new Promise<void>((resolve, reject) => {
+                w.once('message', (m: { error?: string }) =>
+                  m.error ? reject(new Error(`${file}: ${m.error}`)) : resolve()
+                )
+                w.once('error', reject)
+                w.postMessage({
+                  file,
+                  sourceMap,
+                  options: {
+                    module: c!.terserModule,
+                    compress: { ecma: 2015 },
+                    safari10: true
+                  }
+                })
+              })
+              w.removeAllListeners('error')
+            }
+          } finally {
+            await w.terminate()
+          }
+        }
+      )
+    )
+  }
+
+  // `tsc` writes the declarations of the whole program once, in `temp/dts`
+  async function emitDeclarations() {
+    rimrafSync(path.resolve(rootDir, 'temp/dts'))
+    await execa('tsc', ['-p', path.resolve(rootDir, 'tsconfig.build.json')], {
+      stdio: 'inherit',
+      cwd: rootDir,
+      preferLocal: true
+    })
+  }
+
+  // API Extractor 7.15.2 reads the declarations with its own TypeScript (4.2).
+  // It does not stop on the syntax that TypeScript 4.2 cannot parse, such as `export { type A }`:
+  // it writes a broken rollup without a warning. So parse them with that TypeScript first.
+  async function checkDeclarations() {
+    const ts = require(
+      require.resolve('typescript', {
+        paths: [path.dirname(require.resolve('@microsoft/api-extractor'))]
+      })
+    ) as typeof import('typescript')
+    const files = await globby('temp/dts/**/*.d.ts', {
+      cwd: rootDir,
+      absolute: true
+    })
+    // `noResolve` and `noLib`: only the declarations themselves are in the program
+    const program = ts.createProgram(files, {
+      noResolve: true,
+      noLib: true,
+      types: []
+    })
+    const errors = program.getSyntacticDiagnostics().map(d => {
+      const { line, character } = d.file!.getLineAndCharacterOfPosition(
+        d.start!
+      )
+      return `${path.relative(rootDir, d.file!.fileName)}:${line + 1}:${character + 1} TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`
+    })
+    if (errors.length) {
+      throw new Error(
+        `TypeScript ${ts.version} of API Extractor cannot parse the declarations:\n${errors.join('\n')}`
+      )
+    }
+  }
+
+  async function rollupTypes(targets: string[]) {
+    for (const target of targets) {
+      const pkgDir = path.resolve(rootDir, `packages/${target}`)
+      const pkg = await readJson(`${pkgDir}/package.json`)
+      if (!pkg.types) continue
+
       console.log()
       console.log(
         pc.bold(pc.yellow(`Rolling up type definitions for ${target}...`))
@@ -213,8 +287,15 @@ async function main() {
           )
         )
       }
+    }
+  }
 
-      rimrafSync(`${pkgDir}/dist/packages`)
+  async function isExist(filePath: string) {
+    try {
+      await fs.access(filePath)
+      return true
+    } catch {
+      return false
     }
   }
 
@@ -230,7 +311,7 @@ async function main() {
   }
 
   async function checkSize(target: string) {
-    const pkgDir = path.resolve(`packages/${target}`)
+    const pkgDir = path.resolve(rootDir, `packages/${target}`)
     const files = await checkSizeDistFiles(pkgDir)
     for (const file of files) {
       await checkFileSize(`${pkgDir}/dist/${file}`)

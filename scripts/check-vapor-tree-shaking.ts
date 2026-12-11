@@ -132,7 +132,7 @@ async function main(): Promise<void> {
   )
   expectMatch(
     coreGlobal,
-    /return\s+\w+\.getCurrentInstance\(\)/,
+    /return\s+(?:\w+\.getCurrentInstance|\(0,\s*\w+\.getCurrentInstance\))\(\)/,
     coreGlobalFile,
     'global public getCurrentInstance fallback'
   )
@@ -140,7 +140,7 @@ async function main(): Promise<void> {
   expectMatch(coreCjs, /\bkey\s+in\s+\w+/, coreCjsFile, 'CJS in fallback')
   expectMatch(
     coreCjs,
-    /\.getCurrentInstance\(\)/,
+    /\.getCurrentInstance\)?\(\)/,
     coreCjsFile,
     'CJS public getCurrentInstance fallback'
   )

@@ -1,5 +1,5 @@
 /*
-Run Rollup in watch mode for development.
+Run Rolldown in watch mode for development.
 
 To specific the package to watch, simply pass its name and the desired build
 formats to watch (defaults to "global"):
@@ -17,8 +17,12 @@ __DEV__=false pnpm run dev
 */
 
 import { execa } from 'execa'
-import { fuzzyMatchTarget } from './utils'
 import minimist from 'minimist'
+import path from 'node:path'
+import pc from 'picocolors'
+import { watch } from 'rolldown'
+import { createConfigsForPackage } from './rolldown'
+import { fuzzyMatchTarget } from './utils'
 
 // eslint-disable-next-line @typescript-eslint/no-floating-promises
 ;(async () => {
@@ -31,23 +35,26 @@ import minimist from 'minimist'
   const { stdout } = await execa('git', ['rev-parse', 'HEAD'])
   const commit = stdout.slice(0, 7)
 
-  // eslint-disable-next-line @typescript-eslint/no-floating-promises
-  execa(
-    'rollup',
-    [
-      '-wc',
-      '--environment',
-      [
-        `COMMIT:${commit}`,
-        `TARGET:${target}`,
-        `FORMATS:${formats || 'global'}`,
-        sourceMap ? `SOURCE_MAP:true` : ``
-      ]
-        .filter(Boolean)
-        .join(',')
-    ],
-    {
-      stdio: 'inherit'
+  const configs = createConfigsForPackage({
+    target,
+    commit,
+    env: 'development',
+    formats: String(formats || 'global').split(','),
+    sourceMap: !!sourceMap
+  })
+
+  const watcher = watch(configs.map(c => c.options))
+  watcher.on('event', event => {
+    if (event.code === 'BUNDLE_END') {
+      const files = event.output.map(file => path.relative(process.cwd(), file))
+      console.log(
+        pc.green(`created ${pc.bold(files.join(', '))} in ${event.duration}ms`)
+      )
+      return event.result.close()
     }
-  )
+    if (event.code === 'ERROR') {
+      console.error(pc.red(String(event.error)))
+      return event.result.close()
+    }
+  })
 })()
