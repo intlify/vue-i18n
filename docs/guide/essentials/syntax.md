@@ -464,6 +464,8 @@ const i18n = createI18n({
 })
 ```
 
+The local scopes, such as `useI18n()` with options and the `<i18n>` custom blocks of single-file components, use this setting too, unless they set `escapeParameter` themselves.
+
 Or enable it per translation:
 
 ```vue
