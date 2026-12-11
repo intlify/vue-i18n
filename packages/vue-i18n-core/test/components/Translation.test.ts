@@ -111,6 +111,34 @@ test('slot contents with escapeParameter', async () => {
   )
 })
 
+test('slot contents with escapeParameter of the global scope in a local scope', async () => {
+  const i18n = createI18n({
+    legacy: false,
+    locale: 'en',
+    escapeParameter: true,
+    messages: {}
+  })
+
+  const App = defineComponent({
+    setup() {
+      useI18n({ messages })
+      return {}
+    },
+    template: `
+<i18n-t tag="p" class="name" keypath="message.named">
+  <template #name>
+    <span>kazupon</span>
+  </template>
+</i18n-t>
+`
+  })
+  const wrapper = await mount(App, i18n)
+
+  expect(wrapper.html()).toEqual(
+    `<p class="name">hello, <span>kazupon</span>!</p>`
+  )
+})
+
 test('DOM contents', async () => {
   const i18n = createI18n({
     legacy: false,

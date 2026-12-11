@@ -171,6 +171,41 @@ test('$t with formatFallbackMessages of the i18n option', async () => {
   )
 })
 
+test('$t with escapeParameterHtml of the global scope', async () => {
+  const i18n = createI18n({
+    legacy: true,
+    locale: 'en',
+    escapeParameterHtml: true,
+    warnHtmlInMessage: 'off',
+    messages: {
+      en: {
+        hello: 'hello, <b>{name}</b>!'
+      }
+    }
+  })
+
+  const App = defineComponent({
+    template: '<br/>',
+    i18n: {
+      messages: {
+        en: {
+          bye: 'good bye, <b>{name}</b>!'
+        }
+      }
+    }
+  })
+  const { vm } = await mount(App, i18n)
+
+  expect((vm.$i18n! as VueI18n).escapeParameterHtml).toEqual(true)
+  expect(vm.$t!('bye', { name: '<i>kazupon</i>' })).toEqual(
+    'good bye, <b>&lt;i&gt;kazupon&lt;&#x2F;i&gt;</b>!'
+  )
+  // falls back to the global scope
+  expect(vm.$t!('hello', { name: '<i>kazupon</i>' })).toEqual(
+    'hello, <b>&lt;i&gt;kazupon&lt;&#x2F;i&gt;</b>!'
+  )
+})
+
 test('$rt', async () => {
   const i18n = createI18n({
     legacy: true,

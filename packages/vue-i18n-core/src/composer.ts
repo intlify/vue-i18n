@@ -504,6 +504,8 @@ export interface ComposerOptions<
    *
    * Setting `escapeParameter` as true should not break existing functionality but provides a safeguard against a subtle type of XSS attack vectors.
    *
+   * In a local scope, the setting of the global scope (and of the parent scopes) is used when this option is not set. The messages of the global scope that a local scope falls back to are escaped too when the local scope escapes the parameters.
+   *
    * @VueI18nSee [HTML Message - Using the escapeParameter option](../guide/essentials/syntax#using-the-escapeparameter-option)
    *
    * @defaultValue `false`
@@ -2127,7 +2129,12 @@ export function createComposer(options: any = {}): any {
       ? options.warnHtmlMessage
       : true
 
-  let _escapeParameter = !!options.escapeParameter
+  // a local scope takes the setting of its root (the global scope, or the parent scope) when the option
+  // is not given, for `escapeParameter` of `createI18n()` to protect the local scopes too
+  let _escapeParameter =
+    options.escapeParameter == null
+      ? !!__root && __root.escapeParameter
+      : !!options.escapeParameter
 
   // custom linked modifiers
   // prettier-ignore
@@ -2413,6 +2420,14 @@ export function createComposer(options: any = {}): any {
     )
   }
 
+  // the options of a translation in the roots: they escape the parameters too when this composer does,
+  // as it does for its own messages and its default message
+  function withEscapeParameter(options: TranslateOptions): TranslateOptions {
+    return _escapeParameter && !isBoolean(options.escapeParameter)
+      ? assign({}, options, { escapeParameter: true })
+      : options
+  }
+
   // in a local scope, the messages of this composer and of its roots come before the default message
   // (and the key of `fallbackFormat`), which this composer uses only when none of them has the message.
   // `NOT_RESOLVED` when the call uses no default message, for `t()` and `<i18n-t>` to translate as usual
@@ -2439,14 +2454,7 @@ export function createComposer(options: any = {}): any {
     if (!useDefault || options.resolvedMessage) {
       return NOT_REOSLVED
     }
-    // the roots escape the parameters too when this composer does, as it would for its default message
-    const ret = resolveTranslate(
-      key,
-      _escapeParameter && !isBoolean(options.escapeParameter)
-        ? assign({}, options, { escapeParameter: true })
-        : options,
-      vnode
-    )
+    const ret = resolveTranslate(key, withEscapeParameter(options), vnode)
     if (ret !== NOT_REOSLVED) {
       return ret
     }
@@ -2485,7 +2493,17 @@ export function createComposer(options: any = {}): any {
       context => Reflect.apply(translate, null, [context, ...args]) as string,
       () => parseTranslateArgs(...args),
       'translate',
-      root => Reflect.apply(root.t, root, [...args]),
+      root => {
+        if (!_escapeParameter) {
+          return Reflect.apply(root.t, root, [...args])
+        }
+        const [key, options] = parseTranslateArgs(...args)
+        return Reflect.apply(root.t, root, [
+          key,
+          {},
+          withEscapeParameter(options)
+        ])
+      },
       key => key as string,
       val => isString(val)
     )
