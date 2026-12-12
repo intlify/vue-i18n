@@ -12,6 +12,7 @@
 // - no build joins a statement to the line before it, such as `true(process.env.NODE_ENV !== "production")`
 // - the runtime production builds for browsers of vue-i18n and petite-vue-i18n have no error codes of the
 //   message compiler
+// - the global builds are strict: the function of their IIFE starts with `'use strict'`
 // - `compile()` of @intlify/core-base compiles a message without `warnHtmlMessage` on Node.js,
 //   and warns of HTML messages in development only
 //
@@ -218,6 +219,56 @@ async function checkRuntimeProductionBuilds(
     if ((await fs.readFile(path.resolve(distDir, file), 'utf8')).includes(COMPILE_ERROR_CODE)) {
       errors.push(
         `packages/${target}/dist/${file}: has the error codes of the message compiler (\`${COMPILE_ERROR_CODE}\`)`
+      )
+    }
+  }
+  return { count: files.length, errors }
+}
+
+const isUseStrict = (statement: ts.Statement | undefined): boolean =>
+  statement != null &&
+  ts.isExpressionStatement(statement) &&
+  ts.isStringLiteral(statement.expression) &&
+  statement.expression.text === 'use strict'
+
+// whether the function of the IIFE of a global build (`var Name = (function (...) { ... })(...)`) is strict
+function isStrictGlobalBuild(file: string, source: string): boolean {
+  const sourceFile = ts.createSourceFile(
+    file,
+    source,
+    ts.ScriptTarget.Latest,
+    false,
+    ts.ScriptKind.JS
+  )
+  for (const statement of sourceFile.statements) {
+    if (!ts.isVariableStatement(statement)) {
+      continue
+    }
+    const initializer = statement.declarationList.declarations[0]?.initializer
+    if (initializer == null || !ts.isCallExpression(initializer)) {
+      continue
+    }
+    let fn: ts.Expression = initializer.expression
+    while (ts.isParenthesizedExpression(fn)) {
+      fn = fn.expression
+    }
+    if (ts.isFunctionExpression(fn)) {
+      return isUseStrict(fn.body.statements[0])
+    }
+  }
+  return false
+}
+
+// a global build is a script, not an ES module, so it is strict only with the directive
+async function checkGlobalBuilds(target: string): Promise<{ count: number; errors: string[] }> {
+  const distDir = path.resolve(packagesDir, target, 'dist')
+  const files = (await fs.readdir(distDir)).filter(file => /\.global(?:\.prod)?\.js$/.test(file))
+
+  const errors: string[] = []
+  for (const file of files) {
+    if (!isStrictGlobalBuild(file, await fs.readFile(path.resolve(distDir, file), 'utf8'))) {
+      errors.push(
+        `packages/${target}/dist/${file}: the function of its IIFE does not start with \`'use strict'\``
       )
     }
   }
@@ -515,6 +566,7 @@ async function main() {
   let productionCount = 0
   let statementCount = 0
   let runtimeCount = 0
+  let globalCount = 0
 
   for (const target of targets) {
     const entries = await checkEntries(target)
@@ -523,12 +575,14 @@ async function main() {
     const productions = await checkProductionBuilds(target)
     const statements = await checkJoinedStatements(target)
     const runtimes = await checkRuntimeProductionBuilds(target)
+    const globals = await checkGlobalBuilds(target)
     entryCount += entries.count
     buildCount += builds.count
     declarationCount += declarations.count
     productionCount += productions.count
     statementCount += statements.count
     runtimeCount += runtimes.count
+    globalCount += globals.count
     errors.push(
       ...entries.errors,
       ...builds.errors,
@@ -536,6 +590,7 @@ async function main() {
       ...productions.errors,
       ...statements.errors,
       ...runtimes.errors,
+      ...globals.errors,
       ...checkDeclarationTypes(target)
     )
   }
@@ -559,6 +614,7 @@ async function main() {
       `${productionCount} production builds are minified without whitespace, ` +
       `${statementCount} builds join no statements to the lines before them, ` +
       `${runtimeCount} runtime production builds have no error codes of the message compiler, ` +
+      `${globalCount} global builds are strict, ` +
       `${renders.count} renders with the Node.js and bundler builds succeed on Node.js, ` +
       `and ${compiles.count} compiles with @intlify/core-base warn of HTML messages in development only`
   )
