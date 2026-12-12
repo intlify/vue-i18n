@@ -141,7 +141,7 @@
   "pnpm": {
     "overrides": {
       "vite": "^8.3.4",
-      "vue": "3.6.0-rc.18"
+      "vue": "3.6.0-rc.19"
     },
     "onlyBuiltDependencies": [
       "@parcel/watcher",
