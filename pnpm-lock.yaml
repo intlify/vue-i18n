@@ -50,7 +50,7 @@ importers:
         version: 6.1.4
       '@vitest/coverage-v8':
         specifier: ^2.1.5
-        version: 2.1.5(vitest@2.1.5(@types/node@22.5.3)(jiti@2.7.0)(jsdom@24.0.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))
+        version: 2.1.5(vitest@2.1.5(@types/node@22.5.3)(jiti@2.7.0)(jsdom@24.0.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))
       api-docs-gen:
         specifier: ^0.4.0
         version: 0.4.0(@types/node@22.5.3)
@@ -139,8 +139,8 @@ importers:
         specifier: ^6.1.6
         version: 6.1.6
       terser:
-        specifier: 5.27.0
-        version: 5.27.0
+        specifier: 5.51.4
+        version: 5.51.4
       trash-cli:
         specifier: ^6.0.0
         version: 6.0.0
@@ -155,13 +155,13 @@ importers:
         version: 8.4.0(eslint@9.9.1(jiti@2.7.0))(typescript@5.5.4)
       vitepress:
         specifier: 1.6.4
-        version: 1.6.4(@algolia/client-search@5.65.0)(@types/node@22.5.3)(jiti@2.7.0)(postcss@8.5.34)(search-insights@2.13.0)(terser@5.27.0)(tsx@4.11.2)(typescript@5.5.4)(yaml@2.9.0)
+        version: 1.6.4(@algolia/client-search@5.65.0)(@types/node@22.5.3)(jiti@2.7.0)(postcss@8.5.34)(search-insights@2.13.0)(terser@5.51.4)(tsx@4.11.2)(typescript@5.5.4)(yaml@2.9.0)
       vitepress-plugin-llms:
         specifier: ^1.1.0
         version: 1.1.0
       vitest:
         specifier: ^2.1.5
-        version: 2.1.5(@types/node@22.5.3)(jiti@2.7.0)(jsdom@24.0.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+        version: 2.1.5(@types/node@22.5.3)(jiti@2.7.0)(jsdom@24.0.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue:
         specifier: 3.6.0-rc.19
         version: 3.6.0-rc.19(typescript@5.5.4)
@@ -192,7 +192,7 @@ importers:
         version: 4.17.21
       '@vitejs/plugin-vue':
         specifier: ^4.2.3
-        version: 4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@1.21.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.3.3))
+        version: 4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@1.21.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.3.3))
       body-parser:
         specifier: ^1.20.3
         version: 1.20.3
@@ -213,7 +213,7 @@ importers:
         version: 5.3.3
       vite:
         specifier: ^6.4.6
-        version: 6.4.6(@types/node@22.5.3)(jiti@1.21.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+        version: 6.4.6(@types/node@22.5.3)(jiti@1.21.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue-tsc:
         specifier: ^1.8.5
         version: 1.8.27(typescript@5.3.3)
@@ -235,13 +235,13 @@ importers:
         version: 0.12.3(petite-vue-i18n@11.4.29(vue@3.6.0-rc.19(typescript@5.3.3)))(rollup@4.59.0)(vue-i18n@packages+vue-i18n)
       '@vitejs/plugin-vue':
         specifier: ^4.2.3
-        version: 4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.3.3))
+        version: 4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.3.3))
       typescript:
         specifier: ^5.0.2
         version: 5.3.3
       vite:
         specifier: ^6.4.6
-        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue-tsc:
         specifier: ^1.8.5
         version: 1.8.27(typescript@5.3.3)
@@ -303,13 +303,13 @@ importers:
     devDependencies:
       '@vitejs/plugin-vue':
         specifier: ^4.2.3
-        version: 4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.3.3))
+        version: 4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.3.3))
       typescript:
         specifier: ^5.0.2
         version: 5.3.3
       vite:
         specifier: ^6.4.6
-        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue-tsc:
         specifier: ^1.8.5
         version: 1.8.27(typescript@5.3.3)
@@ -329,16 +329,16 @@ importers:
     devDependencies:
       '@vitejs/plugin-vue':
         specifier: ^4.2.3
-        version: 4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.9.3))
+        version: 4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.9.3))
       '@vitejs/plugin-vue-jsx':
         specifier: ^3.0.2
-        version: 3.1.0(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.9.3))
+        version: 3.1.0(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.9.3))
       '@vue/compiler-sfc':
         specifier: ^3.3.4
         version: 3.4.19
       vite:
         specifier: ^6.4.6
-        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue-tsc:
         specifier: ^1.8.5
         version: 1.8.27(typescript@5.9.3)
@@ -354,7 +354,7 @@ importers:
     devDependencies:
       '@vitejs/plugin-vue':
         specifier: ^4.2.3
-        version: 4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.3.3))
+        version: 4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.3.3))
       '@vue/compiler-sfc':
         specifier: ^3.3.4
         version: 3.4.19
@@ -363,7 +363,7 @@ importers:
         version: 5.3.3
       vite:
         specifier: ^6.4.6
-        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue-tsc:
         specifier: ^1.8.5
         version: 1.8.27(typescript@5.3.3)
@@ -379,7 +379,7 @@ importers:
     devDependencies:
       '@vitejs/plugin-vue':
         specifier: ^4.2.3
-        version: 4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.3.3))
+        version: 4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.3.3))
       '@vue/compiler-sfc':
         specifier: ^3.3.4
         version: 3.4.19
@@ -388,7 +388,7 @@ importers:
         version: 5.3.3
       vite:
         specifier: ^6.4.6
-        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue-tsc:
         specifier: ^1.8.5
         version: 1.8.27(typescript@5.3.3)
@@ -407,13 +407,13 @@ importers:
         version: 0.12.3(petite-vue-i18n@11.4.29(vue@3.6.0-rc.19(typescript@5.3.3)))(rollup@4.59.0)(vue-i18n@packages+vue-i18n)
       '@vitejs/plugin-vue':
         specifier: ^4.2.3
-        version: 4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.3.3))
+        version: 4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.3.3))
       typescript:
         specifier: ^5.0.2
         version: 5.3.3
       vite:
         specifier: ^6.4.6
-        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue-tsc:
         specifier: ^1.8.5
         version: 1.8.27(typescript@5.3.3)
@@ -462,13 +462,13 @@ importers:
     devDependencies:
       '@vitejs/plugin-vue':
         specifier: ^5.0.0
-        version: 5.0.4(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.9.3))
+        version: 5.0.4(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.9.3))
       '@vue/compiler-sfc':
         specifier: ^3.3.4
         version: 3.4.19
       vite:
         specifier: ^6.4.6
-        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue-tsc:
         specifier: ^2.0.0
         version: 2.0.0(typescript@5.9.3)
@@ -510,7 +510,7 @@ importers:
     devDependencies:
       vite:
         specifier: ^6.4.6
-        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
 
   packages/size-check-petite-vue-i18n:
     dependencies:
@@ -523,13 +523,13 @@ importers:
     devDependencies:
       '@vitejs/plugin-vue':
         specifier: ^5.0.0
-        version: 5.0.4(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.9.3))
+        version: 5.0.4(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.9.3))
       '@vue/compiler-sfc':
         specifier: ^3.3.4
         version: 3.4.19
       vite:
         specifier: ^6.4.6
-        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue-tsc:
         specifier: ^2.0.0
         version: 2.0.0(typescript@5.9.3)
@@ -545,13 +545,13 @@ importers:
     devDependencies:
       '@vitejs/plugin-vue':
         specifier: ^5.0.0
-        version: 5.0.4(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.9.3))
+        version: 5.0.4(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.9.3))
       '@vue/compiler-sfc':
         specifier: ^3.3.4
         version: 3.4.19
       vite:
         specifier: ^6.4.6
-        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+        version: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue-tsc:
         specifier: ^2.0.0
         version: 2.0.0(typescript@5.9.3)
@@ -1350,10 +1350,6 @@ packages:
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
 
-  '@jridgewell/gen-mapping@0.3.3':
-    resolution: {integrity: sha512-HLhSWOLRi875zjjMG/r+Nv0oCW8umGb0BgEhyX3dDX3egwZtB8PqLnjz3yedt8R5StBrzcg4aBpnh8UA9D1BoQ==}
-    engines: {node: '>=6.0.0'}
-
   '@jridgewell/gen-mapping@0.3.5':
     resolution: {integrity: sha512-IzL8ZoEDIBRWEzlCcRhOaCupYyN5gdIK+Q6fbFdPDg6HqX6jpkItn7DFIpW9LQzXG6Df9sA7+OKnq0qlz/GaQg==}
     engines: {node: '>=6.0.0'}
@@ -1367,10 +1363,6 @@ packages:
 
   '@jridgewell/resolve-uri@3.1.2':
     resolution: {integrity: sha512-bRISgCIjP20/tbWSPWMEi54QVPRZExkuD9lJL+UIxUKtwVJA8wW1Trb1jMs1RFXo1CBTNZ/5hpC9QvmKWdopKw==}
-    engines: {node: '>=6.0.0'}
-
-  '@jridgewell/set-array@1.1.2':
-    resolution: {integrity: sha512-xnkseuNADM0gt2bs+BvhO0p78Mk762YnZdsuzFV018NoG1Sj1SCQvpSqa7XUaTam5vAGasABV9qXASMKnFMwMw==}
     engines: {node: '>=6.0.0'}
 
   '@jridgewell/set-array@1.2.1':
@@ -1388,9 +1380,6 @@ packages:
 
   '@jridgewell/sourcemap-codec@1.5.5':
     resolution: {integrity: sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og==}
-
-  '@jridgewell/trace-mapping@0.3.22':
-    resolution: {integrity: sha512-Wf963MzWtA2sjrNt+g18IAln9lKnlRp+K2eH4jjIoF1wYeq3aMREpG09xhlhdzS0EjwU7qmUJYangWa+151vZw==}
 
   '@jridgewell/trace-mapping@0.3.25':
     resolution: {integrity: sha512-vNk6aEwybGtawWmy/PzwnGDOjCkLWSD2wqvjGGAgOAwCGWySYXfYoxt00IJkTF+8Lb57DwOb3Aa0o9CApepiYQ==}
@@ -2585,16 +2574,6 @@ packages:
 
   acorn@7.4.1:
     resolution: {integrity: sha512-nQyp0o1/mNdbTO1PO6kHkwSrmgZ0MT/jCCpNiwbUjGoRN4dlBhqJtoQuCnEOKzgTVwg0ZWiCoQy6SxMebQVh8A==}
-    engines: {node: '>=0.4.0'}
-    hasBin: true
-
-  acorn@8.11.3:
-    resolution: {integrity: sha512-Y9rRfJG5jcKOE0CLisYbojUjIrIEE7AGMzA/Sm4BslANhbS+cDMpgBdcPT91oJ7OuJ9hYJBx59RjbhxVnrF8Xg==}
-    engines: {node: '>=0.4.0'}
-    hasBin: true
-
-  acorn@8.12.1:
-    resolution: {integrity: sha512-tcpGyI9zbizT9JbV6oYE477V6mTlXvvi0T0G3SNIYE2apm/G5huBa1+K89VGeovbg+jycCrfhl3ADxErOuO6Jg==}
     engines: {node: '>=0.4.0'}
     hasBin: true
 
@@ -6147,8 +6126,8 @@ packages:
     engines: {node: '>=6.0.0'}
     hasBin: true
 
-  terser@5.27.0:
-    resolution: {integrity: sha512-bi1HRwVRskAjheeYl291n3JC4GgO/Ty4z1nVs5AAsmonJulGxpSektecnNedrwK9C7vpvVtcX3cw00VSLt7U2A==}
+  terser@5.51.4:
+    resolution: {integrity: sha512-VPi1CkDvCWLGUVIToctNBG+NdHbSXwOPjHJnQ3pdB0XknaldnI76wSkAFOGxV2ZdkzOP5d6gpQ5c58XvDghRvw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -7023,8 +7002,8 @@ snapshots:
 
   '@ampproject/remapping@2.2.1':
     dependencies:
-      '@jridgewell/gen-mapping': 0.3.3
-      '@jridgewell/trace-mapping': 0.3.22
+      '@jridgewell/gen-mapping': 0.3.13
+      '@jridgewell/trace-mapping': 0.3.31
 
   '@ampproject/remapping@2.3.0':
     dependencies:
@@ -7061,8 +7040,8 @@ snapshots:
   '@babel/generator@7.23.6':
     dependencies:
       '@babel/types': 7.29.15
-      '@jridgewell/gen-mapping': 0.3.3
-      '@jridgewell/trace-mapping': 0.3.22
+      '@jridgewell/gen-mapping': 0.3.13
+      '@jridgewell/trace-mapping': 0.3.31
       jsesc: 2.5.2
 
   '@babel/helper-annotate-as-pure@7.22.5':
@@ -7523,7 +7502,7 @@ snapshots:
     dependencies:
       '@intlify/message-compiler': 9.10.2
       '@intlify/shared': 9.14.5
-      acorn: 8.11.3
+      acorn: 8.16.0
       escodegen: 2.1.0
       estree-walker: 2.0.2
       jsonc-eslint-parser: 2.4.0
@@ -7637,17 +7616,11 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.5.5
       '@jridgewell/trace-mapping': 0.3.31
 
-  '@jridgewell/gen-mapping@0.3.3':
-    dependencies:
-      '@jridgewell/set-array': 1.1.2
-      '@jridgewell/sourcemap-codec': 1.5.5
-      '@jridgewell/trace-mapping': 0.3.22
-
   '@jridgewell/gen-mapping@0.3.5':
     dependencies:
       '@jridgewell/set-array': 1.2.1
       '@jridgewell/sourcemap-codec': 1.5.0
-      '@jridgewell/trace-mapping': 0.3.25
+      '@jridgewell/trace-mapping': 0.3.31
 
   '@jridgewell/remapping@2.3.5':
     dependencies:
@@ -7658,25 +7631,18 @@ snapshots:
 
   '@jridgewell/resolve-uri@3.1.2': {}
 
-  '@jridgewell/set-array@1.1.2': {}
-
   '@jridgewell/set-array@1.2.1': {}
 
   '@jridgewell/source-map@0.3.5':
     dependencies:
-      '@jridgewell/gen-mapping': 0.3.3
-      '@jridgewell/trace-mapping': 0.3.22
+      '@jridgewell/gen-mapping': 0.3.13
+      '@jridgewell/trace-mapping': 0.3.31
 
   '@jridgewell/sourcemap-codec@1.4.15': {}
 
   '@jridgewell/sourcemap-codec@1.5.0': {}
 
   '@jridgewell/sourcemap-codec@1.5.5': {}
-
-  '@jridgewell/trace-mapping@0.3.22':
-    dependencies:
-      '@jridgewell/resolve-uri': 3.1.1
-      '@jridgewell/sourcemap-codec': 1.5.5
 
   '@jridgewell/trace-mapping@0.3.25':
     dependencies:
@@ -8387,42 +8353,42 @@ snapshots:
 
   '@ungap/structured-clone@1.2.0': {}
 
-  '@vitejs/plugin-vue-jsx@3.1.0(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.9.3))':
+  '@vitejs/plugin-vue-jsx@3.1.0(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.9.3))':
     dependencies:
       '@babel/core': 7.23.9
       '@babel/plugin-transform-typescript': 7.23.6(@babel/core@7.23.9)
       '@vue/babel-plugin-jsx': 1.2.1(@babel/core@7.23.9)
-      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue: 3.6.0-rc.19(typescript@5.9.3)
     transitivePeerDependencies:
       - supports-color
 
-  '@vitejs/plugin-vue@4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@1.21.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.3.3))':
+  '@vitejs/plugin-vue@4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@1.21.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.3.3))':
     dependencies:
-      vite: 6.4.6(@types/node@22.5.3)(jiti@1.21.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+      vite: 6.4.6(@types/node@22.5.3)(jiti@1.21.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue: 3.6.0-rc.19(typescript@5.3.3)
 
-  '@vitejs/plugin-vue@4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.3.3))':
+  '@vitejs/plugin-vue@4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.3.3))':
     dependencies:
-      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue: 3.6.0-rc.19(typescript@5.3.3)
 
-  '@vitejs/plugin-vue@4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.9.3))':
+  '@vitejs/plugin-vue@4.6.2(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.9.3))':
     dependencies:
-      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue: 3.6.0-rc.19(typescript@5.9.3)
 
-  '@vitejs/plugin-vue@5.0.4(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.9.3))':
+  '@vitejs/plugin-vue@5.0.4(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.9.3))':
     dependencies:
-      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue: 3.6.0-rc.19(typescript@5.9.3)
 
-  '@vitejs/plugin-vue@5.2.4(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.5.4))':
+  '@vitejs/plugin-vue@5.2.4(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.5.4))':
     dependencies:
-      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue: 3.6.0-rc.19(typescript@5.5.4)
 
-  '@vitest/coverage-v8@2.1.5(vitest@2.1.5(@types/node@22.5.3)(jiti@2.7.0)(jsdom@24.0.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))':
+  '@vitest/coverage-v8@2.1.5(vitest@2.1.5(@types/node@22.5.3)(jiti@2.7.0)(jsdom@24.0.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))':
     dependencies:
       '@ampproject/remapping': 2.3.0
       '@bcoe/v8-coverage': 0.2.3
@@ -8436,7 +8402,7 @@ snapshots:
       std-env: 3.8.0
       test-exclude: 7.0.1
       tinyrainbow: 1.2.0
-      vitest: 2.1.5(@types/node@22.5.3)(jiti@2.7.0)(jsdom@24.0.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+      vitest: 2.1.5(@types/node@22.5.3)(jiti@2.7.0)(jsdom@24.0.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
     transitivePeerDependencies:
       - supports-color
 
@@ -8447,13 +8413,13 @@ snapshots:
       chai: 5.1.2
       tinyrainbow: 1.2.0
 
-  '@vitest/mocker@2.1.5(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))':
+  '@vitest/mocker@2.1.5(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))':
     dependencies:
       '@vitest/spy': 2.1.5
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
 
   '@vitest/pretty-format@2.1.5':
     dependencies:
@@ -8861,10 +8827,6 @@ snapshots:
     dependencies:
       acorn: 7.4.1
 
-  acorn-jsx@5.3.2(acorn@8.12.1):
-    dependencies:
-      acorn: 8.12.1
-
   acorn-jsx@5.3.2(acorn@8.16.0):
     dependencies:
       acorn: 8.16.0
@@ -8872,10 +8834,6 @@ snapshots:
   acorn@6.4.2: {}
 
   acorn@7.4.1: {}
-
-  acorn@8.11.3: {}
-
-  acorn@8.12.1: {}
 
   acorn@8.16.0: {}
 
@@ -9980,8 +9938,8 @@ snapshots:
 
   espree@10.1.0:
     dependencies:
-      acorn: 8.12.1
-      acorn-jsx: 5.3.2(acorn@8.12.1)
+      acorn: 8.16.0
+      acorn-jsx: 5.3.2(acorn@8.16.0)
       eslint-visitor-keys: 4.0.0
 
   espree@6.2.1:
@@ -11037,7 +10995,7 @@ snapshots:
 
   jsonc-eslint-parser@2.4.0:
     dependencies:
-      acorn: 8.11.3
+      acorn: 8.16.0
       eslint-visitor-keys: 3.4.3
       espree: 9.6.1
       semver: 7.8.5
@@ -11615,7 +11573,7 @@ snapshots:
 
   mlly@1.6.1:
     dependencies:
-      acorn: 8.11.3
+      acorn: 8.16.0
       pathe: 1.1.2
       pkg-types: 1.0.3
       ufo: 1.4.0
@@ -13014,10 +12972,10 @@ snapshots:
       source-map: 0.6.1
       source-map-support: 0.5.21
 
-  terser@5.27.0:
+  terser@5.51.4:
     dependencies:
       '@jridgewell/source-map': 0.3.5
-      acorn: 8.11.3
+      acorn: 8.16.0
       commander: 2.20.3
       source-map-support: 0.5.21
 
@@ -13273,7 +13231,7 @@ snapshots:
 
   unplugin@1.7.1:
     dependencies:
-      acorn: 8.11.3
+      acorn: 8.16.0
       chokidar: 3.6.0
       webpack-sources: 3.2.3
       webpack-virtual-modules: 0.6.1
@@ -13378,13 +13336,13 @@ snapshots:
       '@types/unist': 3.0.3
       vfile-message: 4.0.2
 
-  vite-node@2.1.5(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0):
+  vite-node@2.1.5(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0):
     dependencies:
       cac: 6.7.14
       debug: 4.3.7(supports-color@6.1.0)
       es-module-lexer: 1.5.4
       pathe: 1.1.2
-      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
     transitivePeerDependencies:
       - '@types/node'
       - jiti
@@ -13399,7 +13357,7 @@ snapshots:
       - tsx
       - yaml
 
-  vite@6.4.6(@types/node@22.5.3)(jiti@1.21.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0):
+  vite@6.4.6(@types/node@22.5.3)(jiti@1.21.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0):
     dependencies:
       esbuild: 0.25.12
       fdir: 6.5.0(picomatch@4.0.4)
@@ -13411,11 +13369,11 @@ snapshots:
       '@types/node': 22.5.3
       fsevents: 2.3.3
       jiti: 1.21.0
-      terser: 5.27.0
+      terser: 5.51.4
       tsx: 4.11.2
       yaml: 2.9.0
 
-  vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0):
+  vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0):
     dependencies:
       esbuild: 0.25.12
       fdir: 6.5.0(picomatch@4.0.4)
@@ -13427,7 +13385,7 @@ snapshots:
       '@types/node': 22.5.3
       fsevents: 2.3.3
       jiti: 2.7.0
-      terser: 5.27.0
+      terser: 5.51.4
       tsx: 4.11.2
       yaml: 2.9.0
 
@@ -13447,7 +13405,7 @@ snapshots:
       - '@75lb/nature'
       - supports-color
 
-  vitepress@1.6.4(@algolia/client-search@5.65.0)(@types/node@22.5.3)(jiti@2.7.0)(postcss@8.5.34)(search-insights@2.13.0)(terser@5.27.0)(tsx@4.11.2)(typescript@5.5.4)(yaml@2.9.0):
+  vitepress@1.6.4(@algolia/client-search@5.65.0)(@types/node@22.5.3)(jiti@2.7.0)(postcss@8.5.34)(search-insights@2.13.0)(terser@5.51.4)(tsx@4.11.2)(typescript@5.5.4)(yaml@2.9.0):
     dependencies:
       '@docsearch/css': 3.8.2
       '@docsearch/js': 3.8.2(@algolia/client-search@5.65.0)(search-insights@2.13.0)
@@ -13456,7 +13414,7 @@ snapshots:
       '@shikijs/transformers': 2.5.0
       '@shikijs/types': 2.5.0
       '@types/markdown-it': 14.1.2
-      '@vitejs/plugin-vue': 5.2.4(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.5.4))
+      '@vitejs/plugin-vue': 5.2.4(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))(vue@3.6.0-rc.19(typescript@5.5.4))
       '@vue/devtools-api': 7.7.10
       '@vue/shared': 3.5.14
       '@vueuse/core': 12.8.2(typescript@5.5.4)
@@ -13465,7 +13423,7 @@ snapshots:
       mark.js: 8.11.1
       minisearch: 7.2.0
       shiki: 2.5.0
-      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       vue: 3.6.0-rc.19(typescript@5.5.4)
     optionalDependencies:
       postcss: 8.5.34
@@ -13499,10 +13457,10 @@ snapshots:
       - universal-cookie
       - yaml
 
-  vitest@2.1.5(@types/node@22.5.3)(jiti@2.7.0)(jsdom@24.0.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0):
+  vitest@2.1.5(@types/node@22.5.3)(jiti@2.7.0)(jsdom@24.0.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0):
     dependencies:
       '@vitest/expect': 2.1.5
-      '@vitest/mocker': 2.1.5(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0))
+      '@vitest/mocker': 2.1.5(vite@6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0))
       '@vitest/pretty-format': 2.1.5
       '@vitest/runner': 2.1.5
       '@vitest/snapshot': 2.1.5
@@ -13518,8 +13476,8 @@ snapshots:
       tinyexec: 0.3.1
       tinypool: 1.0.1
       tinyrainbow: 1.2.0
-      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
-      vite-node: 2.1.5(@types/node@22.5.3)(jiti@2.7.0)(terser@5.27.0)(tsx@4.11.2)(yaml@2.9.0)
+      vite: 6.4.6(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
+      vite-node: 2.1.5(@types/node@22.5.3)(jiti@2.7.0)(terser@5.51.4)(tsx@4.11.2)(yaml@2.9.0)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 22.5.3

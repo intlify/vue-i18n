@@ -120,7 +120,7 @@
     "rimraf": "^6.0.0",
     "rolldown": "1.5.0",
     "serve-handler": "^6.1.6",
-    "terser": "5.27.0",
+    "terser": "5.51.4",
     "trash-cli": "^6.0.0",
     "tsx": "^4.11.2",
     "typescript": "^5.5.3",
