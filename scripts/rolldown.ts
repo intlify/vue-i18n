@@ -242,9 +242,9 @@ export function createConfigsForPackage({
     function resolveReplace() {
       const replacements: Record<string, string> = {}
 
-      // the call patterns of the production builds for browsers stay text replacements.
-      // their values do not start with `(`, so they cannot join the line before them
-      if (isProductionBuild && isBrowserESMBuild) {
+      // the call patterns of the production builds for browsers (ES modules and global) stay text
+      // replacements. their values do not start with `(`, so they cannot join the line before them
+      if (isProductionBuild && (isBrowserESMBuild || isGlobalBuild)) {
         Object.assign(replacements, {
           'emitError(': `/*#__PURE__*/ emitError(`,
           'createCompileError(': `/*#__PURE__*/ createCompileError(`,
@@ -254,7 +254,15 @@ export function createConfigsForPackage({
       }
 
       if (Object.keys(replacements).length) {
-        return [replacePlugin(replacements, { preventAssignment: true })]
+        return [
+          replacePlugin(replacements, {
+            preventAssignment: true,
+            // the keys end with `(`, so the default delimiters (`\b` on both sides) miss a call with a line
+            // break after `(`, such as the one of `throw createI18nError(` in `useI18n()`. the lookbehind keeps
+            // PURE comments off function declarations, where Rolldown ignores them
+            delimiters: ['\\b(?<!function )', '']
+          })
+        ]
       } else {
         return []
       }
