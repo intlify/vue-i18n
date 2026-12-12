@@ -10,6 +10,8 @@
 //   without bundlers, in development and production
 // - the production builds (`*.prod.js`) are minified without whitespace
 // - no build joins a statement to the line before it, such as `true(process.env.NODE_ENV !== "production")`
+// - the runtime production builds for browsers of vue-i18n and petite-vue-i18n have no error codes of the
+//   message compiler
 // - `compile()` of @intlify/core-base compiles a message without `warnHtmlMessage` on Node.js,
 //   and warns of HTML messages in development only
 //
@@ -189,6 +191,33 @@ async function checkProductionBuilds(target: string): Promise<{ count: number; e
     if (lines > MAX_PRODUCTION_BUILD_LINES) {
       errors.push(
         `packages/${target}/dist/${file}: has ${lines} lines, so it is not minified without whitespace`
+      )
+    }
+  }
+  return { count: files.length, errors }
+}
+
+// the runtime builds have no message compiler, so the error codes of the compiler come in only when a
+// production build for browsers misses the call patterns of `resolveReplace()` in `scripts/rolldown.ts`,
+// such as `throw createI18nError(` with a line break after `(`
+const RUNTIME_PRODUCTION_BUILDS = ['vue-i18n', 'petite-vue-i18n']
+const RE_RUNTIME_PRODUCTION_BUILD = /\.runtime\.(?:esm-browser|global)\.prod\.js$/
+const COMPILE_ERROR_CODE = 'UNHANDLED_MINIFIER_NODE_TYPE'
+
+async function checkRuntimeProductionBuilds(
+  target: string
+): Promise<{ count: number; errors: string[] }> {
+  if (!RUNTIME_PRODUCTION_BUILDS.includes(target)) {
+    return { count: 0, errors: [] }
+  }
+  const distDir = path.resolve(packagesDir, target, 'dist')
+  const files = (await fs.readdir(distDir)).filter(file => RE_RUNTIME_PRODUCTION_BUILD.test(file))
+
+  const errors: string[] = []
+  for (const file of files) {
+    if ((await fs.readFile(path.resolve(distDir, file), 'utf8')).includes(COMPILE_ERROR_CODE)) {
+      errors.push(
+        `packages/${target}/dist/${file}: has the error codes of the message compiler (\`${COMPILE_ERROR_CODE}\`)`
       )
     }
   }
@@ -485,6 +514,7 @@ async function main() {
   let declarationCount = 0
   let productionCount = 0
   let statementCount = 0
+  let runtimeCount = 0
 
   for (const target of targets) {
     const entries = await checkEntries(target)
@@ -492,17 +522,20 @@ async function main() {
     const declarations = await checkDeclarationImports(target)
     const productions = await checkProductionBuilds(target)
     const statements = await checkJoinedStatements(target)
+    const runtimes = await checkRuntimeProductionBuilds(target)
     entryCount += entries.count
     buildCount += builds.count
     declarationCount += declarations.count
     productionCount += productions.count
     statementCount += statements.count
+    runtimeCount += runtimes.count
     errors.push(
       ...entries.errors,
       ...builds.errors,
       ...declarations.errors,
       ...productions.errors,
       ...statements.errors,
+      ...runtimes.errors,
       ...checkDeclarationTypes(target)
     )
   }
@@ -525,6 +558,7 @@ async function main() {
       `have no reference directives and have no type errors with \`skipLibCheck: false\`, ` +
       `${productionCount} production builds are minified without whitespace, ` +
       `${statementCount} builds join no statements to the lines before them, ` +
+      `${runtimeCount} runtime production builds have no error codes of the message compiler, ` +
       `${renders.count} renders with the Node.js and bundler builds succeed on Node.js, ` +
       `and ${compiles.count} compiles with @intlify/core-base warn of HTML messages in development only`
   )
