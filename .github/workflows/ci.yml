@@ -75,12 +75,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # `pnpm exec`, not `npx`: since npm 11.21.2, npx quotes the command name for cmd.exe,
-      # and then the `%~dp0` of the pnpm .cmd shims is the current directory (npm/cli#10344)
       - name: Build codes
-        run: |
-          pnpm build --all -t
-          pnpm exec tsx ./scripts/postprocess.ts
+        run: pnpm build --all -t
 
       - name: Check built packages
         if: runner.os == 'Linux'

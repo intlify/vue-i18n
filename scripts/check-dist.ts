@@ -3,7 +3,8 @@
 //
 // - `exports`, `main`, `module`, `types`, `unpkg` and `jsdelivr` point to files in the package
 // - the bundler and Node.js builds keep `process.env.NODE_ENV` for `__DEV__`, for bundlers to replace
-// - the type declarations import only the packages in `dependencies` and `peerDependencies`
+// - the type declarations import only the packages in `dependencies` and `peerDependencies`,
+//   and have no `types` and `path` reference directives
 // - the type declarations have no type errors with `skipLibCheck: false`
 // - the Node.js builds and the bundler builds of vue-i18n and petite-vue-i18n render on Node.js
 //   without bundlers, in development and production
@@ -275,8 +276,25 @@ async function checkDeclarationImports(
   const errors: string[] = []
   for (const file of declarations) {
     const source = await fs.readFile(path.resolve(pkgDir, file), 'utf8')
-    const { importedFiles, typeReferenceDirectives } = ts.preProcessFile(source, true, true)
-    for (const { fileName: specifier } of [...importedFiles, ...typeReferenceDirectives]) {
+    const { importedFiles, typeReferenceDirectives, referencedFiles } = ts.preProcessFile(
+      source,
+      true,
+      true
+    )
+    // a reference directive can point to a path on the machine that built the declarations,
+    // such as a `types` reference to `.pnpm/source-map-js@1.2.0/node_modules/source-map-js` (#1793).
+    // the declarations refer to the types of other packages with imports
+    for (const [kind, references] of [
+      ['types', typeReferenceDirectives],
+      ['path', referencedFiles]
+    ] as const) {
+      for (const { fileName } of references) {
+        errors.push(
+          `${pkg.name}: ${file} has \`/// <reference ${kind}="${fileName}" />\`, use an import instead`
+        )
+      }
+    }
+    for (const { fileName: specifier } of importedFiles) {
       // relative imports, the `imports` of the package itself and Node.js built-ins
       if (specifier.startsWith('.') || specifier.startsWith('#') || isBuiltin(specifier)) {
         continue
@@ -503,8 +521,8 @@ async function main() {
   console.log(
     `${pc.green('✔')} ${targets.length} packages: ${entryCount} entry points are in the packages, ` +
       `${buildCount} bundler and Node.js builds keep \`process.env.NODE_ENV\`, ` +
-      `${declarationCount} type declarations import only their dependencies ` +
-      `and have no type errors with \`skipLibCheck: false\`, ` +
+      `${declarationCount} type declarations import only their dependencies, ` +
+      `have no reference directives and have no type errors with \`skipLibCheck: false\`, ` +
       `${productionCount} production builds are minified without whitespace, ` +
       `${statementCount} builds join no statements to the lines before them, ` +
       `${renders.count} renders with the Node.js and bundler builds succeed on Node.js, ` +
