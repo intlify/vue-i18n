@@ -19,6 +19,7 @@
 - **`vue-i18n(.runtime).esm-browser(.prod).js`**:
   - 用于通过原生 ES 模块导入使用（在浏览器中通过 `<script type="module">`）
   - 与全局构建共享相同的运行时编译、依赖项内联和硬编码的 prod/dev 行为
+  - 通过名称导入 `vue`，因此需要在浏览器中为 `vue` 配置导入映射表（参阅 [ES Modules 引入](../installation.md#es-modules-引入)）
 
 ## 使用打包器
 
