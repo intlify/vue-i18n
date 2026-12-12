@@ -73,11 +73,11 @@
     },
     {
       "description": [
-        "v11 builds with rolldown, and its output goes into the published dist.",
-        "Keep the version that we checked, and update it by hand after comparing the dist."
+        "v11 builds with rolldown and minifies with terser, and their output goes into the published dist.",
+        "Keep the versions that we checked, and update them by hand after comparing the dist."
       ],
       "matchBaseBranches": ["v11"],
-      "matchPackageNames": ["rolldown"],
+      "matchPackageNames": ["rolldown", "terser"],
       "enabled": false
     }
   ]
