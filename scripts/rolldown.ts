@@ -1,4 +1,5 @@
 import { minify as minifyOxc } from 'oxc-minify'
+import assert from 'node:assert'
 import { promises as fs } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -212,10 +213,18 @@ export function createConfigsForPackage({
           : `false`
       }
 
-      if (!isBundlerESMBuild) {
-        // hard coded dev/prod builds
-        defines.__DEV__ = String(!isProductionBuild)
-      }
+      // `__DEV__` is an identifier, so `transform.define` replaces it in the AST.
+      // Do not replace it as text: a plugin of Rolldown sees the TypeScript source, where a
+      // statement that starts with `__DEV__` would join the line before it:
+      //   const a = cond ? x : true
+      //   __DEV__ && check()          // -> `true(process.env.NODE_ENV !== 'production') && check()`
+      defines.__DEV__ = isBundlerESMBuild
+        ? ['vue-i18n', 'petite-vue-i18n'].includes(name) && isNodeBuild
+          ? 'false' // tree-shake devtools
+          : // preserve to be handled by bundlers
+            `(process.env.NODE_ENV !== 'production')`
+        : // hard coded dev/prod builds
+          String(!isProductionBuild)
 
       // allow inline overrides like
       // __LITE__=true pnpm build core-base
@@ -233,20 +242,8 @@ export function createConfigsForPackage({
     function resolveReplace() {
       const replacements: Record<string, string> = {}
 
-      if (isBundlerESMBuild) {
-        Object.assign(replacements, {
-          // preserve to be handled by bundlers
-          __DEV__:
-            ['vue-i18n', 'petite-vue-i18n'].includes(name) && isNodeBuild
-              ? 'false' // tree-shake devtools
-              : isBundlerESMBuild
-                ? // preserve to be handled by bundlers
-                  `(process.env.NODE_ENV !== 'production')`
-                : // hard coded dev/prod builds
-                  !isProductionBuild
-        })
-      }
-
+      // the call patterns of the production builds for browsers stay text replacements.
+      // their values do not start with `(`, so they cannot join the line before them
       if (isProductionBuild && isBrowserESMBuild) {
         Object.assign(replacements, {
           'emitError(': `/*#__PURE__*/ emitError(`,
