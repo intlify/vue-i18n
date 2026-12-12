@@ -8,6 +8,9 @@
 // - the Node.js builds and the bundler builds of vue-i18n and petite-vue-i18n render on Node.js
 //   without bundlers, in development and production
 // - the production builds (`*.prod.js`) are minified without whitespace
+// - no build joins a statement to the line before it, such as `true(process.env.NODE_ENV !== "production")`
+// - `compile()` of @intlify/core-base compiles a message without `warnHtmlMessage` on Node.js,
+//   and warns of HTML messages in development only
 //
 
 import { spawnSync } from 'node:child_process'
@@ -15,9 +18,12 @@ import { existsSync, promises as fs } from 'node:fs'
 import { isBuiltin } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseSync, Visitor } from 'oxc-parser'
 import pc from 'picocolors'
 import ts from 'typescript'
 import { targets as allTargets } from './utils'
+
+import type { Argument, Expression, Super } from 'oxc-parser'
 
 type Entry = {
   keys: string[]
@@ -44,7 +50,7 @@ const DECLARATION_RESOLUTIONS: [name: string, options: ts.CompilerOptions][] = [
 ]
 
 // the Node.js builds of these packages replace `__DEV__` with `false`
-// (see `resolveReplace()` in `scripts/rolldown.ts`)
+// (see `resolveDefine()` in `scripts/rolldown.ts`)
 const NODE_BUILDS_WITHOUT_DEV = ['vue-i18n', 'petite-vue-i18n']
 
 function collectEntries(value: unknown, keys: string[], entries: Entry[]): Entry[] {
@@ -184,6 +190,58 @@ async function checkProductionBuilds(target: string): Promise<{ count: number; e
         `packages/${target}/dist/${file}: has ${lines} lines, so it is not minified without whitespace`
       )
     }
+  }
+  return { count: files.length, errors }
+}
+
+// `true`, `false`, a number, a string and `null`, and `!0` and `!1` of the minified builds
+function isConstant(node: Expression | Super): boolean {
+  return (
+    node.type === 'Literal' ||
+    (node.type === 'UnaryExpression' && node.operator === '!' && node.argument.type === 'Literal')
+  )
+}
+
+// `process.env.NODE_ENV !== "production"`, which `__DEV__` of the bundler and Node.js builds is
+function isDevCheck(node: Argument, source: string): boolean {
+  return (
+    node.type === 'BinaryExpression' &&
+    node.operator === '!==' &&
+    node.right.type === 'Literal' &&
+    node.right.value === 'production' &&
+    source.slice(node.left.start, node.left.end) === 'process.env.NODE_ENV'
+  )
+}
+
+// A text replacement sees the TypeScript source without semicolons, so a value that starts with `(` joins
+// the statement to the line before it, as `__DEV__` of the bundler builds did:
+//   const a = cond ? x : true
+//   __DEV__ && check()          // -> `true(process.env.NODE_ENV !== "production") && check()`
+// The joined statement calls a constant, or calls the end of the line before it with the replaced value
+async function checkJoinedStatements(target: string): Promise<{ count: number; errors: string[] }> {
+  const distDir = path.resolve(packagesDir, target, 'dist')
+  const files = (await fs.readdir(distDir)).filter(file => /\.[cm]?js$/.test(file))
+
+  const errors: string[] = []
+  for (const file of files) {
+    const source = await fs.readFile(path.resolve(distDir, file), 'utf8')
+    const result = parseSync(file, source, { sourceType: 'module', preserveParens: false })
+    for (const error of result.errors) {
+      errors.push(`packages/${target}/dist/${file}: cannot be parsed: ${error.message}`)
+    }
+    new Visitor({
+      CallExpression(node) {
+        if (
+          isConstant(node.callee) ||
+          (node.arguments.length === 1 && isDevCheck(node.arguments[0], source))
+        ) {
+          errors.push(
+            `packages/${target}/dist/${file}: \`${source.slice(node.start, node.end).slice(0, 80)}\` ` +
+              `joins a statement to the line before it`
+          )
+        }
+      }
+    }).visit(result.program)
   }
   return { count: files.length, errors }
 }
@@ -350,6 +408,51 @@ function checkNodeRenders(): { count: number; errors: string[] } {
   return { count, errors }
 }
 
+// compiles a message without `warnHtmlMessage`, which `compile()` defaults to `true`,
+// and prints the number of the warnings of HTML messages
+const COMPILE_MODULE = `
+import { compile } from '@intlify/core-base'
+
+const warnings = []
+console.warn = (...args) => warnings.push(args.join(' '))
+const onError = error => {
+  throw error
+}
+compile('<b>hello</b> {name}', { locale: 'en', key: 'hello', onError })
+console.log(warnings.filter(warning => warning.includes('Detected HTML')).length)
+`
+
+function checkNodeCompiles(): { count: number; errors: string[] } {
+  const errors: string[] = []
+  let count = 0
+  for (const env of ['development', 'production']) {
+    count++
+    // the package imports itself by its name
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      ['--input-type=module', '--eval', COMPILE_MODULE],
+      {
+        cwd: path.resolve(packagesDir, 'core-base'),
+        env: { ...process.env, NODE_ENV: env },
+        encoding: 'utf8'
+      }
+    )
+    const output = stdout.trim()
+    const expected = env === 'development' ? '1' : '0'
+    if (status !== 0) {
+      errors.push(
+        `@intlify/core-base: compile() fails on Node.js with NODE_ENV=${env}\n${stderr.trim()}`
+      )
+    } else if (output !== expected) {
+      errors.push(
+        `@intlify/core-base: compile() on Node.js with NODE_ENV=${env} warns of HTML ` +
+          `${output} times, not ${expected}`
+      )
+    }
+  }
+  return { count, errors }
+}
+
 async function main() {
   const targets = await allTargets()
   const unbuilt = targets.filter(target => !existsSync(path.resolve(packagesDir, target, 'dist')))
@@ -363,26 +466,31 @@ async function main() {
   let buildCount = 0
   let declarationCount = 0
   let productionCount = 0
+  let statementCount = 0
 
   for (const target of targets) {
     const entries = await checkEntries(target)
     const builds = await checkDevBranches(target)
     const declarations = await checkDeclarationImports(target)
     const productions = await checkProductionBuilds(target)
+    const statements = await checkJoinedStatements(target)
     entryCount += entries.count
     buildCount += builds.count
     declarationCount += declarations.count
     productionCount += productions.count
+    statementCount += statements.count
     errors.push(
       ...entries.errors,
       ...builds.errors,
       ...declarations.errors,
       ...productions.errors,
+      ...statements.errors,
       ...checkDeclarationTypes(target)
     )
   }
   const renders = checkNodeRenders()
-  errors.push(...renders.errors)
+  const compiles = checkNodeCompiles()
+  errors.push(...renders.errors, ...compiles.errors)
 
   if (errors.length) {
     // an error in a shared declaration, such as the one of @intlify/shared, shows up for each package
@@ -398,7 +506,9 @@ async function main() {
       `${declarationCount} type declarations import only their dependencies ` +
       `and have no type errors with \`skipLibCheck: false\`, ` +
       `${productionCount} production builds are minified without whitespace, ` +
-      `and ${renders.count} renders with the Node.js and bundler builds succeed on Node.js`
+      `${statementCount} builds join no statements to the lines before them, ` +
+      `${renders.count} renders with the Node.js and bundler builds succeed on Node.js, ` +
+      `and ${compiles.count} compiles with @intlify/core-base warn of HTML messages in development only`
   )
 }
 
