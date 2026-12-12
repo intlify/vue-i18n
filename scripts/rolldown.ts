@@ -168,6 +168,10 @@ export function createConfigsForPackage({
     }
     if (isGlobalBuild) {
       output.name = packageOptions.name
+      // a global build is a script, not an ES module: make the code in its IIFE strict, as the ES module builds are.
+      // `output.strict` would put the directive at the top of the file, which does not work when the file is
+      // concatenated after another script
+      output.intro = `'use strict';`
     }
 
     const entryFile =
