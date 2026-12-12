@@ -1,5 +1,5 @@
 import { getText, url } from './helper'
-;['composition', 'petite'].forEach(pattern => {
+;['composition', 'petite', 'esm'].forEach(pattern => {
   describe(`${pattern}`, () => {
     beforeAll(async () => {
       await page.goto(url(`/examples/${pattern}/started.html`))

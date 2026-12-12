@@ -21,6 +21,7 @@ Internationalization plugin for Vue.js
 - **`vue-i18n(.runtime).esm-browser(.prod).js`**:
   - For usage via native ES modules imports (in browser via `<script type="module">`)
   - Shares the same runtime compilation, dependency inlining and hard-coded prod/dev behavior with the global build
+  - Imports `vue` by its name, so the browser needs an import map for `vue` (see [ES Modules import](https://vue-i18n.intlify.dev/guide/installation.html#es-modules-import))
 
 ### With a Bundler
 
