@@ -346,7 +346,7 @@ function makeScopeInspectState(composer: Composer): CustomInspectorState {
     ]
     state[datetimeFormatsType] = datetimeFormatsStates
 
-    const numberFormatsType = 'Datetime formats info'
+    const numberFormatsType = 'Number formats info'
     const numberFormatsStates: ComponentStateBase[] = [
       {
         type: numberFormatsType,
