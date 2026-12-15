@@ -2095,3 +2095,161 @@ describe('locales and keys named after Object.prototype properties', () => {
     )
   })
 })
+
+describe('linked messages that loop or nest too deep', () => {
+  // k0 -> k1 -> ... -> k(n-1), which is 'end'
+  const chain = (n: number): Record<string, string> => {
+    const messages: Record<string, string> = {}
+    for (let i = 0; i < n - 1; i++) {
+      messages[`k${i}`] = `@:k${i + 1}`
+    }
+    messages[`k${n - 1}`] = 'end'
+    return messages
+  }
+
+  const mockWarnOnce = () => {
+    const mock = vi.spyOn(shared, 'warnOnce')
+    mock.mockClear()
+    mock.mockImplementation(() => {})
+    return mock
+  }
+
+  test('a message that links to itself', () => {
+    const warnOnce = mockWarnOnce()
+    const ctx = context({
+      locale: 'en',
+      messages: { en: { self: 'hi @:self', upper: 'hi @.upper:upper' } }
+    })
+    // the link back is left unresolved, as a link to a key that is not found
+    expect(translate(ctx, 'self')).toEqual('hi hi self')
+    expect(translate(ctx, 'upper')).toEqual('hi HI UPPER')
+    expect(warnOnce.mock.calls[0][0]).toEqual(
+      `Circular reference found in the linked messages: 'self' -> 'self'. ` +
+        `So the linked message of 'self' key is not resolved.`
+    )
+  })
+
+  test('messages that link to each other', () => {
+    const warnOnce = mockWarnOnce()
+    const ctx = context({
+      locale: 'en',
+      messages: { en: { a: 'a @:b', b: 'b @:c', c: 'c @:a' } }
+    })
+    expect(translate(ctx, 'a')).toEqual('a b c a b')
+    expect(warnOnce.mock.calls[0][0]).toEqual(
+      `Circular reference found in the linked messages: 'b' -> 'c' -> 'a' -> 'b'. ` +
+        `So the linked message of 'b' key is not resolved.`
+    )
+  })
+
+  test('a link to the key in a named value', () => {
+    mockWarnOnce()
+    const ctx = context({
+      locale: 'en',
+      messages: { en: { hello: 'hello', go: 'go to @:{target}' } }
+    })
+    expect(translate(ctx, 'go', { target: 'hello' })).toEqual('go to hello')
+    expect(translate(ctx, 'go', { target: 'go' })).toEqual('go to go to go')
+  })
+
+  test('a loop through the local and the root contexts', () => {
+    const warnOnce = mockWarnOnce()
+    const root = context({
+      locale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: { en: { b: 'root b @:a' } }
+    })
+    const ctx = context({
+      locale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: { en: { a: 'local a @:b' } }
+    })
+    ctx.fallbackContext = root as any
+    // `@:a` of the root message is resolved in the local context first, as the key of the call is
+    expect(translate(ctx, 'a')).toEqual('local a root b local a b')
+    expect(warnOnce.mock.calls[0][0]).toEqual(
+      `Circular reference found in the linked messages: 'b' -> 'a' -> 'b'. ` +
+        `So the linked message of 'b' key is not resolved.`
+    )
+  })
+
+  test('the same link twice, and two links to one message, are not loops', () => {
+    const warnOnce = mockWarnOnce()
+    const ctx = context({
+      locale: 'en',
+      messages: {
+        en: {
+          x: 'X',
+          twice: '@:x and @:x',
+          top: '@:left @:right',
+          left: 'left @:x',
+          right: 'right @:x'
+        }
+      }
+    })
+    expect(translate(ctx, 'twice')).toEqual('X and X')
+    expect(translate(ctx, 'top')).toEqual('left X right X')
+    expect(warnOnce).not.toHaveBeenCalled()
+  })
+
+  test('a chain of up to 32 links', () => {
+    const warnOnce = mockWarnOnce()
+    // 32 links: k0 -> k1 -> ... -> k32
+    expect(
+      translate(context({ locale: 'en', messages: { en: chain(33) } }), 'k0')
+    ).toEqual('end')
+    expect(warnOnce).not.toHaveBeenCalled()
+    // 33 links: the last one is left unresolved
+    expect(
+      translate(context({ locale: 'en', messages: { en: chain(34) } }), 'k0')
+    ).toEqual('k33')
+    expect(warnOnce.mock.calls[0][0]).toEqual(
+      `The linked messages are nested deeper than 32 levels, from 'k1' key. ` +
+        `So the linked message of 'k33' key is not resolved.`
+    )
+  })
+
+  test('a long chain of links does not run out of the call stack', () => {
+    mockWarnOnce()
+    const ctx = context({ locale: 'en', messages: { en: chain(20000) } })
+    expect(translate(ctx, 'k0')).toEqual('k33')
+  })
+
+  test('a loop in a message for VNodes', () => {
+    mockWarnOnce()
+    const normalize = (
+      values: MessageType<string | VNode>[]
+    ): MessageType<VNode>[] =>
+      values.map(val =>
+        shared.isString(val) ? createTextNode(String(val)) : val
+      )
+    const ctx = context<VNode>({
+      locale: 'en',
+      messages: { en: { self: 'hi @:self', missing: 'hi @:none' } }
+    })
+    ctx.processor = {
+      normalize,
+      interpolate: (val: unknown) => val as VNode,
+      type: 'vnode'
+    } as MessageProcessor<VNode>
+    const t = (key: string) =>
+      // @ts-expect-error -- FIXME
+      translate<typeof ctx, string, PickupKeys<typeof ctx.messages>, VNode>(
+        ctx,
+        key
+      )
+    expect(t('missing')).toEqual([
+      { __v_isVNode: true, children: 'hi ' },
+      { __v_isVNode: true, children: 'none' }
+    ])
+    expect(t('self')).toEqual([
+      { __v_isVNode: true, children: 'hi ' },
+      [
+        { __v_isVNode: true, children: 'hi ' },
+        { __v_isVNode: true, children: 'self' }
+      ]
+    ])
+  })
+})
