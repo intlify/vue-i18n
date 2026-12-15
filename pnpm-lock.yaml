@@ -16,8 +16,8 @@ importers:
         specifier: ^9.0.0
         version: 9.0.0
       '@html-eslint/eslint-plugin':
-        specifier: ^0.69.0
-        version: 0.69.0(eslint@10.15.0(jiti@2.7.0))
+        specifier: ^0.70.0
+        version: 0.70.0(eslint@10.15.0(jiti@2.7.0))
       '@intlify/core-base':
         specifier: workspace:*
         version: link:packages/core-base
@@ -29,7 +29,7 @@ importers:
         version: link:packages/vue-i18n-core
       '@kazupon/eslint-config':
         specifier: ^0.45.0
-        version: 0.45.0(@eslint/markdown@9.0.0)(@html-eslint/eslint-plugin@0.69.0(eslint@10.15.0(jiti@2.7.0)))(eslint-config-prettier@10.1.8(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-jsonc@3.4.2(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-markdown-preferences@0.44.0(@eslint/markdown@9.0.0)(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-module-interop@0.4.0(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-oxlint@1.94.0(oxlint@1.94.0(oxlint-tsgolint@7.0.2008)))(eslint-plugin-regexp@3.3.3(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-vue-composable@1.0.0(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-vue@10.12.1(@stylistic/eslint-plugin@5.10.0(eslint@10.15.0(jiti@2.7.0)))(@typescript-eslint/parser@8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0))(vue-eslint-parser@10.4.2(eslint@10.15.0(jiti@2.7.0))))(eslint-plugin-yml@3.10.0(eslint@10.15.0(jiti@2.7.0)))(eslint@10.15.0(jiti@2.7.0))(typescript-eslint@8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3))
+        version: 0.45.0(@eslint/markdown@9.0.0)(@html-eslint/eslint-plugin@0.70.0(eslint@10.15.0(jiti@2.7.0)))(eslint-config-prettier@10.1.8(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-jsonc@3.4.2(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-markdown-preferences@0.44.0(@eslint/markdown@9.0.0)(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-module-interop@0.4.0(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-oxlint@1.94.0(oxlint@1.94.0(oxlint-tsgolint@7.0.2008)))(eslint-plugin-regexp@3.3.3(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-vue-composable@1.0.0(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-vue@10.12.1(@stylistic/eslint-plugin@5.10.0(eslint@10.15.0(jiti@2.7.0)))(@typescript-eslint/parser@8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0))(vue-eslint-parser@10.4.2(eslint@10.15.0(jiti@2.7.0))))(eslint-plugin-yml@3.10.0(eslint@10.15.0(jiti@2.7.0)))(eslint@10.15.0(jiti@2.7.0))(typescript-eslint@8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3))
       '@kazupon/eslint-plugin':
         specifier: ^0.8.0
         version: 0.8.3(eslint@10.15.0(jiti@2.7.0))
@@ -1415,27 +1415,27 @@ packages:
   '@formatjs/intl-localematcher@0.6.2':
     resolution: {integrity: sha512-XOMO2Hupl0wdd172Y06h6kLpBz6Dv+J4okPLl4LPtzbr8f66WbIoy4ev98EBuZ6ZK4h5ydTN6XneT4QVpD7cdA==}
 
-  '@html-eslint/core@0.69.0':
-    resolution: {integrity: sha512-iRKWw9NADbJ4nyZSPKQOlLrWail1cPHFRzTTfYKID9YCkIEwfSFdWOAS+dxL2pG7XcU+XBufvouYZQaJ+L5K8Q==}
+  '@html-eslint/core@0.70.0':
+    resolution: {integrity: sha512-/fiVF4JUKgkSl4C8KyTqs8FqZvTXfnf2EZsdGUODe3cO9eo68IAhq70RKakYr3GrePRokmOh0iDLNHV8qsWzWA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
-  '@html-eslint/eslint-plugin@0.69.0':
-    resolution: {integrity: sha512-YJo4rF+lwzXXgPyf7Pq/H0qsW0VkOq52dUqhXyP3K+OHc/h84MzR2kZBF2SqbEXNLjGJGd0kv1upLHGA4OQiXQ==}
+  '@html-eslint/eslint-plugin@0.70.0':
+    resolution: {integrity: sha512-I9w4LcwA29xyn5NgcqWO+PWShIafz4HNpdDmPLojuHBSu5Ka2oAHRZ/MF4fhN+fOVe+C5u6KSpypALZsugoQkQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       eslint: '>=8.0.0 || ^10.0.0-0'
 
-  '@html-eslint/parser@0.69.0':
-    resolution: {integrity: sha512-ueODnrY9N0I5pglHOXY+X3nvwh9FAbkXS7XTrGNUpk+TQW5AIbcpj8DR8KnzM/0Of0/lBdYtxXB6lgyIsKqy1A==}
+  '@html-eslint/parser@0.70.0':
+    resolution: {integrity: sha512-XjTueJ9pn/3UqrndZe6CRM/JOl4icDnSfoi6BMcu1qDdhXHOpbNLGw9tjs0XTgLqq2hR4rAzry1hsLJBG3i3VQ==}
 
-  '@html-eslint/template-parser@0.69.0':
-    resolution: {integrity: sha512-vNxrx7B9lLom4K7vrCQzzbIaspdOa+M30NW8yRVnowKRvHMsLR9Qw3OZ6LhUynNQ8QdrhXT9e8AoXZstSHZv7A==}
+  '@html-eslint/template-parser@0.70.0':
+    resolution: {integrity: sha512-tmCmQE1/pAcNQ5OAdeyU540wuqi2Y57rxm4mGQp9i0gfeJBKsd9eP8TNQD9aLnQeiq6V35P8UCoNFU3AL/ebkw==}
 
-  '@html-eslint/template-syntax-parser@0.69.0':
-    resolution: {integrity: sha512-ZinGi4xjgM1evokVb7qVvaJGbpgspw7qSajSyFopl5CN61awDSYD2V0mlhJcqy4DTO+SZDdm47f9y1D5ru5EKg==}
+  '@html-eslint/template-syntax-parser@0.70.0':
+    resolution: {integrity: sha512-DCv3hDkIWJwpenDcK665/ObNcYojnD7zPGsSIeUsDy3t0jXMH5aP6UgDW3zlt4t1WouUYtinbLAWHbP2Mc08bA==}
 
-  '@html-eslint/types@0.69.0':
-    resolution: {integrity: sha512-7UWvjxcvXLwFWNm/QL2ZgeQbDsAQmX7DHmfQ4sAf/rlKyRtEzdEhVYVmIPU94VInMmLUXiT60ewy0RY8R3bPxg==}
+  '@html-eslint/types@0.70.0':
+    resolution: {integrity: sha512-4iQk6wRp8uiNVmUtkNLRkvZ7sM1fsHbccXb/gnRoMKdJTjBNhbqXw8155wOP/VefnDuLI5vi5Hdn8CDrcJ1K0g==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -7541,40 +7541,40 @@ snapshots:
     dependencies:
       tslib: 2.9.1
 
-  '@html-eslint/core@0.69.0':
+  '@html-eslint/core@0.70.0':
     dependencies:
-      '@html-eslint/types': 0.69.0
+      '@html-eslint/types': 0.70.0
       html-standard: 0.0.14
 
-  '@html-eslint/eslint-plugin@0.69.0(eslint@10.15.0(jiti@2.7.0))':
+  '@html-eslint/eslint-plugin@0.70.0(eslint@10.15.0(jiti@2.7.0))':
     dependencies:
       '@eslint/plugin-kit': 0.4.1
-      '@html-eslint/core': 0.69.0
-      '@html-eslint/parser': 0.69.0
-      '@html-eslint/template-parser': 0.69.0
-      '@html-eslint/template-syntax-parser': 0.69.0
-      '@html-eslint/types': 0.69.0
+      '@html-eslint/core': 0.70.0
+      '@html-eslint/parser': 0.70.0
+      '@html-eslint/template-parser': 0.70.0
+      '@html-eslint/template-syntax-parser': 0.70.0
+      '@html-eslint/types': 0.70.0
       '@rviscomi/capo.js': 2.3.1
       eslint: 10.15.0(jiti@2.7.0)
       html-standard: 0.0.14
 
-  '@html-eslint/parser@0.69.0':
+  '@html-eslint/parser@0.70.0':
     dependencies:
-      '@html-eslint/template-syntax-parser': 0.69.0
-      '@html-eslint/types': 0.69.0
+      '@html-eslint/template-syntax-parser': 0.70.0
+      '@html-eslint/types': 0.70.0
       css-tree: 3.2.1
       es-html-parser: 0.3.2
 
-  '@html-eslint/template-parser@0.69.0':
+  '@html-eslint/template-parser@0.70.0':
     dependencies:
-      '@html-eslint/types': 0.69.0
+      '@html-eslint/types': 0.70.0
       es-html-parser: 0.3.2
 
-  '@html-eslint/template-syntax-parser@0.69.0':
+  '@html-eslint/template-syntax-parser@0.70.0':
     dependencies:
-      '@html-eslint/types': 0.69.0
+      '@html-eslint/types': 0.70.0
 
-  '@html-eslint/types@0.69.0':
+  '@html-eslint/types@0.70.0':
     dependencies:
       '@types/css-tree': 2.3.11
       '@types/estree': 1.0.10
@@ -7708,7 +7708,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@kazupon/eslint-config@0.45.0(@eslint/markdown@9.0.0)(@html-eslint/eslint-plugin@0.69.0(eslint@10.15.0(jiti@2.7.0)))(eslint-config-prettier@10.1.8(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-jsonc@3.4.2(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-markdown-preferences@0.44.0(@eslint/markdown@9.0.0)(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-module-interop@0.4.0(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-oxlint@1.94.0(oxlint@1.94.0(oxlint-tsgolint@7.0.2008)))(eslint-plugin-regexp@3.3.3(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-vue-composable@1.0.0(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-vue@10.12.1(@stylistic/eslint-plugin@5.10.0(eslint@10.15.0(jiti@2.7.0)))(@typescript-eslint/parser@8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0))(vue-eslint-parser@10.4.2(eslint@10.15.0(jiti@2.7.0))))(eslint-plugin-yml@3.10.0(eslint@10.15.0(jiti@2.7.0)))(eslint@10.15.0(jiti@2.7.0))(typescript-eslint@8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3))':
+  '@kazupon/eslint-config@0.45.0(@eslint/markdown@9.0.0)(@html-eslint/eslint-plugin@0.70.0(eslint@10.15.0(jiti@2.7.0)))(eslint-config-prettier@10.1.8(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-jsonc@3.4.2(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-markdown-preferences@0.44.0(@eslint/markdown@9.0.0)(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-module-interop@0.4.0(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-oxlint@1.94.0(oxlint@1.94.0(oxlint-tsgolint@7.0.2008)))(eslint-plugin-regexp@3.3.3(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-vue-composable@1.0.0(eslint@10.15.0(jiti@2.7.0)))(eslint-plugin-vue@10.12.1(@stylistic/eslint-plugin@5.10.0(eslint@10.15.0(jiti@2.7.0)))(@typescript-eslint/parser@8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0))(vue-eslint-parser@10.4.2(eslint@10.15.0(jiti@2.7.0))))(eslint-plugin-yml@3.10.0(eslint@10.15.0(jiti@2.7.0)))(eslint@10.15.0(jiti@2.7.0))(typescript-eslint@8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3))':
     dependencies:
       '@eslint-community/eslint-plugin-eslint-comments': 4.8.1(eslint@10.15.0(jiti@2.7.0))
       '@eslint/js': 9.39.5
@@ -7721,7 +7721,7 @@ snapshots:
       globals: 16.5.0
     optionalDependencies:
       '@eslint/markdown': 9.0.0
-      '@html-eslint/eslint-plugin': 0.69.0(eslint@10.15.0(jiti@2.7.0))
+      '@html-eslint/eslint-plugin': 0.70.0(eslint@10.15.0(jiti@2.7.0))
       eslint-config-prettier: 10.1.8(eslint@10.15.0(jiti@2.7.0))
       eslint-plugin-jsonc: 3.4.2(eslint@10.15.0(jiti@2.7.0))
       eslint-plugin-markdown-preferences: 0.44.0(@eslint/markdown@9.0.0)(eslint@10.15.0(jiti@2.7.0))
