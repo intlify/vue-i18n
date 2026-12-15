@@ -291,6 +291,11 @@ export const DEFAULT_MESSAGE_DATA_TYPE = 'text'
 const DEFAULT_NORMALIZE = (values: string[]): string => (values.length === 0 ? '' : join(values))
 const DEFAULT_INTERPOLATE = toDisplayString
 
+// the most links in a chain that a message resolves (`@:a` in the message, `@:b` in `a`, and so on).
+// the links of a chain are resolved with nested calls, so a deeper link is not resolved, before the
+// chain runs out of the call stack
+const MAX_LINKED_DEPTH = 32
+
 function pluralDefault(choice: number, choicesLength: number): number {
   choice = Math.abs(choice)
 
@@ -483,6 +488,10 @@ export function createMessageContext<T = string, N = {}>(
     ? options.processor.type
     : DEFAULT_MESSAGE_DATA_TYPE
 
+  // the keys of the linked messages that are being resolved, from the outermost. the linked messages
+  // are evaluated with this context, so the keys are the chain of links of one message
+  const linkedKeys: Path[] = []
+
   const linked = (key: Path, ...args: unknown[]): MessageType<T> => {
     const [arg1, arg2] = args
     let type = 'text'
@@ -502,7 +511,29 @@ export function createMessageContext<T = string, N = {}>(
         type = arg2 || type
       }
     }
-    const ret = message(key, true)(ctx)
+    let ret: MessageFunctionReturn<T> | undefined
+    const loop = linkedKeys.indexOf(key)
+    if (loop !== -1 || linkedKeys.length >= MAX_LINKED_DEPTH) {
+      // a link back to a key that is being resolved never ends, and a deep chain of links runs out
+      // of the call stack. leave the link unresolved, as a link to a key that is not found
+      if (__DEV__) {
+        warnOnce(
+          loop !== -1
+            ? `Circular reference found in the linked messages: ` +
+                `${[...linkedKeys.slice(loop), key].map(k => `'${k}'`).join(' -> ')}. ` +
+                `So the linked message of '${key}' key is not resolved.`
+            : `The linked messages are nested deeper than ${MAX_LINKED_DEPTH} levels, ` +
+                `from '${linkedKeys[0]}' key. So the linked message of '${key}' key is not resolved.`
+        )
+      }
+    } else {
+      linkedKeys.push(key)
+      try {
+        ret = message(key, true)(ctx)
+      } finally {
+        linkedKeys.pop()
+      }
+    }
     // If the linked message is not resolved (empty string), fall back to the key itself
     const resolved = ret === '' || ret === undefined ? (key as unknown as MessageType<T>) : ret
     const msg =
