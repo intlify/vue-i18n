@@ -164,6 +164,10 @@ As result the below:
 A linked key ends at a space, a tab, a line break, or one of `{`, `@`, `|`, `(` and `)`. Other characters, such as `.` and `!`, are read as part of the key. To put such a character right after a linked message, write the key with [Literal interpolation](#literal-interpolation): `@:{'message.the_world'}!!!!` results in `the world!!!!`.
 :::
 
+:::tip NOTE
+A linked message that links back to itself, directly or through other linked messages, is not resolved: the key is shown instead, with a warning in development. A chain of links deeper than 32 levels is not resolved either.
+:::
+
 ### Built-in Modifiers
 
 If the language distinguish cases of character, you may need control the case of the linked locale messages.
