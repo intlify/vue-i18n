@@ -385,6 +385,98 @@ describe('fallbackWithLocaleChain', () => {
       ])
     })
   })
+
+  describe('long locales', () => {
+    // a well-formed language tag with private use subtags: `en-x-a-a-...`,
+    // with `count` subtags
+    const longLocale = (count: number) =>
+      ['en', 'x', ...Array.from({ length: count - 2 }, () => 'a')].join('-')
+    // the parts of a locale from `count` subtags down to the first one
+    const parts = (locale: string, count: number) =>
+      Array.from({ length: count }, (_, i) =>
+        locale
+          .split('-')
+          .slice(0, count - i)
+          .join('-')
+      )
+
+    test('goes through the parts of a locale up to 32 subtags', () => {
+      const locale = longLocale(4000)
+      const chain = fallbackWithLocaleChain(ctx, 'ja', locale)
+      expect(chain).toEqual([locale, ...parts(locale, 32), 'ja'])
+    })
+
+    test('goes through the parts of a locale up to 256 characters', () => {
+      // `en-x-` and 40 subtags of 8 characters: 364 characters
+      const locale = [
+        'en',
+        'x',
+        ...Array.from({ length: 40 }, () => 'abcdefgh')
+      ].join('-')
+      const chain = fallbackWithLocaleChain(ctx, false, locale)
+      // the longest part within 256 characters has 30 subtags
+      // (2 + 2 + 28 * 9 = 256 characters)
+      expect(chain).toEqual([locale, ...parts(locale, 30)])
+    })
+
+    test('keeps the chain of a locale of 32 subtags', () => {
+      const locale = longLocale(32)
+      expect(fallbackWithLocaleChain(ctx, false, locale)).toEqual(
+        parts(locale, 32)
+      )
+    })
+
+    test('goes through the region and the language of a valid tag over 32 subtags', () => {
+      // a tag with every key of the Unicode locale extension: 34 subtags, 146 characters
+      const locale =
+        'en-US-u-ca-gregory-co-standard-cu-usd-fw-sun-hc-h23-kn-ks-level1-lb-strict-lw-normal-ms-metric-nu-latn-rg-uszzzz-sd-usca-ss-none-tz-uslax-va-posix'
+      const chain = fallbackWithLocaleChain(ctx, 'ja', locale)
+      expect(chain).toEqual([locale, ...parts(locale, 32), 'ja'])
+      expect(chain.slice(-3)).toEqual(['en-US', 'en', 'ja'])
+    })
+
+    test('keeps the stop of the implicit fallback and the fallback locales of a long locale', () => {
+      const locale = longLocale(100)
+      expect(fallbackWithLocaleChain(ctx, ['ja'], `${locale}!`)).toEqual([
+        locale,
+        'ja'
+      ])
+      expect(
+        fallbackWithLocaleChain(
+          ctx,
+          { [locale]: ['fr'], default: ['ja'] },
+          locale
+        )
+      ).toEqual([locale, 'fr', 'ja'])
+    })
+
+    test('does not keep the chain of a locale over the limits', () => {
+      const internal = ctx as unknown as CoreInternalContext
+      for (const locale of [longLocale(33), `en-${'a'.repeat(254)}`]) {
+        const chain = fallbackWithLocaleChain(ctx, false, locale)
+        expect(fallbackWithLocaleChain(ctx, false, locale)).not.toBe(chain)
+        expect(fallbackWithLocaleChain(ctx, false, locale)).toEqual(chain)
+        expect(internal.__localeChainCache?.get(false)?.has(locale)).toBe(false)
+      }
+      const locale = longLocale(32)
+      const chain = fallbackWithLocaleChain(ctx, false, locale)
+      expect(fallbackWithLocaleChain(ctx, false, locale)).toBe(chain)
+    })
+
+    test('keeps the chains of up to 1000 start locales for a fallback', () => {
+      for (let i = 0; i < 1100; i++) {
+        fallbackWithLocaleChain(ctx, 'en', `en-x-u${i}`)
+      }
+      const chains = (
+        ctx as unknown as CoreInternalContext
+      ).__localeChainCache?.get('en')
+      expect(chains?.size).toBe(1000)
+      // the oldest ones are dropped
+      expect(chains?.has('en-x-u99')).toBe(false)
+      expect(chains?.has('en-x-u100')).toBe(true)
+      expect(chains?.has('en-x-u1099')).toBe(true)
+    })
+  })
 })
 
 describe('resolveLocale', () => {

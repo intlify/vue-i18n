@@ -723,13 +723,20 @@ export function updateFallbackLocale<Message = string>(
   ctx.localeFallbacker<Message>(ctx, fallback, locale)
 }
 
+// the first subtag of a locale, without splitting all of it (it is called for
+// each locale of a chain on every translation)
+function getFirstSubtag(locale: Locale): string {
+  const end = locale.indexOf('-')
+  return end === -1 ? locale : locale.slice(0, end)
+}
+
 /** @internal */
 export function isAlmostSameLocale(
   locale: Locale,
   compareLocale: Locale
 ): boolean {
   if (locale === compareLocale) return false
-  return locale.split('-')[0] === compareLocale.split('-')[0]
+  return getFirstSubtag(locale) === getFirstSubtag(compareLocale)
 }
 
 /** @internal */
