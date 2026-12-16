@@ -15,6 +15,8 @@ Vue I18n splits the locale at `-`, so specify it as a BCP 47 language tag. For e
 
 To suppress the automatic fallback, add the postfix exclamation mark `!`, for example `de-DE!`
 
+The implicit fallback goes only through the parts of a locale that have up to 32 subtags and up to 256 characters. If the locale comes from a request, such as the `Accept-Language` header, a query or a cookie, check it against the locales of your application before you set it.
+
 ## Explicit fallback with one locale
 
 Sometimes some items will not be translated into some languages. In this example, the item `hello` is available in English but not Japanese:
