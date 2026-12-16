@@ -1,4 +1,7 @@
-import { createCoreContext as context } from '../src/context'
+import {
+  createCoreContext as context,
+  isAlmostSameLocale
+} from '../src/context'
 
 describe('locale', () => {
   test('default', () => {
@@ -168,5 +171,17 @@ describe('escapeParameter', () => {
   test('specify', () => {
     const ctx = context({ escapeParameter: true })
     expect(ctx.escapeParameter).toEqual(true)
+  })
+})
+
+describe('isAlmostSameLocale', () => {
+  test('compares the first subtags of two different locales', () => {
+    expect(isAlmostSameLocale('en-US', 'en')).toBe(true)
+    expect(isAlmostSameLocale('en', 'en-US')).toBe(true)
+    expect(isAlmostSameLocale('en-US', 'en-GB')).toBe(true)
+    expect(isAlmostSameLocale('en', 'en')).toBe(false)
+    expect(isAlmostSameLocale('en-US', 'ja-JP')).toBe(false)
+    expect(isAlmostSameLocale('en', 'english')).toBe(false)
+    expect(isAlmostSameLocale('-x', '-y')).toBe(true)
   })
 })

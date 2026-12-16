@@ -120,8 +120,13 @@ export function fallbackWithSimple<Message = string>(
  * @remarks
  * A fallback locale function implemented with a fallback chain algorithm. It's used in VueI18n as default.
  *
- * Chains are cached per fallback identity. If you mutate an object or array fallback in place,
- * pass a new object or array instead so that the chain is recomputed.
+ * For the implicit fallback, the chain has the locale and then its parts, from the longest one:
+ * `de-DE-bavarian` falls back to `de-DE` and `de`. The parts that have more than 32 subtags or more
+ * than 256 characters are skipped, so that a long locale does not make a long chain.
+ *
+ * Chains are cached per fallback identity, for up to 1000 start locales of each fallback. The chain of
+ * a start locale over the limits above is not cached. If you mutate an object or array fallback in
+ * place, pass a new object or array instead so that the chain is recomputed.
  *
  * @param ctx - A context
  * @param fallback - A {@link FallbackLocale | fallback locale}
@@ -193,9 +198,40 @@ export function fallbackWithLocaleChain<Message = string>(
   if (isArray(block)) {
     appendBlockToChain(chain, block, false)
   }
-  chains.set(startLocale, chain)
+
+  // keep only the chains of locales within the limits, and only so many of
+  // them: the locale can come from outside (e.g. a request), and a new value
+  // would otherwise stay for good
+  if (isWithinLocaleChainLimits(startLocale)) {
+    if (chains.size >= LOCALE_CHAIN_CACHE_SIZE) {
+      // delete the oldest entry (a Map keeps the insertion order)
+      chains.delete(chains.keys().next().value!)
+    }
+    chains.set(startLocale, chain)
+  }
 
   return chain
+}
+
+// The implicit fallback goes through the parts of a locale (e.g. `de-DE` and
+// `de` for `de-DE-bavarian`) that have up to this many subtags and characters.
+// Making every part of a long locale would take time and memory in proportion
+// to the square of its length
+const LOCALE_CHAIN_MAX_SUBTAGS = 32
+const LOCALE_CHAIN_MAX_LENGTH = 256
+
+// The number of start locales whose chains are kept for each fallback
+const LOCALE_CHAIN_CACHE_SIZE = 1000
+
+function isWithinLocaleChainLimits(locale: Locale): boolean {
+  if (locale.length > LOCALE_CHAIN_MAX_LENGTH) {
+    return false
+  }
+  let subtags = 1
+  for (let i = locale.indexOf('-'); i !== -1; i = locale.indexOf('-', i + 1)) {
+    subtags++
+  }
+  return subtags <= LOCALE_CHAIN_MAX_SUBTAGS
 }
 
 function appendBlockToChain(
@@ -218,13 +254,26 @@ function appendLocaleToChain(
   locale: Locale,
   blocks: FallbackLocale
 ): unknown {
-  let follow: unknown
-  const tokens = locale.split('-')
-  do {
-    const target = tokens.join('-')
-    follow = appendItemToChain(chain, target, blocks)
-    tokens.splice(-1, 1)
-  } while (tokens.length && follow === true)
+  // the locale itself
+  let follow = appendItemToChain(chain, locale, blocks)
+  if (follow !== true) {
+    return follow
+  }
+  // then its parts within the limits, from the longest one: the ends of the
+  // parts are the `-` before the second subtag, the third subtag, and so on
+  const ends: number[] = []
+  for (
+    let i = locale.indexOf('-');
+    i !== -1 &&
+    i <= LOCALE_CHAIN_MAX_LENGTH &&
+    ends.length < LOCALE_CHAIN_MAX_SUBTAGS;
+    i = locale.indexOf('-', i + 1)
+  ) {
+    ends.push(i)
+  }
+  for (let i = ends.length - 1; i >= 0 && follow === true; i--) {
+    follow = appendItemToChain(chain, locale.slice(0, ends[i]), blocks)
+  }
   return follow
 }
 

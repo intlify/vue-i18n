@@ -171,6 +171,22 @@ describe('locale option', () => {
       'こんにちは　かずぽん！'
     )
   })
+
+  test('a long locale falls back to its first subtag before the fallback locale', () => {
+    const mockWarn = vi.spyOn(shared, 'warn')
+    mockWarn.mockImplementation(() => {})
+
+    // the locale is a string from outside, not one of the locales of the messages
+    const messages: Record<string, { hi: string }> = {
+      en: { hi: 'hi kazupon !' },
+      ja: { hi: 'こんにちは　かずぽん！' }
+    }
+    const ctx = context({ locale: 'en', fallbackLocale: 'ja', messages })
+    const locale = ['en', 'x', ...Array.from({ length: 4000 }, () => 'a')].join(
+      '-'
+    )
+    expect(translate(ctx, 'hi', {}, { locale })).toEqual('hi kazupon !')
+  })
 })
 
 describe('default option', () => {
