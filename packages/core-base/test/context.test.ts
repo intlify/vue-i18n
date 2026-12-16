@@ -8,7 +8,12 @@ vi.mock('@intlify/shared', async () => {
   }
 })
 
-import { createCoreContext as context, getLocaleMessage, setLocaleMessage } from '../src/context'
+import {
+  createCoreContext as context,
+  getLocaleMessage,
+  isAlmostSameLocale,
+  setLocaleMessage
+} from '../src/context'
 import { CoreWarnCodes, getWarnMessage } from '../src/warnings'
 
 describe('locale', () => {
@@ -289,5 +294,17 @@ describe('locales named after Object.prototype properties', () => {
   test.each(['__proto__', 'constructor', 'toString'])('getLocaleMessage ignores %s', locale => {
     const ctx = context({ locale: 'en', messages: { en: { hello: 'hello' } } })
     expect(getLocaleMessage(ctx, locale as 'en')).toBeUndefined()
+  })
+})
+
+describe('isAlmostSameLocale', () => {
+  test('compares the first subtags of two different locales', () => {
+    expect(isAlmostSameLocale('en-US', 'en')).toBe(true)
+    expect(isAlmostSameLocale('en', 'en-US')).toBe(true)
+    expect(isAlmostSameLocale('en-US', 'en-GB')).toBe(true)
+    expect(isAlmostSameLocale('en', 'en')).toBe(false)
+    expect(isAlmostSameLocale('en-US', 'ja-JP')).toBe(false)
+    expect(isAlmostSameLocale('en', 'english')).toBe(false)
+    expect(isAlmostSameLocale('-x', '-y')).toBe(true)
   })
 })
