@@ -144,7 +144,11 @@ export function createTokenizer(source: string, options: TokenizeOptions = {}): 
 
   function peekSpaces(scnr: Scanner): string {
     let buf = ''
-    while (scnr.currentPeek() === SPACE || scnr.currentPeek() === NEW_LINE) {
+    while (
+      scnr.currentPeek() === SPACE ||
+      scnr.currentPeek() === TAB ||
+      scnr.currentPeek() === NEW_LINE
+    ) {
       buf += scnr.currentPeek()
       scnr.peek()
     }
@@ -480,6 +484,7 @@ export function createTokenizer(source: string, options: TokenizeOptions = {}): 
       currentChar !== '}' &&
       currentChar !== EOF &&
       currentChar !== SPACE &&
+      currentChar !== TAB &&
       currentChar !== NEW_LINE &&
       currentChar !== '\u3000'
     ) {
