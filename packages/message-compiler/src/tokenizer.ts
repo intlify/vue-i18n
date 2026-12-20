@@ -150,17 +150,21 @@ export function createTokenizer(
     }
   }
 
-  function peekSpaces(scnr: Scanner): string {
+  function peekSpaces(scnr: Scanner, inPlaceholder = false): string {
     let buf = ''
-    while (scnr.currentPeek() === SPACE || scnr.currentPeek() === NEW_LINE) {
+    while (
+      scnr.currentPeek() === SPACE ||
+      (inPlaceholder && scnr.currentPeek() === TAB) ||
+      scnr.currentPeek() === NEW_LINE
+    ) {
       buf += scnr.currentPeek()
       scnr.peek()
     }
     return buf
   }
 
-  function skipSpaces(scnr: Scanner): string {
-    const buf = peekSpaces(scnr)
+  function skipSpaces(scnr: Scanner, inPlaceholder = false): string {
+    const buf = peekSpaces(scnr, inPlaceholder)
     scnr.skipToPeek()
     return buf
   }
@@ -195,7 +199,7 @@ export function createTokenizer(
       return false
     }
 
-    peekSpaces(scnr)
+    peekSpaces(scnr, true)
 
     const ret = isIdentifierStart(scnr.currentPeek())
     scnr.resetPeek()
@@ -213,7 +217,7 @@ export function createTokenizer(
       return false
     }
 
-    peekSpaces(scnr)
+    peekSpaces(scnr, true)
 
     const ch = scnr.currentPeek() === '-' ? scnr.peek() : scnr.currentPeek()
     const ret = isNumberStart(ch)
@@ -229,7 +233,7 @@ export function createTokenizer(
       return false
     }
 
-    peekSpaces(scnr)
+    peekSpaces(scnr, true)
 
     const ret = scnr.currentPeek() === LITERAL_DELIMITER
     scnr.resetPeek()
@@ -511,6 +515,7 @@ export function createTokenizer(
       currentChar !== '}' &&
       currentChar !== EOF &&
       currentChar !== SPACE &&
+      currentChar !== TAB &&
       currentChar !== NEW_LINE &&
       currentChar !== '\u3000'
     ) {
@@ -736,7 +741,7 @@ export function createTokenizer(
         scnr.next()
         token = getToken(context, TokenTypes.BraceLeft, TokenChars.BraceLeft)
 
-        skipSpaces(scnr)
+        skipSpaces(scnr, true)
 
         context.braceNest++
         return token
@@ -814,21 +819,21 @@ export function createTokenizer(
         if ((validNamedIdentifier = isNamedIdentifierStart(scnr, context))) {
           token = getToken(context, TokenTypes.Named, readNamedIdentifier(scnr))
 
-          skipSpaces(scnr)
+          skipSpaces(scnr, true)
           return token
         }
 
         if ((validListIdentifier = isListIdentifierStart(scnr, context))) {
           token = getToken(context, TokenTypes.List, readListIdentifier(scnr))
 
-          skipSpaces(scnr)
+          skipSpaces(scnr, true)
           return token
         }
 
         if ((validLiteral = isLiteralStart(scnr, context))) {
           token = getToken(context, TokenTypes.Literal, readLiteral(scnr))
 
-          skipSpaces(scnr)
+          skipSpaces(scnr, true)
           return token
         }
 
