@@ -394,3 +394,47 @@ describe('errors', () => {
     ] as CompileError[])
   })
 })
+
+test('space with tabs and line breaks', () => {
+  const tokenizer = createTokenizer('hi { \t0\n} !')
+  expect(tokenizer.nextToken()).toEqual({
+    type: TokenTypes.Text,
+    value: 'hi ',
+    loc: {
+      start: { line: 1, column: 1, offset: 0 },
+      end: { line: 1, column: 4, offset: 3 }
+    }
+  })
+  expect(tokenizer.nextToken()).toEqual({
+    type: TokenTypes.BraceLeft,
+    value: '{',
+    loc: {
+      start: { line: 1, column: 4, offset: 3 },
+      end: { line: 1, column: 5, offset: 4 }
+    }
+  })
+  expect(tokenizer.nextToken()).toEqual({
+    type: TokenTypes.List,
+    value: '0',
+    loc: {
+      start: { line: 1, column: 7, offset: 6 },
+      end: { line: 1, column: 8, offset: 7 }
+    }
+  })
+  expect(tokenizer.nextToken()).toEqual({
+    type: TokenTypes.BraceRight,
+    value: '}',
+    loc: {
+      start: { line: 2, column: 1, offset: 8 },
+      end: { line: 2, column: 2, offset: 9 }
+    }
+  })
+  expect(tokenizer.nextToken()).toEqual({
+    type: TokenTypes.Text,
+    value: ' !',
+    loc: {
+      start: { line: 2, column: 2, offset: 9 },
+      end: { line: 2, column: 4, offset: 11 }
+    }
+  })
+})

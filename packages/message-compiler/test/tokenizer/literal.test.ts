@@ -822,3 +822,47 @@ describe('edge cases', () => {
     })
   })
 })
+
+test('space with tabs', () => {
+  const tokenizer = createTokenizer("hi { \t'foo'\t } !")
+  expect(tokenizer.nextToken()).toEqual({
+    type: TokenTypes.Text,
+    value: 'hi ',
+    loc: {
+      start: { line: 1, column: 1, offset: 0 },
+      end: { line: 1, column: 4, offset: 3 }
+    }
+  })
+  expect(tokenizer.nextToken()).toEqual({
+    type: TokenTypes.BraceLeft,
+    value: '{',
+    loc: {
+      start: { line: 1, column: 4, offset: 3 },
+      end: { line: 1, column: 5, offset: 4 }
+    }
+  })
+  expect(tokenizer.nextToken()).toEqual({
+    type: TokenTypes.Literal,
+    value: 'foo',
+    loc: {
+      start: { line: 1, column: 7, offset: 6 },
+      end: { line: 1, column: 12, offset: 11 }
+    }
+  })
+  expect(tokenizer.nextToken()).toEqual({
+    type: TokenTypes.BraceRight,
+    value: '}',
+    loc: {
+      start: { line: 1, column: 14, offset: 13 },
+      end: { line: 1, column: 15, offset: 14 }
+    }
+  })
+  expect(tokenizer.nextToken()).toEqual({
+    type: TokenTypes.Text,
+    value: ' !',
+    loc: {
+      start: { line: 1, column: 15, offset: 14 },
+      end: { line: 1, column: 17, offset: 16 }
+    }
+  })
+})
