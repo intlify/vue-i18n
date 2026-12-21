@@ -316,6 +316,48 @@ describe('composers created after a replacement', () => {
     expect(later.global.t('hello')).toBe('hello')
   })
 
+  test('replacements are followed in order, for each locale', () => {
+    const a = { hello: 'a' }
+    const en = createI18n({ locale: 'en', messages: { en: a } })
+    const fr = createI18n({ locale: 'fr', messages: { fr: a } })
+    // the replacement keyed by locale applies to `en` only, and the next one to what still holds `a`
+    expect(runtime().replaceLocaleMessages({ en: a }, { en: { hello: 'b' } })).toBe(1)
+    expect(runtime().replaceLocaleMessages(a, { hello: 'c' })).toBe(1)
+    expect(en.global.t('hello')).toBe('b')
+    expect(fr.global.t('hello')).toBe('c')
+
+    // composers created later get what the existing ones have
+    expect(createI18n({ locale: 'en', messages: { en: a } }).global.t('hello')).toBe('b')
+    expect(createI18n({ locale: 'fr', messages: { fr: a } }).global.t('hello')).toBe('c')
+  })
+
+  test('copies made later are made from the latest object', () => {
+    const en = { hello: 'hello' }
+    createI18n({ locale: 'en', messages: { en } })
+    const next = { hello: 'hi' }
+    expect(runtime().replaceLocaleMessages(en, next)).toBe(1)
+
+    // a custom block, flat JSON, setLocaleMessage() and mergeLocaleMessage() take the latest object
+    const block = { locale: 'en', resource: { extra: 'extra' } }
+    const withBlock = createComposer({
+      locale: 'en',
+      messages: { en },
+      __i18n: [block]
+    } as ComposerOptions)
+    expect(withBlock.t('hello')).toBe('hi')
+    expect(withBlock.t('extra')).toBe('extra')
+    expect(createComposer({ locale: 'en', flatJson: true, messages: { en } }).t('hello')).toBe('hi')
+    const set = createComposer({ locale: 'en' })
+    set.setLocaleMessage('en', en)
+    expect(toRaw(set.getLocaleMessage('en'))).toBe(next)
+    const merged = createComposer({ locale: 'en' })
+    merged.mergeLocaleMessage('en', en)
+    expect(merged.t('hello')).toBe('hi')
+
+    // and the next change finds those copies, so that the page is reloaded
+    expect(runtime().replaceLocaleMessages(next, { hello: 'hey' })).toBe(0)
+  })
+
   test('a component mounted after a replacement renders the latest messages', async () => {
     const en = { hello: 'hello' }
     const i18n = createI18n({ locale: 'en' })
@@ -351,6 +393,27 @@ describe('composers created after a replacement', () => {
     expect(runtime().replaceLocaleMessages(en, next)).toBe(1)
     expect(created).toBeDefined()
     expect(toRaw(created!.getLocaleMessage('en'))).toBe(next)
+  })
+})
+
+describe('composers that change while the messages are replaced', () => {
+  test('nothing, if a composer is merged into by an earlier replacement', () => {
+    const en = { hello: 'hello' }
+    // the first composer creates the hook
+    createComposer({ locale: 'en' })
+    let other!: ReturnType<typeof createComposer>
+    // a composer whose replacement merges into another composer, as a synchronous watcher could
+    runtime().register({
+      messages: { value: { en } },
+      setLocaleMessage() {
+        other.mergeLocaleMessage('en', { extra: 'extra' })
+      }
+    })
+    other = createComposer({ locale: 'en', messages: { en } })
+
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+    expect(other.t('hello')).toBe('hello')
+    expect(other.t('extra')).toBe('extra')
   })
 })
 

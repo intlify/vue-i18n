@@ -37,13 +37,17 @@ export interface VueI18nHmrRuntime {
   /**
    * Register a composer, and return the function that unregisters it.
    * Other copies of vue-i18n on the page also register their composers here.
-   *
-   * @remarks
-   * If the composer holds an object that was replaced before, it gets the latest one. A module that imports
-   * a locale resource keeps its old export after a hot update, so a composer that it creates later, such as
-   * in a component mounted after the update, holds the old object.
    */
   register(composer: HmrComposer): () => void
+  /**
+   * The latest messages for `value` of `locale`, after the replacements so far, or `value` itself.
+   *
+   * @remarks
+   * A module that imports a locale resource keeps its old export after a hot update. So vue-i18n resolves
+   * the messages that it gets, such as in a component mounted after the update, before it holds or copies
+   * them.
+   */
+  resolve(value: unknown, locale: string): unknown
   /**
    * Record that vue-i18n made the locale messages `copy` from `sources`.
    * Other copies of vue-i18n on the page also record their copies here.
@@ -57,10 +61,12 @@ export interface VueI18nHmrRuntime {
   incompatible: boolean
 }
 
-// a replacement of locale messages, numbered in the order of the replacements
+// a replacement of locale messages, numbered in order. A replacement in messages keyed by locale has the locale,
+// as it applies only to that locale
 interface Replacement {
-  next: unknown
   seq: number
+  next: unknown
+  locale?: string
 }
 
 const HMR_RUNTIME_VERSION = 1
@@ -84,55 +90,48 @@ function createHmrRuntime(): VueI18nHmrRuntime {
   const composers = new Set<WeakRef<HmrComposer>>()
   // the objects that each copied locale was made from, including the sources of the copies among them
   const copies = new WeakMap<object, Set<object>>()
-  // the replacements, numbered in order: for the messages of one locale by the object, and for messages keyed
-  // by locale by the object and the locale, as `replaceLocaleMessages()` matches them
+  // the replacements of each object, in order
   let sequence = 0
-  const replacedWith = new WeakMap<object, Replacement>()
-  const replacedInLocale = new WeakMap<object, Map<string, Replacement>>()
+  const history = new WeakMap<object, Replacement[]>()
 
-  function replacementOf(value: object, locale: string): Replacement | undefined {
-    const inLocale = replacedInLocale.get(value)?.get(locale)
-    const replaced = replacedWith.get(value)
-    return inLocale && replaced
-      ? inLocale.seq > replaced.seq
-        ? inLocale
-        : replaced
-      : inLocale || replaced
+  function record(value: object, replacement: Replacement): void {
+    let replacements = history.get(value)
+    if (replacements == null) {
+      history.set(value, (replacements = []))
+    }
+    replacements.push(replacement)
   }
 
-  // the latest object that replaced `value` of `locale`, or `undefined`. Only the later replacements are
-  // followed, so the chain ends, also when an object comes back
-  function latestOf(value: object, locale: string): unknown {
-    let latest: unknown
-    let current: unknown = value
+  // follow, in order, the first replacement of each object that applies to `locale` and comes after the one
+  // that led to the object. The numbers only grow, so this ends, also when an object comes back
+  function resolve(value: unknown, locale: string): unknown {
+    let current = value
     let seq = 0
     while (isObject(current)) {
-      const replacement = replacementOf(toRaw(current), locale)
-      if (replacement == null || replacement.seq <= seq) {
+      const replacements = history.get(toRaw(current))
+      let found: Replacement | undefined
+      for (let i = 0; replacements != null && i < replacements.length; i++) {
+        const replacement = replacements[i]
+        if (
+          replacement.seq > seq &&
+          (replacement.locale == null || replacement.locale === locale)
+        ) {
+          found = replacement
+          break
+        }
+      }
+      if (found == null) {
         break
       }
-      latest = current = replacement.next
-      seq = replacement.seq
+      current = found.next
+      seq = found.seq
     }
-    return latest
+    return current
   }
 
   function register(composer: HmrComposer): () => void {
     const ref = new WeakRef(composer)
     composers.add(ref)
-
-    // a composer can be created with an object that is already replaced, as a module that imports a
-    // locale resource keeps its old export after a hot update. Give it the latest one
-    const messages = toRaw(composer.messages.value) as Record<string, unknown>
-    const locales = Object.keys(messages)
-    for (let i = 0; i < locales.length; i++) {
-      const message = toRaw(messages[locales[i]])
-      const latest = isObject(message) ? latestOf(message, locales[i]) : undefined
-      if (latest !== undefined) {
-        composer.setLocaleMessage(locales[i], latest)
-      }
-    }
-
     return () => {
       composers.delete(ref)
     }
@@ -190,7 +189,7 @@ function createHmrRuntime(): VueI18nHmrRuntime {
     const nextLocales = next as Record<string, unknown>
 
     // collect first, so that nothing is replaced if the page is to be reloaded
-    const replacements: [HmrComposer, string, unknown][] = []
+    const replacements: [HmrComposer, string, unknown, unknown][] = []
     let keyed = false
     for (const ref of composers) {
       const composer = ref.deref()
@@ -206,10 +205,10 @@ function createHmrRuntime(): VueI18nHmrRuntime {
         const message = toRaw(messages[locale])
         if (message === prevLocales) {
           // the messages of one locale
-          replacements.push([composer, locale, next])
+          replacements.push([composer, locale, message, next])
         } else if (hasOwn(prevLocales, locale) && message === toRaw(prevLocales[locale])) {
           // messages keyed by locale
-          replacements.push([composer, locale, nextLocales[locale]])
+          replacements.push([composer, locale, message, nextLocales[locale]])
           keyed = true
         } else if (isCopiedFrom(message, prevLocales)) {
           return 0
@@ -226,22 +225,23 @@ function createHmrRuntime(): VueI18nHmrRuntime {
 
     // record before replacing, so that a composer created meanwhile, such as by a watcher, also gets `next`
     const seq = ++sequence
-    replacedWith.set(prevLocales, { next, seq })
+    record(prevLocales, { seq, next })
     if (keyed) {
       const locales = Object.keys(prevLocales)
       for (let i = 0; i < locales.length; i++) {
         const value = toRaw(prevLocales[locales[i]])
         if (isObject(value)) {
-          let inLocale = replacedInLocale.get(value)
-          if (inLocale == null) {
-            replacedInLocale.set(value, (inLocale = new Map()))
-          }
-          inLocale.set(locales[i], { next: nextLocales[locales[i]], seq })
+          record(value, { seq, next: nextLocales[locales[i]], locale: locales[i] })
         }
       }
     }
     for (let i = 0; i < replacements.length; i++) {
-      const [composer, locale, message] = replacements[i]
+      const [composer, locale, held, message] = replacements[i]
+      // a watcher run by an earlier replacement can change this composer, such as by merging into it
+      const messages = toRaw(composer.messages.value) as Record<string, unknown>
+      if (toRaw(messages[locale]) !== held) {
+        return 0
+      }
       composer.setLocaleMessage(locale, message)
     }
     return replacements.length
@@ -252,6 +252,7 @@ function createHmrRuntime(): VueI18nHmrRuntime {
     replaceLocaleMessages,
     register,
     recordCopy,
+    resolve,
     incompatible: false
   }
   return runtime
@@ -303,4 +304,14 @@ export function recordLocaleCopy(copy: unknown, ...sources: unknown[]): void {
     }
   }
   runtime.recordCopy(toRaw(copy), raws)
+}
+
+/**
+ * The latest messages for `value` of `locale`, after the HMR replacements so far, or `value` itself
+ *
+ * @internal
+ */
+export function resolveLocaleMessage<T>(value: T, locale: string): T {
+  const runtime = getHmrRuntime()
+  return runtime && isFunction(runtime.resolve) ? (runtime.resolve(value, locale) as T) : value
 }

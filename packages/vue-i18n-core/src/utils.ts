@@ -17,7 +17,7 @@ import {
   warn
 } from '@intlify/shared'
 import { Text, createVNode } from 'vue'
-import { recordLocaleCopy } from './hmr'
+import { recordLocaleCopy, resolveLocaleMessage } from './hmr'
 import { I18nWarnCodes, getWarnMessage } from './warnings'
 
 import type { Locale, MessageResolver } from '@intlify/core-base'
@@ -181,6 +181,13 @@ export function getLocaleMessages<Messages = {}>(
     : isArray(__i18n)
       ? create()
       : { [locale]: create() }) as Record<string, any>
+  // for the HMR hook: a module keeps the old export of a locale resource after a hot update
+  if (__DEV__ && inBrowser && isPlainObject(messages)) {
+    const locales = Object.keys(ret)
+    for (let i = 0; i < locales.length; i++) {
+      ret[locales[i]] = resolveLocaleMessage(ret[locales[i]], locales[i])
+    }
+  }
 
   // copy a locale before the first write into it, then write into the copy
   const mergeLocale = (locale: string, resource: unknown) => {

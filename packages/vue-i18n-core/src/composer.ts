@@ -50,7 +50,7 @@ import {
   watch
 } from 'vue'
 import { I18nErrorCodes, createI18nError } from './errors'
-import { recordLocaleCopy, registerHmrComposer } from './hmr'
+import { recordLocaleCopy, registerHmrComposer, resolveLocaleMessage } from './hmr'
 import { VERSION } from './misc'
 import {
   CoreContextSymbol,
@@ -2592,6 +2592,10 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     if (isUnsafeLocale(locale)) {
       return
     }
+    // for the HMR hook: a module keeps the old export of a locale resource after a hot update
+    if (__DEV__ && inBrowser) {
+      message = resolveLocaleMessage(message, locale)
+    }
     if (flatJson && isPlainObject(message)) {
       // `handleFlatJson()` rewrites the object in place, so transform a copy of the caller's object
       message = handleFlatJson(copyMerge(message)) as LocaleMessage<Message>
@@ -2608,6 +2612,10 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
   function mergeLocaleMessage(locale: Locale, message: LocaleMessageDictionary<Message>): void {
     if (isUnsafeLocale(locale)) {
       return
+    }
+    // for the HMR hook: a module keeps the old export of a locale resource after a hot update
+    if (__DEV__ && inBrowser) {
+      message = resolveLocaleMessage(message, locale)
     }
     if (flatJson) {
       // `handleFlatJson()` rewrites the object in place, so transform a copy of the caller's object
