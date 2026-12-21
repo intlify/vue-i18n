@@ -39,8 +39,18 @@ import {
   warn,
   warnOnce
 } from '@intlify/shared'
-import { computed, ref, shallowRef, toRaw, useInstanceInfo, watch } from 'vue'
+import {
+  computed,
+  getCurrentScope,
+  onScopeDispose,
+  ref,
+  shallowRef,
+  toRaw,
+  useInstanceInfo,
+  watch
+} from 'vue'
 import { I18nErrorCodes, createI18nError } from './errors'
+import { recordLocaleCopy, registerHmrComposer, resolveLocaleMessage } from './hmr'
 import { VERSION } from './misc'
 import {
   CoreContextSymbol,
@@ -2582,6 +2592,10 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     if (isUnsafeLocale(locale)) {
       return
     }
+    // for the HMR hook: a module keeps the old export of a locale resource after a hot update
+    if (__DEV__ && inBrowser) {
+      message = resolveLocaleMessage(message, locale)
+    }
     if (flatJson && isPlainObject(message)) {
       // `handleFlatJson()` rewrites the object in place, so transform a copy of the caller's object
       message = handleFlatJson(copyMerge(message)) as LocaleMessage<Message>
@@ -2599,6 +2613,10 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     if (isUnsafeLocale(locale)) {
       return
     }
+    // for the HMR hook: a module keeps the old export of a locale resource after a hot update
+    if (__DEV__ && inBrowser) {
+      message = resolveLocaleMessage(message, locale)
+    }
     if (flatJson) {
       // `handleFlatJson()` rewrites the object in place, so transform a copy of the caller's object
       message = handleFlatJson(copyMerge(message)) as LocaleMessageDictionary<Message>
@@ -2606,6 +2624,9 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     const target = getOwn(_messages.value, locale)
     if (target != null && _copiedLocales.has(locale)) {
       deepCopy(message, target)
+      if (__DEV__ && inBrowser) {
+        recordLocaleCopy(target, message)
+      }
     } else {
       // copy the locale before the first write, so that the object from the application is kept as is
       _messages.value[locale] = copyMerge(toRaw(target), message)
@@ -2811,6 +2832,14 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     }
     composer[DisableEmitter] = (): void => {
       ;(_context as unknown as CoreInternalContext).__v_emitter = undefined
+    }
+  }
+
+  // register to the HMR hook of locale messages, until the scope that creates the composer is disposed
+  if (__DEV__ && inBrowser) {
+    const unregister = registerHmrComposer(composer)
+    if (unregister && getCurrentScope()) {
+      onScopeDispose(unregister)
     }
   }
 
