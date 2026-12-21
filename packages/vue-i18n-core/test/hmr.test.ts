@@ -264,6 +264,58 @@ describe('composers created after a replacement', () => {
     expect(later.global.t('hello', {}, { locale: 'ja' })).toBe('やあ')
   })
 
+  test('a long chain of replacements', () => {
+    const en = { hello: 'hello 0' }
+    createI18n({ locale: 'en', messages: { en } })
+    let prev: Record<string, string> = en
+    for (let i = 1; i <= 1100; i++) {
+      const next = { hello: `hello ${i}` }
+      expect(runtime().replaceLocaleMessages(prev, next)).toBe(1)
+      prev = next
+    }
+
+    const later = createComposer({ locale: 'en', messages: { en } })
+    expect(later.t('hello')).toBe('hello 1100')
+  })
+
+  test('an object that comes back', () => {
+    const a = { hello: 'a' }
+    const b = { hello: 'b' }
+    createI18n({ locale: 'en', messages: { en: a } })
+    expect(runtime().replaceLocaleMessages(a, b)).toBe(1)
+    expect(runtime().replaceLocaleMessages(b, a)).toBe(1)
+
+    // `a` is the latest
+    expect(createComposer({ locale: 'en', messages: { en: a } }).t('hello')).toBe('a')
+    expect(createComposer({ locale: 'en', messages: { en: b } }).t('hello')).toBe('a')
+  })
+
+  test('messages keyed by locale, with the same object for two locales', () => {
+    const shared = { hello: 'hello' }
+    const resource = { en: shared, 'en-GB': shared }
+    createI18n({ locale: 'en', messages: resource })
+    const next = { en: { hello: 'hi' }, 'en-GB': { hello: 'hiya' } }
+    expect(runtime().replaceLocaleMessages(resource, next)).toBe(2)
+
+    const later = createI18n({ locale: 'en', messages: resource })
+    expect(later.global.t('hello')).toBe('hi')
+    expect(later.global.t('hello', {}, { locale: 'en-GB' })).toBe('hiya')
+  })
+
+  test('messages keyed by locale, with an object of a locale used for another locale', () => {
+    const en = { hello: 'hello' }
+    const resource = { en }
+    createI18n({ locale: 'en', messages: resource })
+    // `en` is used for `fr` too, which a change of `resource` does not replace
+    const fr = createI18n({ locale: 'fr', messages: { fr: en } })
+    expect(runtime().replaceLocaleMessages(resource, { en: { hello: 'hi' } })).toBe(1)
+    expect(fr.global.t('hello')).toBe('hello')
+
+    // the same for a composer created later
+    const later = createI18n({ locale: 'fr', messages: { fr: en } })
+    expect(later.global.t('hello')).toBe('hello')
+  })
+
   test('a component mounted after a replacement renders the latest messages', async () => {
     const en = { hello: 'hello' }
     const i18n = createI18n({ locale: 'en' })

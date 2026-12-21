@@ -57,6 +57,12 @@ export interface VueI18nHmrRuntime {
   incompatible: boolean
 }
 
+// a replacement of locale messages, numbered in the order of the replacements
+interface Replacement {
+  next: unknown
+  seq: number
+}
+
 const HMR_RUNTIME_VERSION = 1
 const HMR_RUNTIME_KEY = '__VUE_I18N_HMR_RUNTIME__'
 
@@ -78,16 +84,35 @@ function createHmrRuntime(): VueI18nHmrRuntime {
   const composers = new Set<WeakRef<HmrComposer>>()
   // the objects that each copied locale was made from, including the sources of the copies among them
   const copies = new WeakMap<object, Set<object>>()
-  // the object that replaced each replaced object
-  const replacedWith = new WeakMap<object, unknown>()
+  // the replacements, numbered in order: for the messages of one locale by the object, and for messages keyed
+  // by locale by the object and the locale, as `replaceLocaleMessages()` matches them
+  let sequence = 0
+  const replacedWith = new WeakMap<object, Replacement>()
+  const replacedInLocale = new WeakMap<object, Map<string, Replacement>>()
 
-  // the latest object that replaced `value`, through the replacements after it, or `undefined`
-  function latestOf(value: object): unknown {
+  function replacementOf(value: object, locale: string): Replacement | undefined {
+    const inLocale = replacedInLocale.get(value)?.get(locale)
+    const replaced = replacedWith.get(value)
+    return inLocale && replaced
+      ? inLocale.seq > replaced.seq
+        ? inLocale
+        : replaced
+      : inLocale || replaced
+  }
+
+  // the latest object that replaced `value` of `locale`, or `undefined`. Only the later replacements are
+  // followed, so the chain ends, also when an object comes back
+  function latestOf(value: object, locale: string): unknown {
     let latest: unknown
     let current: unknown = value
-    // each change makes a new object, so the chain ends. The limit only guards against a cycle
-    for (let i = 0; i < 1000 && isObject(current) && replacedWith.has(toRaw(current)); i++) {
-      latest = current = replacedWith.get(toRaw(current))
+    let seq = 0
+    while (isObject(current)) {
+      const replacement = replacementOf(toRaw(current), locale)
+      if (replacement == null || replacement.seq <= seq) {
+        break
+      }
+      latest = current = replacement.next
+      seq = replacement.seq
     }
     return latest
   }
@@ -102,7 +127,7 @@ function createHmrRuntime(): VueI18nHmrRuntime {
     const locales = Object.keys(messages)
     for (let i = 0; i < locales.length; i++) {
       const message = toRaw(messages[locales[i]])
-      const latest = isObject(message) ? latestOf(message) : undefined
+      const latest = isObject(message) ? latestOf(message, locales[i]) : undefined
       if (latest !== undefined) {
         composer.setLocaleMessage(locales[i], latest)
       }
@@ -200,13 +225,18 @@ function createHmrRuntime(): VueI18nHmrRuntime {
     }
 
     // record before replacing, so that a composer created meanwhile, such as by a watcher, also gets `next`
-    replacedWith.set(prevLocales, next)
+    const seq = ++sequence
+    replacedWith.set(prevLocales, { next, seq })
     if (keyed) {
       const locales = Object.keys(prevLocales)
       for (let i = 0; i < locales.length; i++) {
-        const locale = toRaw(prevLocales[locales[i]])
-        if (isObject(locale)) {
-          replacedWith.set(locale, nextLocales[locales[i]])
+        const value = toRaw(prevLocales[locales[i]])
+        if (isObject(value)) {
+          let inLocale = replacedInLocale.get(value)
+          if (inLocale == null) {
+            replacedInLocale.set(value, (inLocale = new Map()))
+          }
+          inLocale.set(locales[i], { next: nextLocales[locales[i]], seq })
         }
       }
     }
