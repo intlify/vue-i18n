@@ -50,7 +50,7 @@ import {
   watch
 } from 'vue'
 import { I18nErrorCodes, createI18nError } from './errors'
-import { registerHmrComposer } from './hmr'
+import { recordLocaleCopy, registerHmrComposer } from './hmr'
 import { VERSION } from './misc'
 import {
   CoreContextSymbol,
@@ -2616,6 +2616,9 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     const target = getOwn(_messages.value, locale)
     if (target != null && _copiedLocales.has(locale)) {
       deepCopy(message, target)
+      if (__DEV__ && inBrowser) {
+        recordLocaleCopy(target, message)
+      }
     } else {
       // copy the locale before the first write, so that the object from the application is kept as is
       _messages.value[locale] = copyMerge(toRaw(target), message)

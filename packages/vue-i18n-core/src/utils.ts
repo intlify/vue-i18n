@@ -9,6 +9,7 @@ import {
   deepCopy,
   getOwn,
   hasOwn,
+  inBrowser,
   isArray,
   isObject,
   isObjectPrototypeKey,
@@ -16,6 +17,7 @@ import {
   warn
 } from '@intlify/shared'
 import { Text, createVNode } from 'vue'
+import { recordLocaleCopy } from './hmr'
 import { I18nWarnCodes, getWarnMessage } from './warnings'
 
 import type { Locale, MessageResolver } from '@intlify/core-base'
@@ -77,6 +79,10 @@ export function copyMerge(...sources: unknown[]): Record<string, any> {
     if (sources[i] != null) {
       deepCopy(sources[i], ret)
     }
+  }
+  // for the HMR hook, which reloads the page instead of leaving copies with old messages
+  if (__DEV__ && inBrowser) {
+    recordLocaleCopy(ret, ...sources)
   }
   return ret
 }
@@ -183,6 +189,9 @@ export function getLocaleMessages<Messages = {}>(
     }
     if (copied.has(locale)) {
       deepCopy(resource, ret[locale])
+      if (__DEV__ && inBrowser) {
+        recordLocaleCopy(ret[locale], resource)
+      }
     } else {
       ret[locale] = copyMerge(getOwn(ret, locale), resource)
       copied.add(locale)

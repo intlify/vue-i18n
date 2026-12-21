@@ -8,6 +8,7 @@ import { createI18n, useI18n } from '../src/i18n'
 import { mount } from './helper'
 
 import type { Ref } from 'vue'
+import type { ComposerOptions } from '../src/composer'
 import type { VueI18nHmrRuntime } from '../src/hmr'
 
 const HMR_RUNTIME_KEY = '__VUE_I18N_HMR_RUNTIME__'
@@ -125,6 +126,71 @@ describe('replaceLocaleMessages', () => {
 
     expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(1)
     expect(composer.t('hello')).toBe('hi')
+  })
+})
+
+describe('copies that vue-i18n made', () => {
+  test('nothing, if a composer holds a copy made by mergeLocaleMessage()', () => {
+    const en = { hello: 'hello' }
+    const i18n = createI18n({ locale: 'en', messages: { en } })
+    i18n.global.mergeLocaleMessage('en', { extra: 'extra' })
+    const local = createComposer({ locale: 'en', messages: { en } })
+
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+    expect(toRaw(local.getLocaleMessage('en'))).toBe(en)
+    expect(i18n.global.t('hello')).toBe('hello')
+  })
+
+  test('nothing, if a composer holds a copy made with a custom block', () => {
+    const en = { hello: 'hello' }
+    const i18n = createI18n({ locale: 'en', messages: { en } })
+    const block = { locale: 'en', resource: { extra: 'extra' } }
+    createComposer({ locale: 'en', messages: { en }, __i18n: [block] } as ComposerOptions)
+
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+    expect(toRaw(i18n.global.getLocaleMessage('en'))).toBe(en)
+  })
+
+  test('nothing, if a composer holds a copy made for flat JSON', () => {
+    const flat = { 'a.b': 'flat' }
+    const composer = createComposer({ locale: 'en', messages: { en: flat } })
+    createComposer({ locale: 'en', flatJson: true, messages: { en: flat } })
+
+    expect(runtime().replaceLocaleMessages(flat, { 'a.b': 'changed' })).toBe(0)
+    expect(toRaw(composer.getLocaleMessage('en'))).toBe(flat)
+  })
+
+  test('nothing, if a composer holds a copy of a locale of messages keyed by locale', () => {
+    const resource = { en: { hello: 'hello' } }
+    const i18n = createI18n({ locale: 'en', messages: resource })
+    const merged = createComposer({ locale: 'en', messages: resource })
+    merged.mergeLocaleMessage('en', { extra: 'extra' })
+
+    expect(runtime().replaceLocaleMessages(resource, { en: { hello: 'hi' } })).toBe(0)
+    expect(toRaw(i18n.global.getLocaleMessage('en'))).toBe(resource.en)
+  })
+
+  test('nothing, if a composer holds a copy of a copy', () => {
+    const en = { hello: 'hello' }
+    createI18n({ locale: 'en', messages: { en } })
+    const first = createComposer({ locale: 'en', messages: { en } })
+    first.mergeLocaleMessage('en', { a: 'a' })
+    const second = createComposer({ locale: 'en' })
+    second.mergeLocaleMessage('en', first.getLocaleMessage('en'))
+    first.setLocaleMessage('en', { hello: 'other' })
+
+    // only `second` holds a copy made from `en` now
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+  })
+
+  test('replaced, if a composer holds a copy made from other objects', () => {
+    const en = { hello: 'hello' }
+    const i18n = createI18n({ locale: 'en', messages: { en } })
+    const block = { locale: 'en', resource: { extra: 'extra' } }
+    createComposer({ locale: 'en', __i18n: [block] } as ComposerOptions)
+
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(1)
+    expect(i18n.global.t('hello')).toBe('hi')
   })
 })
 

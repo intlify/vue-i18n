@@ -1,4 +1,4 @@
-import { getGlobalThis, hasOwn, isFunction, isPlainObject } from '@intlify/shared'
+import { getGlobalThis, hasOwn, isFunction, isObject, isPlainObject } from '@intlify/shared'
 import { toRaw } from 'vue'
 
 /**
@@ -29,8 +29,9 @@ export interface VueI18nHmrRuntime {
    *
    * @remarks
    * `prev` is the messages of one locale, such as `en` in `messages: { en }`, or messages keyed by locale,
-   * such as `{ en: { ... } }`. If the locales of messages keyed by locale are added or removed, nothing is
-   * replaced, as reloading the page would give another result.
+   * such as `{ en: { ... } }`. Nothing is replaced, as reloading the page would give another result, if:
+   * - the locales of messages keyed by locale are added or removed
+   * - a composer holds a copy that vue-i18n made from `prev`, which would keep the old messages
    */
   replaceLocaleMessages(prev: unknown, next: unknown): number
   /**
@@ -38,6 +39,11 @@ export interface VueI18nHmrRuntime {
    * Other copies of vue-i18n on the page also register their composers here.
    */
   register(composer: HmrComposer): () => void
+  /**
+   * Record that vue-i18n made the locale messages `copy` from `sources`.
+   * Other copies of vue-i18n on the page also record their copies here.
+   */
+  recordCopy(copy: object, sources: object[]): void
 }
 
 const HMR_RUNTIME_VERSION = 1
@@ -59,6 +65,8 @@ function hasSameKeys(a: object, b: object): boolean {
 function createHmrRuntime(): VueI18nHmrRuntime {
   // composers are held weakly, so that the ones that are never disposed, such as in tests, can be collected
   const composers = new Set<WeakRef<HmrComposer>>()
+  // the objects that each copied locale was made from, including the sources of the copies among them
+  const copies = new WeakMap<object, Set<object>>()
 
   function register(composer: HmrComposer): () => void {
     const ref = new WeakRef(composer)
@@ -66,6 +74,45 @@ function createHmrRuntime(): VueI18nHmrRuntime {
     return () => {
       composers.delete(ref)
     }
+  }
+
+  function recordCopy(copy: object, sources: object[]): void {
+    let made = copies.get(copy)
+    if (made == null) {
+      copies.set(copy, (made = new Set()))
+    }
+    for (let i = 0; i < sources.length; i++) {
+      const source = sources[i]
+      if (source === copy) {
+        continue
+      }
+      made.add(source)
+      const inner = copies.get(source)
+      if (inner != null) {
+        for (const s of inner) {
+          made.add(s)
+        }
+      }
+    }
+  }
+
+  // whether `value` is a copy that vue-i18n made from `prev`, or from a locale of `prev`
+  function isCopiedFrom(value: unknown, prev: Record<string, unknown>): boolean {
+    const sources = isObject(value) ? copies.get(value) : undefined
+    if (sources == null) {
+      return false
+    }
+    if (sources.has(prev)) {
+      return true
+    }
+    const locales = Object.keys(prev)
+    for (let i = 0; i < locales.length; i++) {
+      const locale = prev[locales[i]]
+      if (isObject(locale) && sources.has(locale)) {
+        return true
+      }
+    }
+    return false
   }
 
   function replaceLocaleMessages(prev: unknown, next: unknown): number {
@@ -96,6 +143,8 @@ function createHmrRuntime(): VueI18nHmrRuntime {
           // messages keyed by locale
           replacements.push([composer, locale, nextLocales[locale]])
           keyed = true
+        } else if (isCopiedFrom(message, prevLocales)) {
+          return 0
         }
       }
     }
@@ -110,26 +159,49 @@ function createHmrRuntime(): VueI18nHmrRuntime {
     return replacements.length
   }
 
-  return { version: HMR_RUNTIME_VERSION, replaceLocaleMessages, register }
+  return { version: HMR_RUNTIME_VERSION, replaceLocaleMessages, register, recordCopy }
+}
+
+// the hook on the page, created by the first call. `undefined` if another copy of vue-i18n has created
+// a hook of another version
+function getHmrRuntime(): VueI18nHmrRuntime | undefined {
+  const target = getGlobalThis()
+  let runtime = target[HMR_RUNTIME_KEY] as VueI18nHmrRuntime | undefined
+  if (runtime == null) {
+    runtime = target[HMR_RUNTIME_KEY] = createHmrRuntime()
+  }
+  return runtime.version === HMR_RUNTIME_VERSION ? runtime : undefined
 }
 
 /**
  * Register a composer to the HMR hook, and return the function that unregisters it
  *
  * @remarks
- * The hook is created by the first call. If another copy of vue-i18n has created a hook of another version,
- * the composer is not registered, and the page is reloaded as without the hook.
+ * If another copy of vue-i18n has created a hook of another version, the composer is not registered,
+ * and the page is reloaded as without the hook.
  *
  * @internal
  */
 export function registerHmrComposer(composer: HmrComposer): (() => void) | undefined {
-  const target = getGlobalThis()
-  let runtime = target[HMR_RUNTIME_KEY] as VueI18nHmrRuntime | undefined
-  if (runtime == null) {
-    runtime = target[HMR_RUNTIME_KEY] = createHmrRuntime()
-  }
-  if (runtime.version !== HMR_RUNTIME_VERSION || !isFunction(runtime.register)) {
+  const runtime = getHmrRuntime()
+  return runtime && isFunction(runtime.register) ? runtime.register(composer) : undefined
+}
+
+/**
+ * Record that vue-i18n made the locale messages `copy` from `sources`, for the HMR hook
+ *
+ * @internal
+ */
+export function recordLocaleCopy(copy: unknown, ...sources: unknown[]): void {
+  const runtime = getHmrRuntime()
+  if (runtime == null || !isFunction(runtime.recordCopy) || !isObject(copy)) {
     return
   }
-  return runtime.register(composer)
+  const raws: object[] = []
+  for (let i = 0; i < sources.length; i++) {
+    if (isObject(sources[i])) {
+      raws.push(toRaw(sources[i] as object))
+    }
+  }
+  runtime.recordCopy(toRaw(copy), raws)
 }
