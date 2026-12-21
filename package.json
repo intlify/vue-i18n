@@ -113,7 +113,7 @@
     "opener": "^1.5.2",
     "pathe": "^1.1.2",
     "picocolors": "^1.0.0",
-    "pkg-pr-new": "^0.0.95",
+    "pkg-pr-new": "^0.0.96",
     "playwright-core": "^1.66.0",
     "prettier": "^3.3.3",
     "rc": "^1.2.8",
