@@ -2001,7 +2001,7 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     NumberFormatsType
   >
   const _isGlobal = __root === undefined
-  const flatJson = options.flatJson
+  const flatJson = options.messageResolver == null && options.flatJson
 
   // warn only for the message compiler that users pass, not for the built-in `compile`
   if (
@@ -2608,8 +2608,10 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       deepCopy(message, target)
     } else {
       // copy the locale before the first write, so that the object from the application is kept as is
-      _messages.value[locale] = copyMerge(toRaw(target), message)
+      const merged = copyMerge(toRaw(target), message)
+      // mark the copy before assignment, as a sync watcher can replace it with setLocaleMessage()
       _copiedLocales.add(locale)
+      _messages.value[locale] = merged
     }
     _context.messages = _messages.value as typeof _context.messages
   }

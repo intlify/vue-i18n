@@ -17,7 +17,11 @@ import { computed, createVNode, nextTick, Text, toRaw, watch, watchEffect } from
 import { createComposer } from '../src/composer'
 import { CoreContextSymbol, EnableEmitter, TranslateVNodeSymbol } from '../src/symbols'
 import { getWarnMessage, I18nWarnCodes } from '../src/warnings'
-import { CoreWarnCodes, getWarnMessage as getCoreWarnMessage } from '@intlify/core-base'
+import {
+  CoreWarnCodes,
+  getWarnMessage as getCoreWarnMessage,
+  resolveWithKeyValue
+} from '@intlify/core-base'
 
 import type { Locale, MessageContext, MessageFunction, Path, PathValue } from '@intlify/core-base'
 import type {
@@ -2603,11 +2607,16 @@ describe('objects passed in as resources', () => {
     })
   })
 
-  test('flatJson does not rewrite them', () => {
+  test.each([undefined, null])('flatJson preserves inputs with messageResolver %s', resolver => {
     const messages = { en: { 'a.b': 'flat' } }
     const set = { 'x.y': 'set' }
     const merged = { 'p.q': 'merged' }
-    const composer = create({ locale: 'en', flatJson: true, messages })
+    const composer = create({
+      locale: 'en',
+      flatJson: true,
+      messages,
+      messageResolver: resolver
+    } as ComposerOptions)
     composer.setLocaleMessage('ja', set)
     composer.mergeLocaleMessage('en', merged)
 
@@ -2616,7 +2625,56 @@ describe('objects passed in as resources', () => {
     expect(merged).toEqual({ 'p.q': 'merged' })
     expect(composer.t('a.b')).toEqual('flat')
     expect(composer.t('p.q')).toEqual('merged')
+    expect(composer.getLocaleMessage('en')).toEqual({ a: { b: 'flat' }, p: { q: 'merged' } })
     expect(composer.getLocaleMessage('ja')).toEqual({ x: { y: 'set' } })
+  })
+
+  test('ignores flatJson when setting and merging messages with a custom resolver', () => {
+    const messages = { en: { 'dict.a.b': 'initial' } }
+    const set = { 'dict.a.b': 'set' }
+    const merged = { 'dict.c.d': 'merged' }
+    const snapshot = structuredClone({ messages, set, merged })
+    const composer = create({
+      locale: 'en',
+      flatJson: true,
+      messageResolver: (obj, key) => resolveWithKeyValue(obj, `dict.${key}`),
+      messages
+    })
+
+    composer.mergeLocaleMessage('en', merged)
+    expect(composer.getLocaleMessage('en')).toEqual({ ...messages.en, ...merged })
+    composer.setLocaleMessage('en', set)
+    expect(composer.getLocaleMessage('en')).toEqual(set)
+    composer.mergeLocaleMessage('en', merged)
+
+    expect(composer.getLocaleMessage('en')).toEqual({ ...set, ...merged })
+    for (const [key, value] of Object.entries({ 'a.b': 'set', 'c.d': 'merged' })) {
+      expect(composer.t(key)).toEqual(value)
+      expect(composer.te(key)).toBe(true)
+      expect(composer.tm(key)).toEqual(value)
+    }
+    expect({ messages, set, merged }).toEqual(snapshot)
+  })
+
+  test.each([
+    { kind: 'mutable', shared: { 'a.b': 'set' } },
+    { kind: 'frozen', shared: Object.freeze({ 'a.b': 'set' }) }
+  ])('preserves $kind messages set by a sync watcher during a merge', ({ shared }) => {
+    const composer = create({ locale: 'en', flatJson: true, messageResolver: resolveWithKeyValue })
+    const stop = watch(
+      () => composer.getLocaleMessage('en'),
+      () => {
+        stop()
+        composer.setLocaleMessage('en', shared)
+      },
+      { flush: 'sync' }
+    )
+
+    composer.mergeLocaleMessage('en', { 'x.y': 'first' })
+    composer.mergeLocaleMessage('en', { 'c.d': 'merged' })
+
+    expect(shared).toEqual({ 'a.b': 'set' })
+    expect(composer.getLocaleMessage('en')).toEqual({ 'a.b': 'set', 'c.d': 'merged' })
   })
 
   test('the getters return the objects of the composer, which t() follows', () => {
