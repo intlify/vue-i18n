@@ -37,6 +37,11 @@ export interface VueI18nHmrRuntime {
   /**
    * Register a composer, and return the function that unregisters it.
    * Other copies of vue-i18n on the page also register their composers here.
+   *
+   * @remarks
+   * If the composer holds an object that was replaced before, it gets the latest one. A module that imports
+   * a locale resource keeps its old export after a hot update, so a composer that it creates later, such as
+   * in a component mounted after the update, holds the old object.
    */
   register(composer: HmrComposer): () => void
   /**
@@ -73,10 +78,36 @@ function createHmrRuntime(): VueI18nHmrRuntime {
   const composers = new Set<WeakRef<HmrComposer>>()
   // the objects that each copied locale was made from, including the sources of the copies among them
   const copies = new WeakMap<object, Set<object>>()
+  // the object that replaced each replaced object
+  const replacedWith = new WeakMap<object, unknown>()
+
+  // the latest object that replaced `value`, through the replacements after it, or `undefined`
+  function latestOf(value: object): unknown {
+    let latest: unknown
+    let current: unknown = value
+    // each change makes a new object, so the chain ends. The limit only guards against a cycle
+    for (let i = 0; i < 1000 && isObject(current) && replacedWith.has(toRaw(current)); i++) {
+      latest = current = replacedWith.get(toRaw(current))
+    }
+    return latest
+  }
 
   function register(composer: HmrComposer): () => void {
     const ref = new WeakRef(composer)
     composers.add(ref)
+
+    // a composer can be created with an object that is already replaced, as a module that imports a
+    // locale resource keeps its old export after a hot update. Give it the latest one
+    const messages = toRaw(composer.messages.value) as Record<string, unknown>
+    const locales = Object.keys(messages)
+    for (let i = 0; i < locales.length; i++) {
+      const message = toRaw(messages[locales[i]])
+      const latest = isObject(message) ? latestOf(message) : undefined
+      if (latest !== undefined) {
+        composer.setLocaleMessage(locales[i], latest)
+      }
+    }
+
     return () => {
       composers.delete(ref)
     }
@@ -113,7 +144,7 @@ function createHmrRuntime(): VueI18nHmrRuntime {
     }
     const locales = Object.keys(prev)
     for (let i = 0; i < locales.length; i++) {
-      const locale = prev[locales[i]]
+      const locale = toRaw(prev[locales[i]])
       if (isObject(locale) && sources.has(locale)) {
         return true
       }
@@ -151,7 +182,7 @@ function createHmrRuntime(): VueI18nHmrRuntime {
         if (message === prevLocales) {
           // the messages of one locale
           replacements.push([composer, locale, next])
-        } else if (hasOwn(prevLocales, locale) && message === prevLocales[locale]) {
+        } else if (hasOwn(prevLocales, locale) && message === toRaw(prevLocales[locale])) {
           // messages keyed by locale
           replacements.push([composer, locale, nextLocales[locale]])
           keyed = true
@@ -163,6 +194,21 @@ function createHmrRuntime(): VueI18nHmrRuntime {
 
     if (keyed && !hasSameKeys(prevLocales, nextLocales)) {
       return 0
+    }
+    if (replacements.length === 0) {
+      return 0
+    }
+
+    // record before replacing, so that a composer created meanwhile, such as by a watcher, also gets `next`
+    replacedWith.set(prevLocales, next)
+    if (keyed) {
+      const locales = Object.keys(prevLocales)
+      for (let i = 0; i < locales.length; i++) {
+        const locale = toRaw(prevLocales[locales[i]])
+        if (isObject(locale)) {
+          replacedWith.set(locale, nextLocales[locales[i]])
+        }
+      }
     }
     for (let i = 0; i < replacements.length; i++) {
       const [composer, locale, message] = replacements[i]

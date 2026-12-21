@@ -69,6 +69,19 @@ describe('replaceLocaleMessages', () => {
     expect(i18n.global.t('hello', {}, { locale: 'ja' })).toBe('やあ')
   })
 
+  test('messages keyed by locale, whose locales are reactive proxies', () => {
+    const seed = createI18n({ locale: 'en', messages: { en: { hello: 'hello' } } })
+    // `getLocaleMessage()` returns a reactive proxy
+    const resource = { en: seed.global.getLocaleMessage('en'), ja: { hello: 'こんにちは' } }
+    const i18n = createI18n({ locale: 'en', messages: resource })
+    seed.dispose()
+
+    const next = { en: { hello: 'hi' }, ja: { hello: 'やあ' } }
+    expect(runtime().replaceLocaleMessages(resource, next)).toBe(2)
+    expect(i18n.global.t('hello')).toBe('hi')
+    expect(i18n.global.t('hello', {}, { locale: 'ja' })).toBe('やあ')
+  })
+
   test('nothing, if the locales of messages keyed by locale are added or removed', () => {
     const resource = { en: { hello: 'hello' }, ja: { hello: 'こんにちは' } }
     const i18n = createI18n({ locale: 'en', messages: resource })
@@ -218,6 +231,74 @@ describe('copies that vue-i18n made', () => {
 
     expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(1)
     expect(i18n.global.t('hello')).toBe('hi')
+  })
+})
+
+describe('composers created after a replacement', () => {
+  test('a composer created with the old object gets the latest one', () => {
+    const en = { hello: 'hello' }
+    createI18n({ locale: 'en', messages: { en } })
+    const next = { hello: 'hi' }
+    const next2 = { hello: 'hey' }
+    expect(runtime().replaceLocaleMessages(en, next)).toBe(1)
+    expect(runtime().replaceLocaleMessages(next, next2)).toBe(1)
+
+    // as created by a module that still imports the old export
+    const later = createComposer({ locale: 'en', messages: { en } })
+    expect(toRaw(later.getLocaleMessage('en'))).toBe(next2)
+    expect(later.t('hello')).toBe('hey')
+
+    // and the next change replaces it too
+    expect(runtime().replaceLocaleMessages(next2, { hello: 'yo' })).toBe(2)
+    expect(later.t('hello')).toBe('yo')
+  })
+
+  test('messages keyed by locale', () => {
+    const resource = { en: { hello: 'hello' }, ja: { hello: 'こんにちは' } }
+    createI18n({ locale: 'en', messages: resource })
+    const next = { en: { hello: 'hi' }, ja: { hello: 'やあ' } }
+    expect(runtime().replaceLocaleMessages(resource, next)).toBe(2)
+
+    const later = createI18n({ locale: 'en', messages: resource })
+    expect(later.global.t('hello')).toBe('hi')
+    expect(later.global.t('hello', {}, { locale: 'ja' })).toBe('やあ')
+  })
+
+  test('a component mounted after a replacement renders the latest messages', async () => {
+    const en = { hello: 'hello' }
+    const i18n = createI18n({ locale: 'en' })
+    const App = defineComponent({
+      setup() {
+        const { t } = useI18n({ messages: { en } })
+        return () => h('p', t('hello'))
+      }
+    })
+    const first = await mount(App, i18n)
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(1)
+    await nextTick()
+    expect(first.html()).toEqual('<p>hi</p>')
+
+    const second = await mount(App, i18n)
+    expect(second.html()).toEqual('<p>hi</p>')
+  })
+
+  test('a composer created while the messages are replaced gets the new object', () => {
+    const en = { hello: 'hello' }
+    let created: ReturnType<typeof createComposer> | undefined
+    // the first composer creates the hook
+    createComposer({ locale: 'en' })
+    // a composer whose replacement creates another composer with `en`, as a synchronous watcher could
+    runtime().register({
+      messages: { value: { en } },
+      setLocaleMessage() {
+        created = createComposer({ locale: 'en', messages: { en } })
+      }
+    })
+
+    const next = { hello: 'hi' }
+    expect(runtime().replaceLocaleMessages(en, next)).toBe(1)
+    expect(created).toBeDefined()
+    expect(toRaw(created!.getLocaleMessage('en'))).toBe(next)
   })
 })
 
