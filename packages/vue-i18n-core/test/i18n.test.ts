@@ -20,6 +20,7 @@ import {
   registerMessageCompiler,
   registerMessageResolver,
   resolveValue,
+  resolveWithKeyValue,
   setDevToolsHook
 } from '@intlify/core-base'
 import { createEmitter } from '@intlify/shared'
@@ -1338,6 +1339,52 @@ describe('merge i18n custom blocks to global scope', () => {
       hello: 'こんにちは！',
       foo: 'ふー！'
     })
+  })
+})
+
+describe('global merges with flatJson and messageResolver', () => {
+  test('composition mode', async () => {
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      flatJson: true,
+      messageResolver: resolveWithKeyValue
+    })
+
+    const App = defineComponent({
+      __i18nGlobal: [{ locale: 'en', resource: { 'c.d': 'block' } }],
+      setup() {
+        useI18n({
+          useScope: 'global',
+          messages: { en: { 'a.b': 'global' } }
+        })
+        return {}
+      },
+      template: `<p>foo</p>`
+    })
+    await mount(App, i18n)
+
+    expect(i18n.global.getLocaleMessage('en')).toEqual({
+      'a.b': 'global',
+      'c.d': 'block'
+    })
+  })
+
+  test('legacy mode', async () => {
+    const i18n = createI18n({
+      legacy: true,
+      locale: 'en',
+      flatJson: true,
+      messageResolver: resolveWithKeyValue
+    })
+
+    const App = defineComponent({
+      __i18nGlobal: [{ locale: 'en', resource: { 'c.d': 'block' } }],
+      template: `<p>foo</p>`
+    })
+    await mount(App, i18n)
+
+    expect(i18n.global.getLocaleMessage('en')).toEqual({ 'c.d': 'block' })
   })
 })
 
