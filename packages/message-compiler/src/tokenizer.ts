@@ -94,6 +94,10 @@ export function createTokenizer(source: string, options: TokenizeOptions = {}): 
   const context = (): TokenizeContext => _context
 
   const { onError } = options
+  // The number of errors reported so far, and that number when the current placeholder was opened. A
+  // placeholder that is still open at the end of the message is reported only when it has no error yet.
+  let _errors = 0
+  let _errorsAtBraceLeft = 0
   function emitError(
     code: CompileErrorCodes,
     pos: Position,
@@ -104,6 +108,7 @@ export function createTokenizer(source: string, options: TokenizeOptions = {}): 
 
     pos.column += offset
     pos.offset += offset
+    _errors++
 
     if (onError) {
       const loc = location ? createLocation(ctx.startLoc, pos) : null
@@ -672,6 +677,8 @@ export function createTokenizer(source: string, options: TokenizeOptions = {}): 
       case TokenChars.BraceLeft:
         if (context.braceNest >= 1) {
           emitError(CompileErrorCodes.NOT_ALLOW_NEST_PLACEHOLDER, currentPosition(), 0)
+        } else {
+          _errorsAtBraceLeft = _errors
         }
 
         scnr.next()
@@ -910,6 +917,10 @@ export function createTokenizer(source: string, options: TokenizeOptions = {}): 
     _context.startLoc = currentPosition()
 
     if (_scnr.currentChar() === EOF) {
+      // A placeholder is still open at the end of the message, such as `{name `, `{'foo'` or `{`
+      if (_context.braceNest > 0 && _errors === _errorsAtBraceLeft) {
+        emitError(CompileErrorCodes.UNTERMINATED_CLOSING_BRACE, currentPosition(), 0)
+      }
       return getToken(_context, TokenTypes.EOF)
     }
 

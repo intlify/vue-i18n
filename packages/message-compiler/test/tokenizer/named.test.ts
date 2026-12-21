@@ -593,6 +593,52 @@ describe('errors', () => {
     ] as CompileError[])
   })
 
+  test('not close brace at EOF after spaces', () => {
+    parse(`hi {name \t\n`, options)
+    expect(errors).toEqual([
+      {
+        code: CompileErrorCodes.UNTERMINATED_CLOSING_BRACE,
+        domain: ERROR_DOMAIN,
+        message: errorMessages[CompileErrorCodes.UNTERMINATED_CLOSING_BRACE],
+        location: {
+          start: {
+            line: 2,
+            offset: 11,
+            column: 1
+          },
+          end: {
+            line: 2,
+            offset: 11,
+            column: 1
+          }
+        }
+      }
+    ] as CompileError[])
+  })
+
+  test('only open brace at EOF', () => {
+    parse(`hi {`, options)
+    expect(errors).toEqual([
+      {
+        code: CompileErrorCodes.UNTERMINATED_CLOSING_BRACE,
+        domain: ERROR_DOMAIN,
+        message: errorMessages[CompileErrorCodes.UNTERMINATED_CLOSING_BRACE],
+        location: {
+          start: {
+            line: 1,
+            offset: 4,
+            column: 5
+          },
+          end: {
+            line: 1,
+            offset: 4,
+            column: 5
+          }
+        }
+      }
+    ] as CompileError[])
+  })
+
   test('not close brace in plural message', () => {
     parse(`hi {  | hello {name} !`, options)
     expect(errors).toEqual([
