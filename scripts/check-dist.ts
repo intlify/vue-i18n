@@ -8,7 +8,8 @@
 // - the type declarations have no type errors with `skipLibCheck: false`
 // - the Node.js builds and the bundler builds of vue-i18n and petite-vue-i18n render on Node.js
 //   without bundlers, in development and production
-// - the production builds (`*.prod.js`) are minified without whitespace
+// - the production builds (`*.prod.js`) are minified without whitespace, and have no HMR hook of
+//   development (`__VUE_I18N_HMR_RUNTIME__`)
 // - no build joins a statement to the line before it, such as `true(process.env.NODE_ENV !== "production")`
 // - the runtime production builds for browsers of vue-i18n and petite-vue-i18n have no error codes of the
 //   message compiler
@@ -182,16 +183,25 @@ async function checkDevBranches(target: string): Promise<{ count: number; errors
 // with one line for each statement
 const MAX_PRODUCTION_BUILD_LINES = 100
 
+// the hook that replaces locale messages for HMR is in `__DEV__` branches only (`vue-i18n-core/src/hmr.ts`)
+const HMR_RUNTIME_KEY = '__VUE_I18N_HMR_RUNTIME__'
+
 async function checkProductionBuilds(target: string): Promise<{ count: number; errors: string[] }> {
   const distDir = path.resolve(packagesDir, target, 'dist')
   const files = (await fs.readdir(distDir)).filter(file => file.endsWith('.prod.js'))
 
   const errors: string[] = []
   for (const file of files) {
-    const lines = (await fs.readFile(path.resolve(distDir, file), 'utf8')).split('\n').length
+    const source = await fs.readFile(path.resolve(distDir, file), 'utf8')
+    const lines = source.split('\n').length
     if (lines > MAX_PRODUCTION_BUILD_LINES) {
       errors.push(
         `packages/${target}/dist/${file}: has ${lines} lines, so it is not minified without whitespace`
+      )
+    }
+    if (source.includes(HMR_RUNTIME_KEY)) {
+      errors.push(
+        `packages/${target}/dist/${file}: has the HMR hook of development (\`${HMR_RUNTIME_KEY}\`)`
       )
     }
   }
@@ -611,7 +621,7 @@ async function main() {
       `${buildCount} bundler and Node.js builds keep \`process.env.NODE_ENV\`, ` +
       `${declarationCount} type declarations import only their dependencies, ` +
       `have no reference directives and have no type errors with \`skipLibCheck: false\`, ` +
-      `${productionCount} production builds are minified without whitespace, ` +
+      `${productionCount} production builds are minified without whitespace and have no HMR hook, ` +
       `${statementCount} builds join no statements to the lines before them, ` +
       `${runtimeCount} runtime production builds have no error codes of the message compiler, ` +
       `${globalCount} global builds are strict, ` +

@@ -1,0 +1,230 @@
+/**
+ * @vitest-environment jsdom
+ */
+
+import { defineComponent, h, nextTick, ref, toRaw } from 'vue'
+import { createComposer } from '../src/composer'
+import { createI18n, useI18n } from '../src/i18n'
+import { mount } from './helper'
+
+import type { Ref } from 'vue'
+import type { VueI18nHmrRuntime } from '../src/hmr'
+
+const HMR_RUNTIME_KEY = '__VUE_I18N_HMR_RUNTIME__'
+
+function runtime(): VueI18nHmrRuntime {
+  return (globalThis as Record<string, any>)[HMR_RUNTIME_KEY]
+}
+
+afterEach(() => {
+  delete (globalThis as Record<string, unknown>)[HMR_RUNTIME_KEY]
+})
+
+describe('replaceLocaleMessages', () => {
+  test('the messages of one locale in the global composer', () => {
+    const en = { hello: 'hello' }
+    const ja = { hello: 'こんにちは' }
+    const i18n = createI18n({ locale: 'en', messages: { en, ja } })
+
+    const next = { hello: 'hi' }
+    expect(runtime().version).toBe(1)
+    expect(runtime().replaceLocaleMessages(en, next)).toBe(1)
+    expect(i18n.global.t('hello')).toBe('hi')
+    expect(toRaw(i18n.global.getLocaleMessage('en'))).toBe(next)
+    expect(toRaw(i18n.global.getLocaleMessage('ja'))).toBe(ja)
+
+    // the new object is held as is, so the next change is replaced too
+    const next2 = { hello: 'hey' }
+    expect(runtime().replaceLocaleMessages(next, next2)).toBe(1)
+    expect(i18n.global.t('hello')).toBe('hey')
+  })
+
+  test('the messages of one locale set with setLocaleMessage()', () => {
+    const i18n = createI18n({ locale: 'en' })
+    const en = { hello: 'hello' }
+    i18n.global.setLocaleMessage('en', en)
+
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(1)
+    expect(i18n.global.t('hello')).toBe('hi')
+  })
+
+  test('messages keyed by locale', () => {
+    const resource = { en: { hello: 'hello' }, ja: { hello: 'こんにちは' } }
+    const i18n = createI18n({ locale: 'en', messages: resource })
+
+    const next = { en: { hello: 'hi' }, ja: { hello: 'やあ' } }
+    expect(runtime().replaceLocaleMessages(resource, next)).toBe(2)
+    expect(i18n.global.t('hello')).toBe('hi')
+    expect(i18n.global.t('hello', {}, { locale: 'ja' })).toBe('やあ')
+  })
+
+  test('one locale of messages keyed by locale, as a messages bundle passes it', () => {
+    const en = { hello: 'hello' }
+    const ja = { hello: 'こんにちは' }
+    const i18n = createI18n({ locale: 'en', messages: { en, ja } })
+
+    expect(runtime().replaceLocaleMessages({ ja }, { ja: { hello: 'やあ' } })).toBe(1)
+    expect(toRaw(i18n.global.getLocaleMessage('en'))).toBe(en)
+    expect(i18n.global.t('hello', {}, { locale: 'ja' })).toBe('やあ')
+  })
+
+  test('nothing, if the locales of messages keyed by locale are added or removed', () => {
+    const resource = { en: { hello: 'hello' }, ja: { hello: 'こんにちは' } }
+    const i18n = createI18n({ locale: 'en', messages: resource })
+
+    // added
+    const added = { en: { hello: 'hi' }, ja: { hello: 'やあ' }, fr: { hello: 'salut' } }
+    expect(runtime().replaceLocaleMessages(resource, added)).toBe(0)
+    // removed
+    const removed = { en: { hello: 'hi' } }
+    expect(runtime().replaceLocaleMessages(resource, removed)).toBe(0)
+
+    expect(toRaw(i18n.global.getLocaleMessage('en'))).toBe(resource.en)
+    expect(toRaw(i18n.global.getLocaleMessage('ja'))).toBe(resource.ja)
+    expect(i18n.global.availableLocales.value).toEqual(['en', 'ja'])
+  })
+
+  test('nothing, for messages that vue-i18n copied', () => {
+    // merged after creation
+    const en = { hello: 'hello' }
+    const merged = createI18n({ locale: 'en', messages: { en } })
+    merged.global.mergeLocaleMessage('en', { bye: 'bye' })
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+    expect(merged.global.t('hello')).toBe('hello')
+    expect(merged.global.t('bye')).toBe('bye')
+
+    // flat JSON
+    const flat = { 'a.b': 'flat' }
+    const flatI18n = createI18n({ locale: 'en', flatJson: true, messages: { en: flat } })
+    expect(runtime().replaceLocaleMessages(flat, { 'a.b': 'changed' })).toBe(0)
+    expect(flatI18n.global.t('a.b')).toBe('flat')
+  })
+
+  test('nothing, for messages that the application merged', () => {
+    const en = { hello: 'hello' }
+    const i18n = createI18n({ locale: 'en', messages: { en: { ...en, extra: 'extra' } } })
+
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+    expect(i18n.global.t('hello')).toBe('hello')
+    expect(i18n.global.t('extra')).toBe('extra')
+  })
+
+  test('nothing, for values that are not plain objects or are the same object', () => {
+    const en = { hello: 'hello' }
+    createI18n({ locale: 'en', messages: { en } })
+
+    expect(runtime().replaceLocaleMessages(en, en)).toBe(0)
+    expect(runtime().replaceLocaleMessages(null, en)).toBe(0)
+    expect(runtime().replaceLocaleMessages(en, 'hi')).toBe(0)
+    expect(runtime().replaceLocaleMessages([en], [en])).toBe(0)
+  })
+
+  test('the composer of createComposer()', () => {
+    const en = { hello: 'hello' }
+    const composer = createComposer({ locale: 'en', messages: { en } })
+
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(1)
+    expect(composer.t('hello')).toBe('hi')
+  })
+})
+
+describe('composers of components', () => {
+  test('local scope: the translation is rendered again, and the state is kept', async () => {
+    const en = { message: 'count: {n}' }
+    const i18n = createI18n({ locale: 'en' })
+
+    let count!: Ref<number>
+    const App = defineComponent({
+      setup() {
+        const { t } = useI18n({ messages: { en } })
+        count = ref(0)
+        return () => h('p', t('message', { n: count.value }))
+      }
+    })
+    const wrapper = await mount(App, i18n)
+    count.value = 3
+    await nextTick()
+    expect(wrapper.html()).toEqual('<p>count: 3</p>')
+
+    expect(runtime().replaceLocaleMessages(en, { message: 'number: {n}' })).toBe(1)
+    await nextTick()
+    expect(wrapper.html()).toEqual('<p>number: 3</p>')
+  })
+
+  test('isolated scope', async () => {
+    const en = { status: 'active' }
+    const i18n = createI18n({ locale: 'en' })
+
+    function useStatus() {
+      const { t } = useI18n({ useScope: 'isolated', messages: { en } })
+      return () => t('status')
+    }
+    const App = defineComponent({
+      setup() {
+        const status = useStatus()
+        return () => h('p', status())
+      }
+    })
+    const wrapper = await mount(App, i18n)
+    expect(wrapper.html()).toEqual('<p>active</p>')
+
+    expect(runtime().replaceLocaleMessages(en, { status: 'running' })).toBe(1)
+    await nextTick()
+    expect(wrapper.html()).toEqual('<p>running</p>')
+  })
+
+  test('unregistered when the component is unmounted, and when i18n is disposed', async () => {
+    const en = { hello: 'hello' }
+    const global = { hello: 'global' }
+    const i18n = createI18n({ locale: 'en', messages: { en: global } })
+
+    const App = defineComponent({
+      setup() {
+        const { t } = useI18n({ messages: { en } })
+        return () => h('p', t('hello'))
+      }
+    })
+    const wrapper = await mount(App, i18n)
+    wrapper.app.unmount()
+    // `app.unmount()` disposes i18n too
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+    expect(runtime().replaceLocaleMessages(global, { hello: 'hi' })).toBe(0)
+
+    const disposed = { hello: 'disposed' }
+    const other = createI18n({ locale: 'en', messages: { en: disposed } })
+    other.dispose()
+    expect(runtime().replaceLocaleMessages(disposed, { hello: 'hi' })).toBe(0)
+  })
+})
+
+describe('the hook', () => {
+  test('registers to the hook of the same version from another copy of vue-i18n', () => {
+    const unregister = vi.fn<() => void>()
+    const hook = {
+      version: 1,
+      replaceLocaleMessages: vi.fn<VueI18nHmrRuntime['replaceLocaleMessages']>(),
+      register: vi.fn<VueI18nHmrRuntime['register']>(() => unregister)
+    }
+    ;(globalThis as Record<string, unknown>)[HMR_RUNTIME_KEY] = hook
+
+    const i18n = createI18n({ locale: 'en' })
+    expect(runtime()).toBe(hook)
+    expect(hook.register).toHaveBeenCalledWith(i18n.global)
+
+    i18n.dispose()
+    expect(unregister).toHaveBeenCalled()
+  })
+
+  test('does not register to the hook of another version', () => {
+    const hook = {
+      version: 2,
+      replaceLocaleMessages: vi.fn<VueI18nHmrRuntime['replaceLocaleMessages']>(),
+      register: vi.fn<VueI18nHmrRuntime['register']>()
+    }
+    ;(globalThis as Record<string, unknown>)[HMR_RUNTIME_KEY] = hook
+
+    createI18n({ locale: 'en' })
+    expect(runtime()).toBe(hook)
+    expect(hook.register).not.toHaveBeenCalled()
+  })
+})

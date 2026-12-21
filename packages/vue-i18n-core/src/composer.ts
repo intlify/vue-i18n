@@ -39,8 +39,18 @@ import {
   warn,
   warnOnce
 } from '@intlify/shared'
-import { computed, ref, shallowRef, toRaw, useInstanceInfo, watch } from 'vue'
+import {
+  computed,
+  getCurrentScope,
+  onScopeDispose,
+  ref,
+  shallowRef,
+  toRaw,
+  useInstanceInfo,
+  watch
+} from 'vue'
 import { I18nErrorCodes, createI18nError } from './errors'
+import { registerHmrComposer } from './hmr'
 import { VERSION } from './misc'
 import {
   CoreContextSymbol,
@@ -2811,6 +2821,14 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     }
     composer[DisableEmitter] = (): void => {
       ;(_context as unknown as CoreInternalContext).__v_emitter = undefined
+    }
+  }
+
+  // register to the HMR hook of locale messages, until the scope that creates the composer is disposed
+  if (__DEV__ && inBrowser) {
+    const unregister = registerHmrComposer(composer)
+    if (unregister && getCurrentScope()) {
+      onScopeDispose(unregister)
     }
   }
 
