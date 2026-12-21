@@ -25,7 +25,8 @@ import {
   registerLocaleFallbacker,
   registerMessageCompiler,
   registerMessageResolver,
-  resolveValue
+  resolveValue,
+  resolveWithKeyValue
 } from '@intlify/core-base'
 import { createVNode, nextTick, Text, watch, watchEffect } from 'vue'
 import {
@@ -2627,6 +2628,57 @@ describe('messageResolver', () => {
     expect(mockMessageResolver.mock.calls[5][0]).toEqual(ja)
     expect(mockMessageResolver.mock.calls[5][1]).toEqual('api.errors')
   })
+
+  test('flatJson is ignored when setting and merging messages', () => {
+    const merged = { 'dict.c.d': 'merged' }
+    const composer = createComposer({
+      locale: 'en',
+      flatJson: true,
+      messageResolver: (obj: unknown, path: Path): PathValue =>
+        resolveWithKeyValue(obj, `dict.${path}`),
+      messages: { en: { 'dict.a.b': 'initial' } }
+    })
+
+    composer.mergeLocaleMessage('en', merged)
+    expect(composer.getLocaleMessage('en')).toEqual({
+      'dict.a.b': 'initial',
+      'dict.c.d': 'merged'
+    })
+    composer.setLocaleMessage('en', { 'dict.a.b': 'set' })
+    composer.mergeLocaleMessage('en', merged)
+
+    expect(merged).toEqual({ 'dict.c.d': 'merged' })
+    expect(composer.getLocaleMessage('en')).toEqual({
+      'dict.a.b': 'set',
+      'dict.c.d': 'merged'
+    })
+    for (const [key, value] of [
+      ['a.b', 'set'],
+      ['c.d', 'merged']
+    ]) {
+      expect(composer.t(key)).toEqual(value)
+      expect(composer.te(key)).toEqual(true)
+      expect(composer.tm(key)).toEqual(value)
+    }
+  })
+
+  test.each([undefined, null])(
+    'flatJson still converts the keys when messageResolver is %s',
+    messageResolver => {
+      const composer = createComposer({
+        locale: 'en',
+        flatJson: true,
+        messageResolver
+      } as ComposerOptions)
+
+      composer.setLocaleMessage('ja', { 'x.y': 'set' })
+      composer.mergeLocaleMessage('en', { 'p.q': 'merged' })
+
+      expect(composer.getLocaleMessage('ja')).toEqual({ x: { y: 'set' } })
+      expect(composer.getLocaleMessage('en')).toEqual({ p: { q: 'merged' } })
+      expect(composer.t('p.q')).toEqual('merged')
+    }
+  )
 })
 
 test('messageCompiler', () => {

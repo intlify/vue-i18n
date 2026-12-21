@@ -18,7 +18,8 @@ import {
   PathValue,
   registerMessageCompiler,
   registerMessageResolver,
-  resolveValue
+  resolveValue,
+  resolveWithKeyValue
 } from '@intlify/core-base'
 import { nextTick, watchEffect } from 'vue'
 import { createComposer, VueMessageType } from '../src/composer'
@@ -626,6 +627,24 @@ test('messageResolver', () => {
   expect(mockMessageResolver).toHaveBeenCalledTimes(1)
   expect(mockMessageResolver.mock.calls[0][0]).toEqual({})
   expect(mockMessageResolver.mock.calls[0][1]).toEqual('path.to.message')
+})
+
+test('flatJson is ignored with messageResolver', () => {
+  const i18n = createVueI18n({
+    locale: 'en',
+    flatJson: true,
+    messageResolver: resolveWithKeyValue
+  })
+
+  i18n.setLocaleMessage('en', { 'a.b': 'set' })
+  i18n.mergeLocaleMessage('en', { 'c.d': 'merged' })
+
+  expect(i18n.getLocaleMessage('en')).toEqual({
+    'a.b': 'set',
+    'c.d': 'merged'
+  })
+  expect(i18n.t('a.b')).toEqual('set')
+  expect(i18n.t('c.d')).toEqual('merged')
 })
 
 describe('locales named after Object.prototype properties', () => {

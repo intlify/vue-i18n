@@ -2033,7 +2033,7 @@ export function createComposer(options: any = {}): any {
     NumberFormatsType
   >
   const _isGlobal = __root === undefined
-  const flatJson = options.flatJson
+  const flatJson = options.messageResolver == null && options.flatJson
   const _ref = inBrowser ? ref : shallowRef
 
   let _inheritLocale = isBoolean(options.inheritLocale)
