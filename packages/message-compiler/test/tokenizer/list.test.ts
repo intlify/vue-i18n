@@ -388,6 +388,20 @@ describe('errors', () => {
       }
     ] as CompileError[])
   })
+
+  // #3001
+  test('not close brace at EOF after a space', () => {
+    parse(`hi {0 `, options)
+    const end = { line: 1, offset: 6, column: 7 }
+    expect(errors).toEqual([
+      {
+        code: CompileErrorCodes.UNTERMINATED_CLOSING_BRACE,
+        domain: ERROR_DOMAIN,
+        message: errorMessages[CompileErrorCodes.UNTERMINATED_CLOSING_BRACE],
+        location: { start: end, end }
+      }
+    ] as CompileError[])
+  })
 })
 
 test('space with tabs and line breaks', () => {

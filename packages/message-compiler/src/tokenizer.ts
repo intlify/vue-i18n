@@ -94,6 +94,8 @@ export function createTokenizer(source: string, options: TokenizeOptions = {}): 
   const context = (): TokenizeContext => _context
 
   const { onError } = options
+  // whether an error was already reported at the end of the source
+  let reportedAtEOF = false
   function emitError(
     code: CompileErrorCodes,
     pos: Position,
@@ -101,6 +103,9 @@ export function createTokenizer(source: string, options: TokenizeOptions = {}): 
     ...args: unknown[]
   ): void {
     const ctx = context()
+    if (_scnr.currentChar() === EOF) {
+      reportedAtEOF = true
+    }
 
     pos.column += offset
     pos.offset += offset
@@ -910,6 +915,11 @@ export function createTokenizer(source: string, options: TokenizeOptions = {}): 
     _context.startLoc = currentPosition()
 
     if (_scnr.currentChar() === EOF) {
+      // The source ends inside a placeholder, e.g. after `{name ` or `{'foo'`.
+      // An identifier or literal that reaches the end reports it itself.
+      if (_context.braceNest > 0 && !reportedAtEOF) {
+        emitError(CompileErrorCodes.UNTERMINATED_CLOSING_BRACE, currentPosition(), 0)
+      }
       return getToken(_context, TokenTypes.EOF)
     }
 

@@ -675,6 +675,20 @@ describe('errors', () => {
     ] as CompileError[])
   })
 
+  // #3001: the literal is closed, the placeholder is not
+  test(`not close brace at EOF: hi {'foo'`, () => {
+    parse(`hi {'foo'`, options)
+    const end = { line: 1, offset: 9, column: 10 }
+    expect(errors).toEqual([
+      {
+        code: CompileErrorCodes.UNTERMINATED_CLOSING_BRACE,
+        domain: ERROR_DOMAIN_TOKENIZE,
+        message: `Unterminated closing brace`,
+        location: { start: end, end }
+      }
+    ] as CompileError[])
+  })
+
   test(`mismatched quote: hi { '\\\\'' }`, () => {
     parse(`hi { '\\\\'' }`, options) // { '\\'' }
     // TODO:

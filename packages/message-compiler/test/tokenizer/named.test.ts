@@ -593,6 +593,24 @@ describe('errors', () => {
     ] as CompileError[])
   })
 
+  // #3001: the source ends inside the placeholder after the identifier
+  test.each([
+    ['hi {name ', { line: 1, offset: 9, column: 10 }],
+    ['hi {name\n', { line: 2, offset: 9, column: 1 }],
+    ['hi {', { line: 1, offset: 4, column: 5 }],
+    ['hi { ', { line: 1, offset: 5, column: 6 }]
+  ])('not close brace at EOF: %j', (source, end) => {
+    parse(source, options)
+    expect(errors).toEqual([
+      {
+        code: CompileErrorCodes.UNTERMINATED_CLOSING_BRACE,
+        domain: ERROR_DOMAIN,
+        message: errorMessages[CompileErrorCodes.UNTERMINATED_CLOSING_BRACE],
+        location: { start: end, end }
+      }
+    ] as CompileError[])
+  })
+
   test('not close brace in plural message', () => {
     parse(`hi {  | hello {name} !`, options)
     expect(errors).toEqual([
