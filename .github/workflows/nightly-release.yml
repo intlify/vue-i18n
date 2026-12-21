@@ -1,10 +1,12 @@
 name: Nightly release
 on:
+  # Since pkg.pr.new 0.0.96, publishing the same commit twice fails with 409.
+  # Publish master on push, and other branches only from their pull requests,
+  # so that each commit is published once. Pushing a tag does not run this,
+  # because only `branches` is set.
   push:
     branches:
-      - '**'
-    tags:
-      - '!**'
+      - master
   pull_request:
     branches:
       - master
