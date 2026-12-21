@@ -13,6 +13,7 @@ vi.mock('@intlify/shared', async () => {
   }
 })
 
+import { resolveWithKeyValue } from '@intlify/core-base'
 import {
   createApp,
   defineComponent,
@@ -706,6 +707,23 @@ describe('useI18n', () => {
       expect(localeFallbacker).toHaveBeenCalled()
     })
 
+    test('ignores flatJson with the inherited message resolver', async () => {
+      const i18n = createI18n({ locale: 'en', messageResolver: resolveWithKeyValue })
+      let messages: unknown
+      const App = defineComponent({
+        setup() {
+          const composer = useI18n({ useScope: scope, flatJson: true })
+          composer.setLocaleMessage('en', { 'a.b': 'set' })
+          composer.mergeLocaleMessage('en', { 'c.d': 'merged' })
+          messages = composer.getLocaleMessage('en')
+          return () => h('div')
+        }
+      })
+      await mount(App, i18n)
+
+      expect(messages).toEqual({ 'a.b': 'set', 'c.d': 'merged' })
+    })
+
     test('extends and disposes with its scope', async () => {
       const composerDispose = vi.fn()
       const composerExtend = vi.fn(() => composerDispose)
@@ -1020,6 +1038,24 @@ test('merge useI18n resources to global scope', async () => {
       currencyDisplay: 'symbol'
     }
   })
+})
+
+test('ignores flatJson when merging global messages and custom blocks with a resolver', async () => {
+  const i18n = createI18n({
+    locale: 'en',
+    flatJson: true,
+    messageResolver: resolveWithKeyValue
+  })
+  const App = defineComponent({
+    __i18nGlobal: [{ locale: 'en', resource: { 'c.d': 'block' } }],
+    setup() {
+      useI18n({ useScope: 'global', messages: { en: { 'a.b': 'global' } } })
+      return () => h('div')
+    }
+  })
+  await mount(App, i18n)
+
+  expect(i18n.global.getLocaleMessage('en')).toEqual({ 'a.b': 'global', 'c.d': 'block' })
 })
 
 test('merge i18n custom blocks to global scope', async () => {
