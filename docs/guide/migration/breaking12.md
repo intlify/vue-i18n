@@ -827,3 +827,32 @@ console.log(i18n.global.getLocaleMessage('ja')) // { hello: 'konnichiwa' }
 - If you add or change messages by writing into the object that you passed in, call `setLocaleMessage()` or `mergeLocaleMessage()` instead.
 - If you read your object to get the current messages, read `i18n.global.messages.value` or call `getLocaleMessage()` instead.
 - During server-side rendering, if you relied on an instance writing lazily loaded messages into a shared object so that later requests could skip loading them, keep the loaded messages in your own cache and pass them to each instance, for example with `setLocaleMessage()`.
+
+## Unclosed placeholders at the end of a message are compile errors
+
+**Reason**: The message compiler reported `Unterminated closing brace` for a placeholder that is not closed, such as `hi {name`, but not when the message ended with a space, a line break or a tab after it (`hi {name `), with a literal (`hi {'foo'`), or with `{` alone (`hi {`). Such messages compiled without an error, and were rendered as if the placeholder were closed, or without the `{`.
+
+### What changed
+
+A placeholder that is still open at the end of a message is now reported as `Unterminated closing brace`, like `hi {name`. As with other compile errors, `t()` throws, and `@intlify/unplugin-vue-i18n` fails the build.
+
+### Before (v11)
+
+```js
+const i18n = createI18n({ locale: 'en', messages: { en: { hello: 'hi {name ' } } })
+
+i18n.global.t('hello', { name: 'world' }) // 'hi world'
+```
+
+### After (v12)
+
+```js
+const i18n = createI18n({ locale: 'en', messages: { en: { hello: 'hi {name ' } } })
+
+i18n.global.t('hello', { name: 'world' }) // throws SyntaxError: Message compilation error: Unterminated closing brace
+```
+
+### Migration
+
+- Close the placeholder: `hi {name}`.
+- To show `{` as text, use a literal: `hi {'{'}`.

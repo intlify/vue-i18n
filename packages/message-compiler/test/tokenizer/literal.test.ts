@@ -749,6 +749,29 @@ describe('errors', () => {
       }
     ] as CompileError[])
   })
+
+  test(`not closed brace at EOF: hi { 'foo'`, () => {
+    parse(`hi { 'foo'`, options)
+    expect(errors).toEqual([
+      {
+        code: CompileErrorCodes.UNTERMINATED_CLOSING_BRACE,
+        domain: ERROR_DOMAIN_TOKENIZE,
+        message: `Unterminated closing brace`,
+        location: {
+          start: {
+            line: 1,
+            offset: 10,
+            column: 11
+          },
+          end: {
+            line: 1,
+            offset: 10,
+            column: 11
+          }
+        }
+      }
+    ] as CompileError[])
+  })
 })
 
 describe('edge cases', () => {
