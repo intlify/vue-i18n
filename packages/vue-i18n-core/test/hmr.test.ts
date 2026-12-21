@@ -120,6 +120,20 @@ describe('replaceLocaleMessages', () => {
     expect(runtime().replaceLocaleMessages([en], [en])).toBe(0)
   })
 
+  test('the messages of one locale held through a reactive proxy', () => {
+    const en = { hello: 'hello' }
+    const first = createI18n({ locale: 'en', messages: { en } })
+    // `getLocaleMessage()` returns a reactive proxy of `en`
+    const second = createI18n({
+      locale: 'en',
+      messages: { en: first.global.getLocaleMessage('en') }
+    })
+
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(2)
+    expect(first.global.t('hello')).toBe('hi')
+    expect(second.global.t('hello')).toBe('hi')
+  })
+
   test('the composer of createComposer()', () => {
     const en = { hello: 'hello' }
     const composer = createComposer({ locale: 'en', messages: { en } })
@@ -181,6 +195,19 @@ describe('copies that vue-i18n made', () => {
 
     // only `second` holds a copy made from `en` now
     expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+  })
+
+  test('nothing, if a composer holds a copy through a reactive proxy', () => {
+    const en = { hello: 'hello' }
+    const first = createI18n({ locale: 'en', messages: { en } })
+    const second = createI18n({ locale: 'en', messages: { en } })
+    second.global.mergeLocaleMessage('en', { extra: 'extra' })
+    // `getLocaleMessage()` returns a reactive proxy of the copy
+    createI18n({ locale: 'en', messages: { en: second.global.getLocaleMessage('en') } })
+    second.dispose()
+
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+    expect(first.global.t('hello')).toBe('hello')
   })
 
   test('replaced, if a composer holds a copy made from other objects', () => {
@@ -292,5 +319,16 @@ describe('the hook', () => {
     createI18n({ locale: 'en' })
     expect(runtime()).toBe(hook)
     expect(hook.register).not.toHaveBeenCalled()
+    // marked, so that it replaces nothing and the page is reloaded
+    expect(runtime().incompatible).toBe(true)
+  })
+
+  test('replaces nothing, when a copy of vue-i18n with another version has marked it', () => {
+    const en = { hello: 'hello' }
+    const i18n = createI18n({ locale: 'en', messages: { en } })
+    runtime().incompatible = true
+
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+    expect(i18n.global.t('hello')).toBe('hello')
   })
 })

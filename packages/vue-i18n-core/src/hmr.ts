@@ -44,6 +44,12 @@ export interface VueI18nHmrRuntime {
    * Other copies of vue-i18n on the page also record their copies here.
    */
   recordCopy(copy: object, sources: object[]): void
+  /**
+   * Whether a copy of vue-i18n on the page found this hook with another version, and so could not register
+   * its composers. Then `replaceLocaleMessages()` replaces nothing, as those composers would keep the old
+   * messages.
+   */
+  incompatible: boolean
 }
 
 const HMR_RUNTIME_VERSION = 1
@@ -116,10 +122,15 @@ function createHmrRuntime(): VueI18nHmrRuntime {
   }
 
   function replaceLocaleMessages(prev: unknown, next: unknown): number {
-    if (!isPlainObject(prev) || !isPlainObject(next) || prev === next) {
+    if (
+      runtime.incompatible ||
+      !isPlainObject(prev) ||
+      !isPlainObject(next) ||
+      toRaw(prev) === toRaw(next)
+    ) {
       return 0
     }
-    const prevLocales = prev as Record<string, unknown>
+    const prevLocales = toRaw(prev) as Record<string, unknown>
     const nextLocales = next as Record<string, unknown>
 
     // collect first, so that nothing is replaced if the page is to be reloaded
@@ -135,8 +146,9 @@ function createHmrRuntime(): VueI18nHmrRuntime {
       const locales = Object.keys(messages)
       for (let i = 0; i < locales.length; i++) {
         const locale = locales[i]
-        const message = messages[locale]
-        if (message === prev) {
+        // a locale can be held through a reactive proxy, such as the one that `getLocaleMessage()` returns
+        const message = toRaw(messages[locale])
+        if (message === prevLocales) {
           // the messages of one locale
           replacements.push([composer, locale, next])
         } else if (hasOwn(prevLocales, locale) && message === prevLocales[locale]) {
@@ -159,18 +171,29 @@ function createHmrRuntime(): VueI18nHmrRuntime {
     return replacements.length
   }
 
-  return { version: HMR_RUNTIME_VERSION, replaceLocaleMessages, register, recordCopy }
+  const runtime: VueI18nHmrRuntime = {
+    version: HMR_RUNTIME_VERSION,
+    replaceLocaleMessages,
+    register,
+    recordCopy,
+    incompatible: false
+  }
+  return runtime
 }
 
 // the hook on the page, created by the first call. `undefined` if another copy of vue-i18n has created
-// a hook of another version
+// a hook of another version, which is marked, so that it replaces nothing and the page is reloaded
 function getHmrRuntime(): VueI18nHmrRuntime | undefined {
   const target = getGlobalThis()
   let runtime = target[HMR_RUNTIME_KEY] as VueI18nHmrRuntime | undefined
   if (runtime == null) {
     runtime = target[HMR_RUNTIME_KEY] = createHmrRuntime()
   }
-  return runtime.version === HMR_RUNTIME_VERSION ? runtime : undefined
+  if (runtime.version !== HMR_RUNTIME_VERSION) {
+    runtime.incompatible = true
+    return undefined
+  }
+  return runtime
 }
 
 /**
