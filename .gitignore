@@ -37,3 +37,6 @@ docs/jp/api/index.md
 *.zip
 *~
 .env
+
+# The Nuxt example has no lockfile on purpose
+examples/frameworks/nuxt3/package-lock.json
