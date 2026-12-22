@@ -3,17 +3,17 @@
 import * as monaco from 'monaco-editor'
 import { onMounted, onUnmounted, ref, watchEffect } from 'vue'
 // oxlint-disable-next-line import/default
-import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
+import EditorWorker from 'monaco-editor/editor/editor.worker?worker'
 // oxlint-disable-next-line import/default
-import JsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker'
+import JsonWorker from 'monaco-editor/language/json/json.worker?worker'
 // oxlint-disable-next-line import/default
-import CssWorker from 'monaco-editor/esm/vs/language/css/css.worker?worker'
+import CssWorker from 'monaco-editor/language/css/css.worker?worker'
 // oxlint-disable-next-line import/default
-import HtmlWorker from 'monaco-editor/esm/vs/language/html/html.worker?worker'
+import HtmlWorker from 'monaco-editor/language/html/html.worker?worker'
 // @ts-ignore -- NOTE(kazupon): ignore
 import type { CompileError } from '@intlify/message-compiler'
 // oxlint-disable-next-line import/default
-import TsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker'
+import TsWorker from 'monaco-editor/language/typescript/ts.worker?worker'
 import theme from '../theme'
 import { debounce as _debounce } from '../utils'
 
