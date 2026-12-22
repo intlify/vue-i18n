@@ -18,6 +18,13 @@
   "major": {
     "automerge": false
   },
+  "npm": {
+    "description": [
+      "Wait for the minimumReleaseAge of pnpm-workspace.yaml, except for the packages of its minimumReleaseAgeExclude, such as Vue.",
+      "Without this, Renovate opens PRs for releases which pnpm does not install yet, and their lockfile updates fail."
+    ],
+    "minimumReleaseAgePackageManagerSync": true
+  },
   "packageRules": [
     {
       "description": [
@@ -37,6 +44,14 @@
       "matchSourceUrls": ["https://github.com/vuejs/core"],
       "prConcurrentLimit": 0,
       "prHourlyLimit": 0
+    },
+    {
+      "description": [
+        "Wait a day before updating GitHub Actions too, so that a broken or compromised release has time to be found.",
+        "Renovate counts the day from the GitHub release, or, for a tag without a release, from the date of its commit or tag, which can be earlier than when the tag was pushed."
+      ],
+      "matchManagers": ["github-actions"],
+      "minimumReleaseAge": "1 day"
     },
     {
       "description": [
