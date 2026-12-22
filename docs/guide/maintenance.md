@@ -10,4 +10,4 @@ Vue I18n and related intlify packages has a lifecycle.
 
 The following is the maintenance status for each version:
 
-<img src="/lifecycle2025-2.svg" alt="Vue I18n Maintenance Status" />
+<img src="/lifecycle2026.svg" alt="Vue I18n Maintenance Status" />
