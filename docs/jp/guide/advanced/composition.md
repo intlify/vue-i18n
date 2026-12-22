@@ -354,7 +354,7 @@ const { t, availableLocales, getLocaleMessages } = useI18n({
   }
 })
 
-availableLocales.forEach(locale => {
+availableLocales.value.forEach(locale => {
   console.log(`${locale} locale messages`, getLocaleMessages(locale))
 })
 </script>

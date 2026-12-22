@@ -105,7 +105,7 @@ export async function loadLocaleMessages(i18n, locale) {
     }
 
     // 加载语言环境消息
-    if (!i18n.global.availableLocales.includes(paramsLocale)) {
+    if (!i18n.global.availableLocales.value.includes(paramsLocale)) {
       await loadLocaleMessages(i18n, paramsLocale)
     }
 

@@ -105,7 +105,7 @@ Here the code for the vue-router beforeEach hook part of `router.js`:
     }
 
     // load locale messages
-    if (!i18n.global.availableLocales.includes(paramsLocale)) {
+    if (!i18n.global.availableLocales.value.includes(paramsLocale)) {
       await loadLocaleMessages(i18n, paramsLocale)
     }
 
