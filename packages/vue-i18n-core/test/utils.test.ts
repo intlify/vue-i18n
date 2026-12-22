@@ -50,6 +50,33 @@ describe('getCurrentInstance', () => {
 })
 
 describe('handleFlatJson', () => {
+  describe('longer flat key before a shorter key of the same path', () => {
+    test('keep both messages', () => {
+      const spy = vi.spyOn(shared, 'warn').mockClear()
+      const ret = handleFlatJson({
+        'menu.home': 'Home',
+        'menu.file.open.recent': 'Recent',
+        'menu.edit': 'Edit',
+        'menu.file.open': 'Open',
+        'menu.file': 'File'
+      }) as Record<string, any>
+      expect(ret).toEqual({
+        menu: { home: 'Home', file: 'File', edit: 'Edit' },
+        'menu.file.open': 'Open',
+        'menu.file.open.recent': 'Recent'
+      })
+      // the order of the keys is the order in which their paths appear
+      expect(Object.keys(ret.menu)).toEqual(['home', 'file', 'edit'])
+      expect(spy).toHaveBeenCalledTimes(2)
+    })
+
+    test('merge into the object of the shorter key', () => {
+      expect(
+        handleFlatJson({ 'a.b.c': 'C', 'a.b': { d: 'D', 'e.f': 'F' } })
+      ).toEqual({ a: { b: { c: 'C', d: 'D', e: { f: 'F' } } } })
+    })
+  })
+
   test('basic', () => {
     const mockWarn = vi.spyOn(shared, 'warn')
     // eslint-disable-next-line @typescript-eslint/no-empty-function

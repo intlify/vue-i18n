@@ -1589,6 +1589,24 @@ describe('intlify/bundle-tools#498', () => {
     ['message ASTs', toAST],
     ['minified message ASTs', toMinifiedAST]
   ])('flatJson with %s', (_, toMessage) => {
+    test('resolves the flat keys before a shorter key', () => {
+      const i18n = createI18n({
+        locale: 'en',
+        flatJson: true,
+        messages: {
+          en: {
+            'navBar.orders.buy.now': toMessage('Buy now'),
+            'navBar.orders.buy': toMessage('Buy'),
+            'navBar.orders': toMessage('Orders')
+          }
+        }
+      })
+      expect(i18n.global.t('navBar.orders')).toEqual('Orders')
+      expect(i18n.global.t('navBar.orders.buy')).toEqual('Buy')
+      expect(i18n.global.t('navBar.orders.buy.now')).toEqual('Buy now')
+      expect(i18n.global.te('navBar.orders.buy.now')).toEqual(true)
+    })
+
     test('resolves the flat keys under another message', () => {
       const i18n = createI18n({
         locale: 'en',
