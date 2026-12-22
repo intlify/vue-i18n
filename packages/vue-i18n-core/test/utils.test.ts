@@ -34,9 +34,12 @@ describe('handleFlatJson', () => {
       expect(spy).toHaveBeenCalledTimes(2)
     })
 
-    test('merge into the object of the shorter key', () => {
-      expect(handleFlatJson({ 'a.b.c': 'C', 'a.b': { d: 'D', 'e.f': 'F' } })).toEqual({
-        a: { b: { c: 'C', d: 'D', e: { f: 'F' } } }
+    test('keep the object or the array of the shorter key', () => {
+      expect(handleFlatJson({ 'a.b.c': 'Flat', 'a.b': { c: 'Nested' } })).toEqual({
+        a: { b: { c: 'Nested' } }
+      })
+      expect(handleFlatJson({ 'a.b.length': 'Length', 'a.b': ['First'] })).toEqual({
+        a: { b: ['First'] }
       })
     })
   })

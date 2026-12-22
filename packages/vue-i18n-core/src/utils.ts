@@ -125,11 +125,11 @@ export function handleFlatJson(obj: unknown): unknown {
           throw new Error(`unsafe key: ${subKeys[i]}`)
         }
         if (!(subKeys[i] in currentObj)) {
-          // NOTE: a shorter flat key of the same path may come later (e.g. `a.b` after `a.b.c`).
-          // move its value here first, so that it does not overwrite what is set for the longer key
+          // NOTE: a message of a shorter flat key may come later (e.g. `a.b` after `a.b.c`).
+          // move it here first, so that it does not overwrite what is set for the longer key
           const flatKey = subKeys.slice(0, i + 1).join('.')
-          if (hasOwn(obj, flatKey)) {
-            currentObj[subKeys[i]] = handleFlatJson(obj[flatKey])
+          if (hasOwn(obj, flatKey) && (!isObject(obj[flatKey]) || isMessageAST(obj[flatKey]))) {
+            currentObj[subKeys[i]] = obj[flatKey]
             delete obj[flatKey]
           } else {
             currentObj[subKeys[i]] = create()
