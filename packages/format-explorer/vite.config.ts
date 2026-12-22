@@ -13,14 +13,18 @@ const __dirname = path.dirname(new URL(import.meta.url).pathname)
 export default defineConfig({
   define: {
     __COMMIT__: JSON.stringify(commit),
-    __BROWSER__: false
+    // flags in the source of the packages in `resolve.alias`
+    __DEV__: true,
+    // the code generator makes source maps only when this is `true`
+    __NODE_JS__: true
   },
   resolve: {
     alias: {
       '@intlify/message-compiler': path.resolve(
         __dirname,
         '../message-compiler/src/index.ts'
-      )
+      ),
+      '@intlify/shared': path.resolve(__dirname, '../shared/src/index.ts')
     }
   },
   plugins: [vue()]
