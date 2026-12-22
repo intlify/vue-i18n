@@ -34,9 +34,9 @@ import en from './locales/en.json'
 
 export const SUPPORT_LOCALES = ['en', 'ja']
 
-// pass the messages of the first locale here, the other locales are loaded later
-export function setupI18n(options = { locale: 'en', messages: { en } }) {
-  const i18n = createI18n(options)
+export function setupI18n(options = { locale: 'en' }) {
+  // register the messages of `en` here, the other locales are loaded later
+  const i18n = createI18n({ messages: { en }, ...options })
   setI18nLanguage(i18n, options.locale)
   return i18n
 }
