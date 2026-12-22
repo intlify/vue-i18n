@@ -885,5 +885,5 @@ if (!i18n.global.availableLocales.value.includes('ja')) {
 
 ### Migration
 
-- Add `.value` where you read `availableLocales` in scripts. Without it, calls such as `includes()` and `forEach()` throw a `TypeError`.
+- In scripts, add `.value` where you read `availableLocales` from `useI18n()` or `i18n.global`. Without it, calls such as `includes()` and `forEach()` throw a `TypeError`. Do not add it to `this.$i18n.availableLocales`, which is still an array.
 - In templates, `availableLocales` destructured from `useI18n()` works as before, because Vue unwraps top-level refs. If you read it through an object, such as `composer.availableLocales`, add `.value` there too.

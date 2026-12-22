@@ -398,7 +398,7 @@ The following is an example of using i18n custom blocks and `useI18n` options:
 import { useI18n } from 'vue-i18n'
 import en from './en.json'
 
-const { t, availableLocales, getLocaleMessages } = useI18n({
+const { t, availableLocales, getLocaleMessage } = useI18n({
   locale: 'en',
   messages: {
     en
@@ -406,7 +406,7 @@ const { t, availableLocales, getLocaleMessages } = useI18n({
 })
 
 availableLocales.forEach(locale => {
-  console.log(`${locale} locale messages`, getLocaleMessages(locale))
+  console.log(`${locale} locale messages`, getLocaleMessage(locale))
 })
 </script>
 

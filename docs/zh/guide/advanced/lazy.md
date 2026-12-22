@@ -30,10 +30,12 @@
 ```js
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
+import en from './locales/en.json'
 
 export const SUPPORT_LOCALES = ['en', 'ja']
 
-export function setupI18n(options = { locale: 'en' }) {
+// 在此传入首个语言环境的消息，其他语言环境稍后加载
+export function setupI18n(options = { locale: 'en', messages: { en } }) {
   const i18n = createI18n(options)
   setI18nLanguage(i18n, options.locale)
   return i18n
