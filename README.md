@@ -1,7 +1,7 @@
 # vue-i18n
 
 > [!NOTE]
-> This is the repository for Vue I18n 9 for Vue 3
+> This is the repository for Vue I18n v9 and later, for Vue 3
 
 > [!IMPORTANT]
 > When running `npm install`, v11 may appear as deprecated. **This was a mistake when deprecating v9 and v10. v11 will continue to be maintained**.
@@ -36,7 +36,7 @@ Vue I18n is part of the Vue Ecosystem and Intlify Project is an open source proj
 
 ## Vue I18n v8
 
-Vue I18n v8 has reached EOL and is no longer actively maintained. Upgrade to Vue I18n v9 or later.
+Vue I18n v8 has reached EOL and is no longer actively maintained. Upgrade to Vue I18n v11.
 
 
 ## 🍭 Examples
