@@ -4,7 +4,7 @@ Vue I18n 及其相关的 intlify 包都有生命周期。
 
 以下是各版本的维护状态：
 
-<img src="/lifecycle2026.svg" alt="Vue I18n Maintenance Status" />
+<img src="/lifecycle2026.svg" alt="Vue I18n 维护状态。v9 和 v10：Active 至 2025-06-30，Maintenance（仅热修复）至 2025-12-31，2026-01-01 起 EOL。v11：Active。v12：2025-03-17 起为 Pre-release（alpha 或更高版本）。" />
 
 <!-- eslint-disable markdown/no-missing-label-refs -->
 

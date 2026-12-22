@@ -4,7 +4,7 @@ Vue I18n および関連する intlify パッケージにはライフサイク�
 
 各バージョンのメンテナンスステータスは以下のとおりです：
 
-<img src="/lifecycle2026.svg" alt="Vue I18n Maintenance Status" />
+<img src="/lifecycle2026.svg" alt="Vue I18n のメンテナンスステータス。v9 と v10 は 2025-06-30 まで Active、2025-12-31 まで Maintenance（ホットフィックスのみ）、2026-01-01 から EOL。v11 は Active。v12 は 2025-03-17 から Pre-release（alpha 以降）。" />
 
 <!-- eslint-disable markdown/no-missing-label-refs -->
 
