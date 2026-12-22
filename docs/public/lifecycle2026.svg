@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 688 292" width="688" height="292">
+  <title>Vue I18n Maintenance Status</title>
+  <desc>v9 and v10: active until 2025-06-30, maintenance (hotfix only) until 2025-12-31, EOL since 2026-01-01. v11: active. v12: pre-release (alpha or later) since 2025-03-17.</desc>
+
+  <style>
+    text { font: 15px Inter, ui-sans-serif, system-ui, sans-serif; fill: #3c3c43; }
+    .card { fill: #f6f6f7; }
+    .grid { stroke: #d6d6da; }
+    .date { font-size: 14px; fill: #67676c; text-anchor: middle; }
+    .version { font-size: 16px; font-weight: 600; }
+    .legend { font-size: 14px; }
+    .label { font-weight: 500; text-anchor: middle; }
+    .pre-release { fill: #3e63dd; }
+    .on-pre-release { fill: #ffffff; }
+    .active { fill: #298459; }
+    .on-active { fill: #ffffff; }
+    .maintenance { fill: #d28e05; }
+    .on-maintenance { fill: #0b0b0b; }
+    .eol { fill: #d2d2d8; }
+
+    @media (prefers-color-scheme: dark) {
+      text { fill: #dfdfd6; }
+      .card { fill: #202127; }
+      .grid { stroke: #3c3f44; }
+      .date { fill: #98989f; }
+      .eol { fill: #414853; }
+    }
+  </style>
+
+  <rect class="card" width="688" height="292" rx="12" />
+
+  <!-- Half a year is 111 wide, so a month is 18.5 -->
+  <path class="grid" d="M72 48V232 M183 48V232 M294 48V232 M405 48V232 M516 48V232 M627 48V232" />
+  <text class="date" x="72" y="36">2025-01-01</text>
+  <text class="date" x="183" y="36">2025-07-01</text>
+  <text class="date" x="294" y="36">2026-01-01</text>
+  <text class="date" x="405" y="36">2026-07-01</text>
+  <text class="date" x="516" y="36">2027-01-01</text>
+  <text class="date" x="627" y="36">2027-07-01</text>
+
+  <!-- A bar fades where the period goes on beyond the chart -->
+  <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="72" x2="664">
+    <stop offset="0" stop-color="#fff" stop-opacity="0" />
+    <stop offset="0.05" stop-color="#fff" />
+    <stop offset="0.94" stop-color="#fff" />
+    <stop offset="1" stop-color="#fff" stop-opacity="0" />
+  </linearGradient>
+  <mask id="edges">
+    <rect x="72" width="592" height="292" fill="url(#fade)" />
+  </mask>
+
+  <!-- The end is not decided yet: solid until 2027-01-01 (0.75), then it fades slowly -->
+  <linearGradient id="slow-fade" gradientUnits="userSpaceOnUse" x1="72" x2="664">
+    <stop offset="0" stop-color="#fff" stop-opacity="0" />
+    <stop offset="0.05" stop-color="#fff" />
+    <stop offset="0.75" stop-color="#fff" />
+    <stop offset="1" stop-color="#fff" stop-opacity="0" />
+  </linearGradient>
+  <mask id="open-end">
+    <rect x="72" width="592" height="292" fill="url(#slow-fade)" />
+  </mask>
+
+  <text class="version" x="24" y="80">v9</text>
+  <g mask="url(#edges)">
+    <rect class="active" x="72" y="60" width="110" height="28" rx="4" />
+    <rect class="maintenance" x="184" y="60" width="109" height="28" rx="4" />
+    <rect class="eol" x="295" y="60" width="369" height="28" rx="4" />
+  </g>
+  <text class="label on-active" x="136" y="79">Active</text>
+  <text class="label on-maintenance" x="238.5" y="79">Maintenance</text>
+  <text class="label" x="460.5" y="79">EOL</text>
+
+  <text class="version" x="24" y="124">v10</text>
+  <g mask="url(#edges)">
+    <rect class="active" x="72" y="104" width="110" height="28" rx="4" />
+    <rect class="maintenance" x="184" y="104" width="109" height="28" rx="4" />
+    <rect class="eol" x="295" y="104" width="369" height="28" rx="4" />
+  </g>
+  <text class="label on-active" x="136" y="123">Active</text>
+  <text class="label on-maintenance" x="238.5" y="123">Maintenance</text>
+  <text class="label" x="460.5" y="123">EOL</text>
+
+  <text class="version" x="24" y="168">v11</text>
+  <g mask="url(#open-end)">
+    <rect class="active" x="72" y="148" width="592" height="28" rx="4" />
+  </g>
+  <text class="label on-active" x="317.5" y="167">Active</text>
+
+  <!-- 12.0.0-alpha.1: 2025-03-17 -->
+  <text class="version" x="24" y="212">v12</text>
+  <g mask="url(#open-end)">
+    <rect class="pre-release" x="119" y="192" width="545" height="28" rx="4" />
+  </g>
+  <text class="label on-pre-release" x="317.5" y="211">Pre-release (alpha or later)</text>
+
+  <rect class="pre-release" x="72" y="254" width="14" height="14" rx="4" />
+  <text class="legend" x="94" y="266">Pre-release</text>
+  <rect class="active" x="200" y="254" width="14" height="14" rx="4" />
+  <text class="legend" x="222" y="266">Active</text>
+  <rect class="maintenance" x="294" y="254" width="14" height="14" rx="4" />
+  <text class="legend" x="316" y="266">Maintenance (hotfix only)</text>
+  <rect class="eol" x="512" y="254" width="14" height="14" rx="4" />
+  <text class="legend" x="534" y="266">EOL</text>
+</svg>
