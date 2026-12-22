@@ -88,6 +88,13 @@ jobs:
         if: runner.os == 'Linux'
         run: pnpm check:node-renders
 
+      # its files are removed, so that the cache of `packages/*/dist` below does not save them
+      - name: Build format explorer
+        if: runner.os == 'Linux'
+        run: |
+          pnpm build:explorer
+          rm -rf packages/format-explorer/dist
+
       - name: Cache dist
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

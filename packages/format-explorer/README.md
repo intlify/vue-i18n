@@ -7,19 +7,19 @@ https://format-explorer.netlify.app
 ## 🔨 develop the format explorer
 
 ```sh
-$ yarn dev:explorer
+$ pnpm dev:explorer
 ```
 
 ## 📦 build the format explorer
 
 ```sh
-$ yarn build:explorer
+$ pnpm build:explorer
 ```
 
 ## 🏄 serve the format explorer
 
 ```sh
-$ yarn serve:explorer
+$ pnpm preview:explorer
 ```
 
 ## ©️ License
