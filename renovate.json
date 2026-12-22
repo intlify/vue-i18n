@@ -47,7 +47,8 @@
     },
     {
       "description": [
-        "Wait a day before updating GitHub Actions too, so that a broken or compromised release has time to be found."
+        "Wait a day before updating GitHub Actions too, so that a broken or compromised release has time to be found.",
+        "Renovate counts the day from the GitHub release, or, for a tag without a release, from the date of its commit or tag, which can be earlier than when the tag was pushed."
       ],
       "matchManagers": ["github-actions"],
       "minimumReleaseAge": "1 day"
