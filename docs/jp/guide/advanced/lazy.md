@@ -30,10 +30,12 @@
 ```js
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
+import en from './locales/en.json'
 
 export const SUPPORT_LOCALES = ['en', 'ja']
 
-export function setupI18n(options = { locale: 'en' }) {
+// 最初のロケールのメッセージはここで渡し、ほかのロケールは後から読み込む
+export function setupI18n(options = { locale: 'en', messages: { en } }) {
   const i18n = createI18n(options)
   setI18nLanguage(i18n, options.locale)
   return i18n
@@ -105,7 +107,7 @@ export async function loadLocaleMessages(i18n, locale) {
     }
 
     // ロケールメッセージを読み込む
-    if (!i18n.global.availableLocales.includes(paramsLocale)) {
+    if (!i18n.global.availableLocales.value.includes(paramsLocale)) {
       await loadLocaleMessages(i18n, paramsLocale)
     }
 

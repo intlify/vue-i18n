@@ -856,3 +856,34 @@ i18n.global.t('hello', { name: 'world' }) // throws SyntaxError: Message compila
 
 - Close the placeholder: `hi {name}`.
 - To show `{` as text, use a literal: `hi {'{'}`.
+
+## `availableLocales` is now a `ComputedRef`
+
+**Reason**: `availableLocales` was a new array each time you read it. If you destructured it from `useI18n()` or `i18n.global`, it did not change when locales were added later.
+
+### What changed
+
+`availableLocales` of `useI18n()` and `i18n.global` is now a read-only `ComputedRef`, and it follows the locales that you add. This also applies if you already used the Composition API (`legacy: false`) in v11.
+
+`$i18n.availableLocales` is still an array.
+
+### Before (v11)
+
+```js
+if (!i18n.global.availableLocales.includes('ja')) {
+  // load the messages of `ja`
+}
+```
+
+### After (v12)
+
+```js
+if (!i18n.global.availableLocales.value.includes('ja')) {
+  // load the messages of `ja`
+}
+```
+
+### Migration
+
+- In scripts, add `.value` where you read `availableLocales` from `useI18n()` or `i18n.global`. Without it, calls such as `includes()` and `forEach()` throw a `TypeError`. Do not add it to `this.$i18n.availableLocales`, which is still an array.
+- In templates, `availableLocales` destructured from `useI18n()` works as before, because Vue unwraps top-level refs. If you read it through an object, such as `composer.availableLocales`, add `.value` there too.

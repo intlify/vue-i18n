@@ -30,10 +30,12 @@ The `pages` folder is where our arbitrary Vue component files like the `About.vu
 ```js
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
+import en from './locales/en.json'
 
 export const SUPPORT_LOCALES = ['en', 'ja']
 
-export function setupI18n(options = { locale: 'en' }) {
+// pass the messages of the first locale here, the other locales are loaded later
+export function setupI18n(options = { locale: 'en', messages: { en } }) {
   const i18n = createI18n(options)
   setI18nLanguage(i18n, options.locale)
   return i18n
@@ -105,7 +107,7 @@ Here the code for the vue-router beforeEach hook part of `router.js`:
     }
 
     // load locale messages
-    if (!i18n.global.availableLocales.includes(paramsLocale)) {
+    if (!i18n.global.availableLocales.value.includes(paramsLocale)) {
       await loadLocaleMessages(i18n, paramsLocale)
     }
 

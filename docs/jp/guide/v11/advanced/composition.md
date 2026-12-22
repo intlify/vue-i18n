@@ -398,7 +398,7 @@ SFC で i18n カスタムブロックをロケールメッセージの i18n リ�
 import { useI18n } from 'vue-i18n'
 import en from './en.json'
 
-const { t, availableLocales, getLocaleMessages } = useI18n({
+const { t, availableLocales, getLocaleMessage } = useI18n({
   locale: 'en',
   messages: {
     en
@@ -406,7 +406,7 @@ const { t, availableLocales, getLocaleMessages } = useI18n({
 })
 
 availableLocales.forEach(locale => {
-  console.log(`${locale} locale messages`, getLocaleMessages(locale))
+  console.log(`${locale} locale messages`, getLocaleMessage(locale))
 })
 </script>
 
