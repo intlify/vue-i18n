@@ -64,7 +64,6 @@
     "lint:knip": "knip",
     "lint:oxfmt": "oxfmt . --check --config ./node_modules/@kazupon/prettier-config/index.json",
     "lint:oxlint": "oxlint --type-aware",
-    "prebuild": "test \"$CI\" = true && npx pnpm install -r --store=node_modules/.pnpm-store || echo skipping pnpm install",
     "preinstall": "node ./scripts/preinstall.js",
     "prepare": "git config --local core.hooksPath .githooks",
     "preview:explorer": "pnpm --filter @intlify/message-format-explorer preview",
