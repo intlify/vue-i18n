@@ -48,24 +48,33 @@ let isWriting = false
 // its text in `<Transition>`, and before the post-flush watchers and the `updated` hooks of the application,
 // which can read the text. One job writes all of them, so that it also finishes the writes that an error handler
 // causes by changing the locale. Vue would run these after the hooks, or ignore them.
-const flushWrites: SchedulerJob = () => {
-  isWriting = true
-  try {
-    // this also visits what is added during the loop
-    for (const write of pendingWrites) {
-      pendingWrites.delete(write)
-      write()
+//
+// Each batch is a new job, because Vue counts how often the same job runs in a flush, and skips it for good in
+// development when post-flush watchers cause more than 100 batches.
+let writeJob: SchedulerJob | undefined
+
+function createWriteJob(): SchedulerJob {
+  const job: SchedulerJob = () => {
+    writeJob = undefined
+    isWriting = true
+    try {
+      // this also visits what is added during the loop
+      for (const write of pendingWrites) {
+        pendingWrites.delete(write)
+        write()
+      }
+    } finally {
+      isWriting = false
     }
-  } finally {
-    isWriting = false
   }
+  job.id = WRITE_JOB_ID
+  return job
 }
 
 function queueWrite(write: () => void): void {
   pendingWrites.add(write)
   if (!isWriting) {
-    flushWrites.id = WRITE_JOB_ID
-    queuePostFlushCb(flushWrites, WRITE_JOB_ID)
+    queuePostFlushCb((writeJob ||= createWriteJob()), WRITE_JOB_ID)
   }
 }
 

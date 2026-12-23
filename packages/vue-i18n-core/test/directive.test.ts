@@ -605,6 +605,41 @@ describe('updates the text', () => {
     expect(missing).toHaveBeenCalledTimes(3)
   })
 
+  test('after more than 100 post-flush watchers that change each other', async () => {
+    const i18n = create()
+    i18n.global.setLocaleMessage('en', { count: 'en {n}' })
+    i18n.global.setLocaleMessage('ja', { count: 'ja {n}' })
+    const items = Array.from({ length: 110 }, () => reactive({ n: 0 }))
+    const App = defineComponent({
+      setup() {
+        items.slice(1).forEach((item, i) => {
+          watch(
+            () => items[i].n,
+            n => {
+              item.n = n
+            },
+            { flush: 'post' }
+          )
+        })
+        return { items }
+      },
+      template: `<p v-for="item in items" v-t="{ path: 'count', args: item }"></p>`
+    })
+    const wrapper = await mount(App, i18n)
+    const texts = (): Set<string | null> =>
+      new Set(
+        Array.from(wrapper.rootEl.querySelectorAll('p'), p => p.textContent)
+      )
+
+    items[0].n = 1
+    await nextTick()
+    expect(texts()).toEqual(new Set(['en 1']))
+
+    i18n.global.locale.value = 'ja'
+    await nextTick()
+    expect(texts()).toEqual(new Set(['ja 1']))
+  })
+
   describe('after an error of a translation', () => {
     // the translation of a missing message fails while `failing` is `true`
     let failing: boolean
