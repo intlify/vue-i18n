@@ -37,6 +37,38 @@ const DIRECTIVE_HOOK_ERROR = 8
 // an argument, and earlier versions read it from the job. `-1` has a special meaning in Vue
 const WRITE_JOB_ID = -2
 
+// How many errors one `v-t` reports in a flush, the same as the limit of Vue for recursive updates. An error
+// handler can change to a locale that fails each time.
+const REPORT_LIMIT = 100
+
+const pendingWrites = /* #__PURE__*/ new Set<() => void>()
+let isWriting = false
+
+// Write the texts after the components are rendered, so that an element that is removed at the same time keeps
+// its text in `<Transition>`, and before the post-flush watchers and the `updated` hooks of the application,
+// which can read the text. One job writes all of them, so that it also finishes the writes that an error handler
+// causes by changing the locale. Vue would run these after the hooks, or ignore them.
+const flushWrites: SchedulerJob = () => {
+  isWriting = true
+  try {
+    // this also visits what is added during the loop
+    for (const write of pendingWrites) {
+      pendingWrites.delete(write)
+      write()
+    }
+  } finally {
+    isWriting = false
+  }
+}
+
+function queueWrite(write: () => void): void {
+  pendingWrites.add(write)
+  if (!isWriting) {
+    flushWrites.id = WRITE_JOB_ID
+    queuePostFlushCb(flushWrites, WRITE_JOB_ID)
+  }
+}
+
 type SchedulerJob = (() => void) & { id?: number }
 
 declare global {
@@ -154,7 +186,7 @@ export function vTDirective(i18n: I18n): TranslationDirective<HTMLElement> {
   ): void => {
     let changed = false
     let failure: { error: unknown } | undefined
-    let job: SchedulerJob | undefined
+    let reported = 0
 
     // An effect that throws in its first run is stopped by Vue, so keep the error. The next change of what the
     // translation read before the error then translates again.
@@ -176,37 +208,34 @@ export function vTDirective(i18n: I18n): TranslationDirective<HTMLElement> {
       }
     }
 
-    // Write the text after the components are rendered, so that an element that is removed at the same time
-    // keeps its text in `<Transition>`, and before the post-flush watchers and the `updated` hooks of the
-    // application, which can read the text.
-    const createJob = (): SchedulerJob => {
-      const newJob: SchedulerJob = () => {
-        // Vue ignores a job that is queued again while it runs, and an error handler can change the locale. So
-        // the next change queues a new job.
-        job = undefined
-        // the element can be unmounted, or updated by `beforeUpdate`, after the job is queued
-        if (!el.__i18nWatcher || !changed) {
-          return
-        }
-        runner()
-        try {
-          // to the same handlers as an error in a hook of this directive
-          callWithErrorHandling(throwFailure, instance, DIRECTIVE_HOOK_ERROR)
-        } catch (error) {
-          // In development, Vue throws an error that nothing handles. Vue never flushes again if a post-flush job
-          // throws, so report the error outside of the flush.
-          void Promise.reject(error as Error)
-        }
+    const update = (): void => {
+      // the element can be unmounted, or updated by `beforeUpdate`, after the write is queued
+      if (!el.__i18nWatcher || !changed) {
+        return
       }
-      newJob.id = WRITE_JOB_ID
-      return newJob
+      runner()
+      if (!failure || reported >= REPORT_LIMIT) {
+        return
+      }
+      if (!reported++) {
+        // after the flush
+        void Promise.resolve().then(() => (reported = 0))
+      }
+      try {
+        // to the same handlers as an error in a hook of this directive
+        callWithErrorHandling(throwFailure, instance, DIRECTIVE_HOOK_ERROR)
+      } catch (error) {
+        // In development, Vue throws an error that nothing handles. Vue never flushes again if a post-flush job
+        // throws, so report the error outside of the flush.
+        void Promise.reject(error as Error)
+      }
     }
 
     const runner = scope.run(() =>
       effect(write, {
         scheduler: () => {
           changed = true
-          queuePostFlushCb((job ||= createJob()), WRITE_JOB_ID)
+          queueWrite(update)
         }
       })
     )!

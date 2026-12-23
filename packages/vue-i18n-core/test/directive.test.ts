@@ -703,6 +703,81 @@ describe('updates the text', () => {
       expect(wrapper.html()).toEqual('<p>text</p>')
     })
 
+    test('whose handler changes the locale, before the watchers and the hooks of the application', async () => {
+      failing = false
+      const i18n = create({ missing })
+      i18n.global.setLocaleMessage('en', { none: 'handled', other: 'other' })
+      i18n.global.setLocaleMessage('ja', { other: 'その他' })
+      const count = ref(0)
+      const seen: string[] = []
+      const text = (): string => wrapper.rootEl.textContent!
+      const Counter = defineComponent({
+        setup: () => ({ count }),
+        updated: () => seen.push(`updated ${text()}`),
+        template: `<i :title="count"></i>`
+      })
+      const App = defineComponent({
+        components: {
+          Counter,
+          Child: { template: `<p v-t="'other'"></p><p v-t="'none'"></p>` }
+        },
+        setup() {
+          watch(count, () => seen.push(`watch ${text()}`), { flush: 'post' })
+        },
+        errorCaptured() {
+          i18n.global.locale.value = 'en'
+          return false
+        },
+        template: `<Counter /><Child />`
+      })
+      const wrapper = await mount(App, i18n)
+
+      failing = true
+      count.value++
+      i18n.global.locale.value = 'ja'
+      await nextTick()
+      expect(seen.sort()).toEqual([
+        'updated otherhandled',
+        'watch otherhandled'
+      ])
+    })
+
+    test('whose handler changes to a locale that fails each time', async () => {
+      failing = false
+      const i18n = create({ missing })
+      const locale = i18n.global.locale as unknown as { value: string }
+      i18n.global.setLocaleMessage('en', { none: 'handled' })
+      let errors = 0
+      const App = defineComponent({
+        components: {
+          Child: { template: `<p v-t="'none'"></p><p v-t="'none'"></p>` }
+        },
+        errorCaptured() {
+          // do not hang without the limit
+          if (++errors < 1000) {
+            locale.value = locale.value === 'ja' ? 'fr' : 'ja'
+          }
+          return false
+        },
+        template: `<Child />`
+      })
+      const wrapper = await mount(App, i18n)
+
+      failing = true
+      locale.value = 'ja'
+      await nextTick()
+      expect(errors).toBe(200)
+
+      // the next change is written, and its error is reported
+      locale.value = 'en'
+      await nextTick()
+      expect(wrapper.html()).toEqual('<p>handled</p><p>handled</p>')
+      errors = 1000
+      locale.value = 'ja'
+      await nextTick()
+      expect(errors).toBe(1002)
+    })
+
     test('that nothing handles, without stopping the post-flush jobs', async () => {
       failing = false
       const i18n = create({ missing })
