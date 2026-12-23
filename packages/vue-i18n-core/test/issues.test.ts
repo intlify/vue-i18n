@@ -2007,12 +2007,14 @@ describe('#2795', () => {
   })
 
   test('stops the watcher of v-t in the discarded branch', async () => {
+    // called each time that v-t translates
+    const missing = vi.fn(() => 'missing')
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: { hello: 'hello' }, ja: { hello: 'こんにちは' } }
+      missing,
+      messages: { en: {}, ja: {} }
     })
-    const forceUpdate = vi.fn()
     const { promise, resolve } = Promise.withResolvers<void>()
     const AsyncChild = defineComponent({
       async setup() {
@@ -2021,9 +2023,7 @@ describe('#2795', () => {
       }
     })
     const Parent = defineComponent({
-      setup(_, { expose }) {
-        // v-t calls `$forceUpdate()` of the public instance when the locale changes
-        expose({ $forceUpdate: forceUpdate })
+      setup() {
         return () => {
           const t = resolveDirective('t')!
           return h('div', [
@@ -2038,20 +2038,22 @@ describe('#2795', () => {
     const wrapper = await mount(App, i18n)
     expect(wrapper.html()).toBe('<p>Pending</p>')
 
-    // v-t calls `$forceUpdate()` while the branch is pending
+    // v-t translates again while the branch is pending
+    missing.mockClear()
     i18n.global.locale.value = 'ja'
     await nextTick()
-    expect(forceUpdate).toHaveBeenCalledTimes(1)
+    expect(missing).toHaveBeenCalled()
 
     showBranch.value = false
     await nextTick()
     await flushDiscarded(promise, resolve)
     expect(wrapper.html()).toBe('<p>Replacement</p>')
 
-    // and no longer calls it once the branch is discarded
+    // and no longer does once the branch is discarded
+    missing.mockClear()
     i18n.global.locale.value = 'en'
     await nextTick()
-    expect(forceUpdate).toHaveBeenCalledTimes(1)
+    expect(missing).not.toHaveBeenCalled()
   })
 })
 

@@ -25,7 +25,17 @@ import {
   resolveValue
 } from '@intlify/core-base'
 import { format } from '@intlify/shared'
-import { defineComponent, h, ref, resolveDirective, withDirectives } from 'vue'
+import {
+  BaseTransition,
+  defineComponent,
+  h,
+  nextTick,
+  reactive,
+  ref,
+  resolveDirective,
+  watch,
+  withDirectives
+} from 'vue'
 import { errorMessages, I18nErrorCodes } from '../src/errors'
 import { createI18n, useI18n } from '../src/index'
 import { mount } from './helper'
@@ -322,4 +332,255 @@ test('a local scope of useI18n in the Legacy API mode', async () => {
   const wrapper = await mount(App, i18n)
 
   expect(wrapper.html()).toEqual('<p>local hello!</p>')
+})
+
+describe('updates the text', () => {
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
+  const create = (options: Record<string, unknown> = {}) =>
+    createI18n({
+      legacy: false,
+      locale: 'en',
+      fallbackLocale: 'fr',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: {
+        en: { hello: 'hello', nested: { hello: 'nested' }, count: 'n: {n}' },
+        ja: { hello: 'こんにちは' },
+        fr: { only: 'fr' },
+        de: { only: 'de' }
+      },
+      ...options
+    } as any) as any
+
+  test.each<[string, string, (composer: any) => void, string]>([
+    ['locale', 'hello', c => (c.locale.value = 'ja'), 'こんにちは'],
+    ['fallbackLocale', 'only', c => (c.fallbackLocale.value = 'de'), 'de'],
+    [
+      'setLocaleMessage()',
+      'hello',
+      c => c.setLocaleMessage('en', { hello: 'hi' }),
+      'hi'
+    ],
+    [
+      'setLocaleMessage() of the fallback locale',
+      'only',
+      c => c.setLocaleMessage('fr', { only: 'new' }),
+      'new'
+    ],
+    [
+      'mergeLocaleMessage()',
+      'hello',
+      c => c.mergeLocaleMessage('en', { hello: 'hi' }),
+      'hi'
+    ],
+    [
+      'mergeLocaleMessage() of a nested message',
+      'nested.hello',
+      c => c.mergeLocaleMessage('en', { nested: { hello: 'hi' } }),
+      'hi'
+    ],
+    [
+      'mergeLocaleMessage() of a missing message',
+      'later',
+      c => c.mergeLocaleMessage('en', { later: 'hi' }),
+      'hi'
+    ]
+  ])('%s', async (_, key, change, expected) => {
+    const i18n = create()
+    const App = defineComponent({
+      setup: () => ({ key }),
+      template: `<p v-t="key"></p>`
+    })
+    const wrapper = await mount(App, i18n)
+
+    change(i18n.global)
+    await nextTick()
+    expect(wrapper.html()).toEqual(`<p>${expected}</p>`)
+  })
+
+  test('in a slot', async () => {
+    const i18n = create()
+    const Box = defineComponent({ template: `<div><slot /></div>` })
+    const App = defineComponent({
+      components: { Box },
+      template: `<Box><p v-t="'hello'"></p></Box>`
+    })
+    const wrapper = await mount(App, i18n)
+
+    i18n.global.locale.value = 'ja'
+    await nextTick()
+    expect(wrapper.html()).toEqual('<div><p>こんにちは</p></div>')
+
+    i18n.global.mergeLocaleMessage('ja', { hello: 'やあ' })
+    await nextTick()
+    expect(wrapper.html()).toEqual('<div><p>やあ</p></div>')
+  })
+
+  test('messages of the global scope, from a local scope', async () => {
+    const i18n = create()
+    const App = defineComponent({
+      setup() {
+        useI18n({ messages: { en: { local: 'local' } } })
+      },
+      template: `<p v-t="'hello'"></p>`
+    })
+    const wrapper = await mount(App, i18n)
+
+    i18n.global.setLocaleMessage('en', { hello: 'hi' })
+    await nextTick()
+    expect(wrapper.html()).toEqual('<p>hi</p>')
+  })
+
+  test('the Legacy API mode', async () => {
+    const i18n = create({ legacy: true })
+    const App = defineComponent({ template: `<p v-t="'hello'"></p>` })
+    const wrapper = await mount(App, i18n)
+
+    i18n.global.setLocaleMessage('en', { hello: 'hi' })
+    await nextTick()
+    expect(wrapper.html()).toEqual('<p>hi</p>')
+  })
+
+  test('the value, and a property of reactive arguments', async () => {
+    const i18n = create()
+    const args = reactive({ n: 1 })
+    const value = ref<unknown>({ path: 'count', args })
+    const App = defineComponent({
+      setup: () => ({ value }),
+      template: `<p v-t="value"></p>`
+    })
+    const wrapper = await mount(App, i18n)
+
+    args.n = 2
+    await nextTick()
+    expect(wrapper.html()).toEqual('<p>n: 2</p>')
+
+    value.value = 'hello'
+    await nextTick()
+    expect(wrapper.html()).toEqual('<p>hello</p>')
+
+    // the new value is tracked
+    i18n.global.mergeLocaleMessage('en', { hello: 'hi' })
+    await nextTick()
+    expect(wrapper.html()).toEqual('<p>hi</p>')
+  })
+
+  test('without a render loop, for arguments that differ in every render', async () => {
+    const i18n = create()
+    const count = ref(0)
+    let renders = 0
+    const App = defineComponent({
+      setup: () => ({ count, next: () => ++renders }),
+      template: `<div>{{ count }}<p v-t="{ path: 'count', args: { n: next() } }"></p></div>`
+    })
+    const wrapper = await mount(App, i18n)
+
+    count.value++
+    await nextTick()
+    expect(wrapper.html()).toEqual('<div>1<p>n: 2</p></div>')
+    expect(renders).toBe(2)
+  })
+
+  test('before the post-flush watchers of the application', async () => {
+    const i18n = create()
+    const seen: (string | null)[] = []
+    const App = defineComponent({
+      setup() {
+        const el = ref<HTMLElement>()
+        watch(i18n.global.locale, () => seen.push(el.value!.textContent), {
+          flush: 'post'
+        })
+        return { el }
+      },
+      template: `<p ref="el" v-t="'hello'"></p>`
+    })
+    await mount(App, i18n)
+
+    i18n.global.locale.value = 'ja'
+    await nextTick()
+    expect(seen).toEqual(['こんにちは'])
+  })
+
+  test('not in an element that leaves with `<Transition>`', async () => {
+    const i18n = create()
+    let leaving: Element | undefined
+    const Fade = defineComponent({
+      setup:
+        (_, { slots }) =>
+        () =>
+          h(
+            BaseTransition,
+            {
+              // with `done`, the element stays until it is called
+              // eslint-disable-next-line @typescript-eslint/no-unused-vars
+              onLeave: (el: any, done: () => void) => {
+                leaving = el as Element
+              }
+            },
+            slots
+          )
+    })
+    const App = defineComponent({
+      components: { Fade },
+      template: `<Fade><p :key="$i18n.locale" v-t="'hello'"></p></Fade>`
+    })
+    const wrapper = await mount(App, i18n)
+
+    i18n.global.locale.value = 'ja'
+    await nextTick()
+    expect(leaving!.textContent).toBe('hello')
+    expect(wrapper.html()).toEqual('<p>hello</p><p>こんにちは</p>')
+  })
+
+  test('without translating the old key, when the key changes at the same time', async () => {
+    const missing = vi.fn<(locale: string, key: string) => string>(
+      (_, key) => key
+    )
+    const i18n = create({ missing })
+    const key = ref('hello')
+    const App = defineComponent({
+      setup: () => ({ key }),
+      template: `<p v-t="key"></p>`
+    })
+    const wrapper = await mount(App, i18n)
+
+    i18n.global.setLocaleMessage('en', { renamed: 'hi' })
+    key.value = 'renamed'
+    await nextTick()
+    expect(wrapper.html()).toEqual('<p>hi</p>')
+    expect(missing).not.toHaveBeenCalled()
+  })
+
+  test('an error of a translation goes to `onErrorCaptured()`', async () => {
+    let failing = false
+    const missing = (): string => {
+      if (failing) {
+        throw new Error('missing')
+      }
+      return 'text'
+    }
+    const i18n = create({ missing })
+    const captured = vi.fn<(error: Error, info: string) => void>()
+    const Child = defineComponent({ template: `<p v-t="'none'"></p>` })
+    const App = defineComponent({
+      components: { Child },
+      errorCaptured(error: any, _instance: any, info: string) {
+        captured(error, info)
+        return false
+      },
+      template: `<Child />`
+    })
+    const wrapper = await mount(App, i18n)
+
+    failing = true
+    i18n.global.locale.value = 'ja'
+    await nextTick()
+    expect(captured).toHaveBeenCalledTimes(1)
+    expect(captured).toHaveBeenCalledWith(
+      new Error('missing'),
+      'directive hook'
+    )
+    // the text is kept
+    expect(wrapper.html()).toEqual('<p>text</p>')
+  })
 })
