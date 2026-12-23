@@ -154,6 +154,7 @@ export function vTDirective(i18n: I18n): TranslationDirective<HTMLElement> {
   ): void => {
     let changed = false
     let failure: { error: unknown } | undefined
+    let job: SchedulerJob | undefined
 
     // An effect that throws in its first run is stopped by Vue, so keep the error. The next change of what the
     // translation read before the error then translates again.
@@ -178,28 +179,34 @@ export function vTDirective(i18n: I18n): TranslationDirective<HTMLElement> {
     // Write the text after the components are rendered, so that an element that is removed at the same time
     // keeps its text in `<Transition>`, and before the post-flush watchers and the `updated` hooks of the
     // application, which can read the text.
-    const job: SchedulerJob = () => {
-      // the element can be unmounted, or updated by `beforeUpdate`, after the job is queued
-      if (!el.__i18nWatcher || !changed) {
-        return
+    const createJob = (): SchedulerJob => {
+      const newJob: SchedulerJob = () => {
+        // Vue ignores a job that is queued again while it runs, and an error handler can change the locale. So
+        // the next change queues a new job.
+        job = undefined
+        // the element can be unmounted, or updated by `beforeUpdate`, after the job is queued
+        if (!el.__i18nWatcher || !changed) {
+          return
+        }
+        runner()
+        try {
+          // to the same handlers as an error in a hook of this directive
+          callWithErrorHandling(throwFailure, instance, DIRECTIVE_HOOK_ERROR)
+        } catch (error) {
+          // In development, Vue throws an error that nothing handles. Vue never flushes again if a post-flush job
+          // throws, so report the error outside of the flush.
+          void Promise.reject(error as Error)
+        }
       }
-      runner()
-      try {
-        // to the same handlers as an error in a hook of this directive
-        callWithErrorHandling(throwFailure, instance, DIRECTIVE_HOOK_ERROR)
-      } catch (error) {
-        // In development, Vue throws an error that nothing handles. Vue never flushes again if a post-flush job
-        // throws, so report the error outside of the flush.
-        void Promise.reject(error as Error)
-      }
+      newJob.id = WRITE_JOB_ID
+      return newJob
     }
-    job.id = WRITE_JOB_ID
 
     const runner = scope.run(() =>
       effect(write, {
         scheduler: () => {
           changed = true
-          queuePostFlushCb(job, WRITE_JOB_ID)
+          queuePostFlushCb((job ||= createJob()), WRITE_JOB_ID)
         }
       })
     )!

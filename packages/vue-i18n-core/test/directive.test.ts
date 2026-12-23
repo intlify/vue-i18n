@@ -675,6 +675,34 @@ describe('updates the text', () => {
       expect(captured).toHaveBeenCalledTimes(1)
     })
 
+    test('whose handler changes the locale', async () => {
+      failing = false
+      const i18n = create({ missing })
+      const App = defineComponent({
+        components: { Child: { template: `<p v-t="'none'"></p>` } },
+        errorCaptured() {
+          failing = false
+          i18n.global.locale.value = 'en'
+          return false
+        },
+        template: `<Child />`
+      })
+      i18n.global.setLocaleMessage('en', { none: 'handled' })
+      const wrapper = await mount(App, i18n)
+      expect(wrapper.html()).toEqual('<p>handled</p>')
+
+      i18n.global.setLocaleMessage('en', { none: 'handled again' })
+      failing = true
+      i18n.global.locale.value = 'ja'
+      await nextTick()
+      expect(wrapper.html()).toEqual('<p>handled again</p>')
+
+      // the next change is written too
+      i18n.global.locale.value = 'ja'
+      await nextTick()
+      expect(wrapper.html()).toEqual('<p>text</p>')
+    })
+
     test('that nothing handles, without stopping the post-flush jobs', async () => {
       failing = false
       const i18n = create({ missing })
