@@ -119,19 +119,24 @@ export function handleFlatJson(obj: unknown): unknown {
       const lastIndex = subKeys.length - 1
       let currentObj = obj
       let hasStringValue = false
+      let flatKeyLength = -1
       for (let i = 0; i < lastIndex; i++) {
+        flatKeyLength += subKeys[i].length + 1
         if (subKeys[i] === '__proto__') {
           throw new Error(`unsafe key: ${subKeys[i]}`)
         }
         if (!(subKeys[i] in currentObj)) {
           // NOTE: a message of a shorter flat key may come later (e.g. `a.b` after `a.b.c`).
-          // move it here first, so that it does not overwrite what is set for the longer key
-          const flatKey = subKeys.slice(0, i + 1).join('.')
+          // move it here first, so that it does not overwrite what is set for the longer key.
+          // copy a message AST, because the same object may be used for other keys or locales
+          const flatKey = key.slice(0, flatKeyLength)
           if (
             hasOwn(obj, flatKey) &&
             (!isObject(obj[flatKey]) || isMessageAST(obj[flatKey]))
           ) {
-            currentObj[subKeys[i]] = obj[flatKey]
+            currentObj[subKeys[i]] = isObject(obj[flatKey])
+              ? { ...obj[flatKey] }
+              : obj[flatKey]
             delete obj[flatKey]
           } else {
             currentObj[subKeys[i]] = create()

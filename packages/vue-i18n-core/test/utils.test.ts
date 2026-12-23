@@ -82,6 +82,16 @@ describe('handleFlatJson', () => {
         a: { b: ['First'] }
       })
     })
+
+    test('do not write into the message AST of the shorter key', () => {
+      const ast = { type: 0, body: { type: 2, items: [], static: 'Same' } }
+      const ret = handleFlatJson({
+        'menu.file.open': ast,
+        'menu.file': ast
+      }) as Record<string, any>
+      expect(ret.menu.file).toEqual({ ...ast, open: ast })
+      expect(ast).not.toHaveProperty('open')
+    })
   })
 
   test('basic', () => {
