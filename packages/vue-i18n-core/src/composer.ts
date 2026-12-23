@@ -23,6 +23,7 @@ import {
 } from '@intlify/core-base'
 import {
   assign,
+  create,
   deepCopy,
   getOwn,
   inBrowser,
@@ -2728,7 +2729,11 @@ export function createComposer(options: any = {}): any {
     }
     _messages.value[locale] = getOwn(_messages.value, locale) || {}
     if (flatJson) {
-      handleFlatJson(message)
+      // NOTE: `handleFlatJson()` rewrites the object in place, so transform a copy of the caller's object.
+      // if a message AST is used for two keys, it could be set into itself, and `deepCopy()` would never finish
+      const copied = create()
+      deepCopy(message, copied)
+      message = handleFlatJson(copied) as LocaleMessageDictionary<Message>
     }
     deepCopy(message, _messages.value[locale])
     _context.messages = _messages.value as typeof _context.messages
