@@ -398,6 +398,42 @@ describe('composers created after a replacement', () => {
     ).toBe('c')
   })
 
+  test('nothing, if the new object itself was replaced before', () => {
+    const a = { hello: 'a' }
+    const b = { hello: 'b' }
+    const fr = createI18n({ locale: 'fr', messages: { fr: a } })
+    createI18n({ legacy: false, locale: 'en', messages: { en: a } })
+    expect(runtime().replaceLocaleMessages({ en: a }, { en: b })).toBe(1)
+    expect(runtime().replaceLocaleMessages(b, { hello: 'c' })).toBe(1)
+
+    // `setLocaleMessage()` would take 'c' for `b`, but composers created later with `a` would get `b`
+    expect(runtime().replaceLocaleMessages({ fr: a }, { fr: b })).toBe(0)
+    expect(fr.global.t('hello')).toBe('a')
+  })
+
+  test('custom blocks are made from the latest object', () => {
+    const en = { hello: 'hello' }
+    const next = { hello: 'hi' }
+    const keyed = { en }
+    const blocks = [
+      { locale: 'en', resource: en },
+      { locale: '', resource: keyed }
+    ]
+    createComposer({ locale: 'en', messages: { en } })
+    expect(runtime().replaceLocaleMessages(en, next)).toBe(1)
+
+    for (const block of blocks) {
+      const later = createComposer({
+        locale: 'en',
+        __i18n: [block]
+      } as ComposerOptions)
+      expect(later.t('hello')).toBe('hi')
+    }
+    expect(keyed.en).toBe(en)
+    // and the next change finds those copies, so that the page is reloaded
+    expect(runtime().replaceLocaleMessages(next, { hello: 'hey' })).toBe(0)
+  })
+
   test('copies made later are made from the latest object', () => {
     const en = { hello: 'hello' }
     createI18n({ legacy: false, locale: 'en', messages: { en } })
@@ -633,6 +669,22 @@ describe('the hook', () => {
     expect(composer.t('extra')).toBe('extra')
   })
 
+  test('is not there in a browser without `WeakRef`, and composers work', () => {
+    vi.stubGlobal('WeakRef', undefined)
+    try {
+      const composer = createComposer({
+        locale: 'en',
+        messages: { en: { hello: 'hello' } }
+      })
+      composer.mergeLocaleMessage('en', { extra: 'extra' })
+      expect(composer.t('hello')).toBe('hello')
+      expect(composer.t('extra')).toBe('extra')
+      expect(runtime()).toBeUndefined()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   test('replaces nothing, when a copy of vue-i18n with another version has marked it', () => {
     const en = { hello: 'hello' }
     const i18n = createI18n({ legacy: false, locale: 'en', messages: { en } })
@@ -744,6 +796,25 @@ describe('messages that v11 writes into or shares', () => {
     expect(Object.getPrototypeOf(toRaw(later.messages.value))).toBe(
       Object.prototype
     )
+  })
+
+  test('nothing, if a watcher changes the composer while messages are merged', () => {
+    const en: Record<string, string> = { hello: 'hello' }
+    const merging = createComposer({ locale: 'en', messages: { en } })
+    const other = createComposer({ locale: 'en', messages: { en } })
+    const stop = watch(
+      () => merging.getLocaleMessage('en').extra,
+      () => merging.setLocaleMessage('en', { hello: 'other' }),
+      { flush: 'sync' }
+    )
+    merging.mergeLocaleMessage('en', { extra: 'extra' })
+    stop()
+
+    // the messages were merged into `en`, which only `other` holds now
+    expect(merging.t('hello')).toBe('other')
+    expect(other.t('extra')).toBe('extra')
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+    expect(other.t('extra')).toBe('extra')
   })
 
   test('nothing, if a lazy resource was merged', () => {

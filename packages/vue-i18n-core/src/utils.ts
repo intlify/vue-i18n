@@ -213,10 +213,14 @@ export function getLocaleMessages<Messages = {}>(
   if (isArray(__i18n)) {
     __i18n.forEach(custom => {
       if ('locale' in custom && 'resource' in custom) {
-        const { locale, resource } = custom
+        const { locale } = custom
+        let { resource } = custom
         if (locale) {
           if (isUnsafeLocale(locale)) {
             return
+          }
+          if (__DEV__ && inBrowser) {
+            resource = resolveLocaleMessage(resource, locale)
           }
           ret[locale] = getOwn(ret, locale) || create()
           deepCopy(resource, ret[locale])
@@ -224,9 +228,16 @@ export function getLocaleMessages<Messages = {}>(
             recordLocaleWrite(ret[locale], resource)
           }
         } else {
+          // messages keyed by locale
+          if (__DEV__ && inBrowser && isPlainObject(resource)) {
+            const latest = create() as Record<string, any>
+            for (const key of Object.keys(resource)) {
+              latest[key] = resolveLocaleMessage(resource[key], key)
+            }
+            resource = latest as typeof resource
+          }
           deepCopy(resource, ret)
           if (__DEV__ && inBrowser) {
-            // messages keyed by locale
             for (const key of Object.keys(resource as object)) {
               recordLocaleWrite(getOwn(ret, key), (resource as any)[key])
             }

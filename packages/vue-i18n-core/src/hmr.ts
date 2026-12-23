@@ -283,6 +283,14 @@ function createHmrRuntime(): VueI18nHmrRuntime {
       }
     }
     for (let i = 0; i < replacements.length; i++) {
+      const [, locale, , message] = replacements[i]
+      if (toRaw(resolve(message, locale)) !== toRaw(message)) {
+        // `message` was replaced itself before, so `setLocaleMessage()` would take what it was replaced with,
+        // while the composers created later get `message`
+        return 0
+      }
+    }
+    for (let i = 0; i < replacements.length; i++) {
       const [composer, locale, held, message] = replacements[i]
       // a watcher run by an earlier replacement can change this composer, such as by merging into it
       const messages = toRaw(composer.messages.value) as Record<string, unknown>
@@ -316,12 +324,17 @@ function createHmrRuntime(): VueI18nHmrRuntime {
   return runtime
 }
 
-// the hook on the page, created by the first call. `undefined` if another copy of vue-i18n has created
-// a hook of another version, which is marked, so that it replaces nothing and the page is reloaded
+// the hook on the page, created by the first call. `undefined` in a browser without `WeakRef`, and if another
+// copy of vue-i18n has created a hook of another version, which is marked, so that it replaces nothing and the
+// page is reloaded
 function getHmrRuntime(): VueI18nHmrRuntime | undefined {
   const target = getGlobalThis()
   let runtime = target[HMR_RUNTIME_KEY] as VueI18nHmrRuntime | undefined
   if (runtime == null) {
+    if (typeof WeakRef === 'undefined') {
+      // an old browser: go on without the hook, and the page is reloaded as before
+      return undefined
+    }
     runtime = target[HMR_RUNTIME_KEY] = createHmrRuntime()
   }
   if (runtime.version !== HMR_RUNTIME_VERSION) {
