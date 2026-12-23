@@ -32,6 +32,7 @@ export interface VueI18nHmrRuntime {
    * such as `{ en: { ... } }`. Nothing is replaced, as reloading the page would give another result, if:
    * - the locales of messages keyed by locale are added or removed
    * - a composer holds a copy that vue-i18n made from `prev`, which would keep the old messages
+   * - a composer holds messages of `prev` that vue-i18n wrote other messages into, which would be lost
    */
   replaceLocaleMessages(prev: unknown, next: unknown): number
   /**
@@ -53,6 +54,15 @@ export interface VueI18nHmrRuntime {
    * Other copies of vue-i18n on the page also record their copies here.
    */
   recordCopy(copy: object, sources: object[]): void
+  /**
+   * Record that vue-i18n wrote `sources` into the locale messages `target`, which can be an object of the
+   * application. `target` is then no longer the messages of one resource, and can't be replaced as a whole.
+   *
+   * @remarks
+   * vue-i18n v12 copies before it writes, so it does not call this. It is for v11 on the same page, which
+   * writes into the messages that it gets. The hook of v12.0.0-alpha.24 does not have it.
+   */
+  recordWrite?(target: object, sources: object[]): void
   /**
    * Whether a copy of vue-i18n on the page found this hook with another version, and so could not register
    * its composers. Then `replaceLocaleMessages()` replaces nothing, as those composers would keep the old
@@ -90,6 +100,8 @@ function createHmrRuntime(): VueI18nHmrRuntime {
   const composers = new Set<WeakRef<HmrComposer>>()
   // the objects that each copied locale was made from, including the sources of the copies among them
   const copies = new WeakMap<object, Set<object>>()
+  // the locales that vue-i18n wrote other messages into
+  const written = new WeakSet<object>()
   // the replacements of each object, in order
   let sequence = 0
   const history = new WeakMap<object, Replacement[]>()
@@ -157,6 +169,11 @@ function createHmrRuntime(): VueI18nHmrRuntime {
     }
   }
 
+  function recordWrite(target: object, sources: object[]): void {
+    written.add(target)
+    recordCopy(target, sources)
+  }
+
   // whether `value` is a copy that vue-i18n made from `prev`, or from a locale of `prev`
   function isCopiedFrom(value: unknown, prev: Record<string, unknown>): boolean {
     const sources = isObject(value) ? copies.get(value) : undefined
@@ -203,6 +220,13 @@ function createHmrRuntime(): VueI18nHmrRuntime {
         const locale = locales[i]
         // a locale can be held through a reactive proxy, such as the one that `getLocaleMessage()` returns
         const message = toRaw(messages[locale])
+        const held =
+          message === prevLocales ||
+          (hasOwn(prevLocales, locale) && message === toRaw(prevLocales[locale]))
+        if (held && isObject(message) && written.has(message)) {
+          // the messages that were written into it would be lost
+          return 0
+        }
         if (message === prevLocales) {
           // the messages of one locale
           replacements.push([composer, locale, message, next])
@@ -239,7 +263,12 @@ function createHmrRuntime(): VueI18nHmrRuntime {
       const [composer, locale, held, message] = replacements[i]
       // a watcher run by an earlier replacement can change this composer, such as by merging into it
       const messages = toRaw(composer.messages.value) as Record<string, unknown>
-      if (toRaw(messages[locale]) !== held) {
+      const current = toRaw(messages[locale])
+      if (current === toRaw(message) && current !== held) {
+        // replaced already, through another composer that holds the same `messages` object, as v11 allows
+        continue
+      }
+      if (current !== held || (isObject(held) && written.has(held))) {
         return 0
       }
       composer.setLocaleMessage(locale, message)
@@ -252,6 +281,7 @@ function createHmrRuntime(): VueI18nHmrRuntime {
     replaceLocaleMessages,
     register,
     recordCopy,
+    recordWrite,
     resolve,
     incompatible: false
   }
