@@ -87,6 +87,10 @@ export function copyMerge(...sources: unknown[]): Record<string, any> {
   return ret
 }
 
+function isMessage(value: unknown): boolean {
+  return !isObject(value) || isMessageAST(value)
+}
+
 /**
  * Transform flat json in obj to normal json in obj
  */
@@ -120,12 +124,21 @@ export function handleFlatJson(obj: unknown): unknown {
       const lastIndex = subKeys.length - 1
       let currentObj = obj
       let hasStringValue = false
+      let flatKeyLength = -1
       for (let i = 0; i < lastIndex; i++) {
+        flatKeyLength += subKeys[i].length + 1
         if (subKeys[i] === '__proto__') {
           throw new Error(`unsafe key: ${subKeys[i]}`)
         }
+        const flatKey = key.slice(0, flatKeyLength)
         if (!(subKeys[i] in currentObj)) {
-          currentObj[subKeys[i]] = create()
+          // NOTE: a message of a shorter flat key may come later (e.g. `a.b` after `a.b.c`).
+          // set it here already, so that the longer key is kept flat and not overwritten later.
+          // an object is not kept flat, because its messages can't be resolved there
+          currentObj[subKeys[i]] =
+            isMessage(obj[key]) && hasOwn(obj, flatKey) && isMessage(obj[flatKey])
+              ? obj[flatKey]
+              : create()
         }
         if (!isObject(currentObj[subKeys[i]])) {
           __DEV__ &&
@@ -139,8 +152,12 @@ export function handleFlatJson(obj: unknown): unknown {
         }
         // NOTE: if the next object is a message AST and the next key is a message AST prop key
         // (including `cacheKey` and the locations), do not go into the message AST
-        // and keep the flat key, so that the message AST is not broken
-        if (isMessageAST(currentObj[subKeys[i]]) && AST_NODE_PROPS_KEYS.includes(subKeys[i + 1])) {
+        // and keep the flat key, so that the message AST is not broken.
+        // the same goes for a message AST whose own flat key comes later
+        if (
+          isMessageAST(currentObj[subKeys[i]]) &&
+          (AST_NODE_PROPS_KEYS.includes(subKeys[i + 1]) || (i > 0 && hasOwn(obj, flatKey)))
+        ) {
           hasStringValue = true
           break
         }

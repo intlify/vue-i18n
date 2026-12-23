@@ -14,6 +14,78 @@ vi.mock('@intlify/shared', async () => {
 })
 
 describe('handleFlatJson', () => {
+  describe('longer flat key before a shorter key of the same path', () => {
+    test('keep both messages', () => {
+      const spy = vi.spyOn(shared, 'warn').mockClear()
+      const ret = handleFlatJson({
+        'menu.home': 'Home',
+        'menu.file.open.recent': 'Recent',
+        'menu.edit': 'Edit',
+        'menu.file.open': 'Open',
+        'menu.file': 'File'
+      }) as Record<string, any>
+      expect(ret).toEqual({
+        menu: { home: 'Home', file: 'File', edit: 'Edit' },
+        'menu.file.open': 'Open',
+        'menu.file.open.recent': 'Recent'
+      })
+      // the order of the keys is the order in which their paths appear
+      expect(Object.keys(ret.menu)).toEqual(['home', 'file', 'edit'])
+      expect(spy).toHaveBeenCalledTimes(2)
+    })
+
+    test('keep the object or the array of the shorter key', () => {
+      expect(handleFlatJson({ 'a.b.c': 'Flat', 'a.b': { c: 'Nested' } })).toEqual({
+        a: { b: { c: 'Nested' } }
+      })
+      expect(handleFlatJson({ 'a.b.length': 'Length', 'a.b': ['First'] })).toEqual({
+        a: { b: ['First'] }
+      })
+    })
+
+    test('keep a message whose parent is replaced by an object', () => {
+      expect(handleFlatJson({ 'a.b.c.d': 'D', 'a.b': { e: 'E' }, 'a.b.c': 'C' })).toEqual({
+        a: { b: { e: 'E', c: 'C' } },
+        'a.b.c.d': 'D'
+      })
+    })
+
+    test('keep the messages of an object under the longer key', () => {
+      const toAST = () => ({ type: 0, body: { type: 2, items: [{ type: 3 }], static: 'File' } })
+      expect(
+        handleFlatJson({
+          'menu.file.open': 'Open',
+          'menu.file': toAST(),
+          'menu.file.open.tabs': { all: 'All' }
+        })
+      ).toEqual({
+        menu: { file: { ...toAST(), open: { tabs: { all: 'All' } } } },
+        'menu.file.open': 'Open'
+      })
+    })
+
+    test('do not write into the message AST of the shorter key', () => {
+      const toAST = (message: string) => ({
+        type: 0,
+        body: { type: 2, items: [{ type: 3 }], static: message }
+      })
+      const file = toAST('File')
+      expect(
+        handleFlatJson({
+          'menu.file.open': toAST('Open'),
+          'menu.file.__proto__': toAST('Proto'),
+          'menu.file': file
+        })
+      ).toEqual({
+        menu: { file: toAST('File') },
+        'menu.file.open': toAST('Open'),
+        'menu.file.__proto__': toAST('Proto')
+      })
+      expect(file).toEqual(toAST('File'))
+      expect(Object.getPrototypeOf(file)).toBe(Object.prototype)
+    })
+  })
+
   test('basic', () => {
     const mockWarn = vi.spyOn(shared, 'warn')
 
