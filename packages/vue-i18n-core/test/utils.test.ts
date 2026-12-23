@@ -42,6 +42,48 @@ describe('handleFlatJson', () => {
         a: { b: ['First'] }
       })
     })
+
+    test('keep a message whose parent is replaced by an object', () => {
+      expect(handleFlatJson({ 'a.b.c.d': 'D', 'a.b': { e: 'E' }, 'a.b.c': 'C' })).toEqual({
+        a: { b: { e: 'E', c: 'C' } },
+        'a.b.c.d': 'D'
+      })
+    })
+
+    test('keep the messages of an object under the longer key', () => {
+      const toAST = () => ({ type: 0, body: { type: 2, items: [{ type: 3 }], static: 'File' } })
+      expect(
+        handleFlatJson({
+          'menu.file.open': 'Open',
+          'menu.file': toAST(),
+          'menu.file.open.tabs': { all: 'All' }
+        })
+      ).toEqual({
+        menu: { file: { ...toAST(), open: { tabs: { all: 'All' } } } },
+        'menu.file.open': 'Open'
+      })
+    })
+
+    test('do not write into the message AST of the shorter key', () => {
+      const toAST = (message: string) => ({
+        type: 0,
+        body: { type: 2, items: [{ type: 3 }], static: message }
+      })
+      const file = toAST('File')
+      expect(
+        handleFlatJson({
+          'menu.file.open': toAST('Open'),
+          'menu.file.__proto__': toAST('Proto'),
+          'menu.file': file
+        })
+      ).toEqual({
+        menu: { file: toAST('File') },
+        'menu.file.open': toAST('Open'),
+        'menu.file.__proto__': toAST('Proto')
+      })
+      expect(file).toEqual(toAST('File'))
+      expect(Object.getPrototypeOf(file)).toBe(Object.prototype)
+    })
   })
 
   test('basic', () => {
