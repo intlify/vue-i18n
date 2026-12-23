@@ -170,8 +170,13 @@ function createHmrRuntime(): VueI18nHmrRuntime {
   }
 
   function recordWrite(target: object, sources: object[]): void {
-    written.add(target)
-    recordCopy(target, sources)
+    // the messages are compared as raw objects, and another copy of vue-i18n can pass reactive proxies
+    const raw = toRaw(target)
+    written.add(raw)
+    recordCopy(
+      raw,
+      sources.map(source => toRaw(source))
+    )
   }
 
   // whether `value` is a copy that vue-i18n made from `prev`, or from a locale of `prev`
@@ -264,7 +269,12 @@ function createHmrRuntime(): VueI18nHmrRuntime {
       // a watcher run by an earlier replacement can change this composer, such as by merging into it
       const messages = toRaw(composer.messages.value) as Record<string, unknown>
       const current = toRaw(messages[locale])
-      if (current === toRaw(message) && current !== held) {
+      const incoming = toRaw(message)
+      if (isObject(incoming) && written.has(incoming)) {
+        // such a watcher can also write into the new messages, which are then not the ones of the resource
+        return 0
+      }
+      if (current === incoming && current !== held) {
         // replaced already, through another composer that holds the same `messages` object, as v11 allows
         continue
       }

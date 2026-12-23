@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 
-import { defineComponent, h, nextTick, ref, toRaw } from 'vue'
+import { defineComponent, h, nextTick, reactive, ref, toRaw } from 'vue'
 import { createComposer } from '../src/composer'
 import { createI18n, useI18n } from '../src/i18n'
 import { mount } from './helper'
@@ -261,8 +261,22 @@ describe('messages that vue-i18n wrote into', () => {
     const en = { hello: 'hello' }
     const extra = { extra: 'extra' }
     createI18n({ locale: 'en', messages: { en } })
+    // this one could be replaced, but the first one would keep the old messages
+    const holder = createI18n({ locale: 'en', messages: { en: extra } })
     runtime().recordWrite!(en, [extra])
 
+    expect(runtime().replaceLocaleMessages(extra, { extra: 'more' })).toBe(0)
+    expect(holder.global.t('extra')).toBe('extra')
+  })
+
+  test('nothing, if the write was recorded with reactive proxies', () => {
+    const en = { hello: 'hello' }
+    const extra = { extra: 'extra' }
+    createI18n({ locale: 'en', messages: { en } })
+    createI18n({ locale: 'en', messages: { en: extra } })
+    runtime().recordWrite!(reactive(en), [reactive(extra)])
+
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
     expect(runtime().replaceLocaleMessages(extra, { extra: 'more' })).toBe(0)
   })
 
@@ -472,6 +486,25 @@ describe('composers that change while the messages are replaced', () => {
     const other = createComposer({ locale: 'en', messages: { en } })
 
     expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+    expect(toRaw(other.getLocaleMessage('en'))).toBe(en)
+  })
+
+  test('nothing, if an earlier replacement writes into the new messages', () => {
+    const en = { hello: 'hello' }
+    const next = { hello: 'hi' }
+    // the first composer creates the hook
+    createComposer({ locale: 'en' })
+    const messages: Record<string, unknown> = { en }
+    const setLocaleMessage = (locale: string, message: unknown): void => {
+      messages[locale] = message
+      runtime().recordWrite!(next, [{ extra: 'extra' }])
+    }
+    // two composers that hold the same `messages` object, and one with its own
+    runtime().register({ messages: { value: messages }, setLocaleMessage })
+    runtime().register({ messages: { value: messages }, setLocaleMessage })
+    const other = createComposer({ locale: 'en', messages: { en } })
+
+    expect(runtime().replaceLocaleMessages(en, next)).toBe(0)
     expect(toRaw(other.getLocaleMessage('en'))).toBe(en)
   })
 
