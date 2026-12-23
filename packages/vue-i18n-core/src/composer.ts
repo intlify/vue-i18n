@@ -37,8 +37,20 @@ import {
   toDevtoolsGroupId,
   warn
 } from '@intlify/shared'
-import { computed, ref, shallowRef, watch } from 'vue'
+import {
+  computed,
+  getCurrentScope,
+  onScopeDispose,
+  ref,
+  shallowRef,
+  watch
+} from 'vue'
 import { I18nErrorCodes, createI18nError } from './errors'
+import {
+  recordLocaleWrite,
+  registerHmrComposer,
+  resolveLocaleMessage
+} from './hmr'
 import { VERSION } from './misc'
 import {
   DatetimePartsSymbol,
@@ -2711,6 +2723,10 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
+    // for the HMR hook: a module keeps the old export of a locale resource after a hot update
+    if (__DEV__ && inBrowser) {
+      message = resolveLocaleMessage(message, locale)
+    }
     if (flatJson) {
       handleFlatJson(message)
     }
@@ -2726,6 +2742,11 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
+    // for the HMR hook: a module keeps the old export of a locale resource after a hot update
+    if (__DEV__ && inBrowser) {
+      message = resolveLocaleMessage(message, locale)
+    }
+    const source = message
     _messages.value[locale] = getOwn(_messages.value, locale) || {}
     if (flatJson) {
       // NOTE: `handleFlatJson()` rewrites the object in place, so transform a copy of the caller's object.
@@ -2735,6 +2756,9 @@ export function createComposer(options: any = {}): any {
       message = handleFlatJson(copied) as LocaleMessageDictionary<Message>
     }
     deepCopy(message, _messages.value[locale])
+    if (__DEV__ && inBrowser) {
+      recordLocaleWrite(_messages.value[locale], source)
+    }
     _context.messages = _messages.value as typeof _context.messages
   }
 
@@ -2931,6 +2955,14 @@ export function createComposer(options: any = {}): any {
     }
     ;(composer as any)[DisableEmitter] = (): void => {
       ;(_context as unknown as CoreInternalContext).__v_emitter = undefined
+    }
+  }
+
+  // register to the HMR hook of locale messages, until the scope that creates the composer is disposed
+  if (__DEV__ && inBrowser) {
+    const unregister = registerHmrComposer(composer as any)
+    if (unregister && getCurrentScope()) {
+      onScopeDispose(unregister)
     }
   }
 

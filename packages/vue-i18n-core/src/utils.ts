@@ -6,6 +6,7 @@ import {
   getGlobalThis,
   getOwn,
   hasOwn,
+  inBrowser,
   isArray,
   isObject,
   isObjectPrototypeKey,
@@ -20,6 +21,7 @@ import {
   getCurrentInstance as getVueCurrentInstance,
   onScopeDispose
 } from 'vue'
+import { recordLocaleWrite, resolveLocaleMessage } from './hmr'
 import { I18nWarnCodes, getWarnMessage } from './warnings'
 
 import type { Locale, MessageResolver } from '@intlify/core-base'
@@ -189,11 +191,23 @@ export function getLocaleMessages<Messages = {}>(
   const { messages, __i18n, messageResolver, flatJson } = options
 
   // prettier-ignore
-  const ret = (isPlainObject(messages)
+  let ret = (isPlainObject(messages)
     ? messages
     : isArray(__i18n)
       ? create()
       : { [locale]: create() }) as Record<string, any>
+
+  // for the HMR hook: a module keeps the old export of a locale resource after a hot update
+  if (__DEV__ && inBrowser && isPlainObject(messages)) {
+    for (const key of Object.keys(ret)) {
+      const latest = resolveLocaleMessage(ret[key], key)
+      if (latest !== ret[key]) {
+        // do not write into the object of the application
+        ret = ret === messages ? { ...ret } : ret
+        ret[key] = latest
+      }
+    }
+  }
 
   // merge locale messages of i18n custom block
   if (isArray(__i18n)) {
@@ -206,8 +220,17 @@ export function getLocaleMessages<Messages = {}>(
           }
           ret[locale] = getOwn(ret, locale) || create()
           deepCopy(resource, ret[locale])
+          if (__DEV__ && inBrowser) {
+            recordLocaleWrite(ret[locale], resource)
+          }
         } else {
           deepCopy(resource, ret)
+          if (__DEV__ && inBrowser) {
+            // messages keyed by locale
+            for (const key of Object.keys(resource as object)) {
+              recordLocaleWrite(getOwn(ret, key), (resource as any)[key])
+            }
+          }
         }
       } else {
         isString(custom) && deepCopy(JSON.parse(custom), ret)
