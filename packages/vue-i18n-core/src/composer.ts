@@ -23,7 +23,6 @@ import {
 } from '@intlify/core-base'
 import {
   assign,
-  create,
   deepCopy,
   getOwn,
   inBrowser,
@@ -2731,7 +2730,7 @@ export function createComposer(options: any = {}): any {
     if (flatJson) {
       // NOTE: `handleFlatJson()` rewrites the object in place, so transform a copy of the caller's object.
       // if a message AST is used for two keys, it could be set into itself, and `deepCopy()` would never finish
-      const copied = create()
+      const copied = {}
       deepCopy(message, copied)
       message = handleFlatJson(copied) as LocaleMessageDictionary<Message>
     }

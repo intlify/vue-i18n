@@ -2668,12 +2668,12 @@ describe('messageResolver', () => {
       body: { type: 2, items: [{ type: 3 }], static: 'Same' }
     })
     const ast = toAST()
-    const composer = createComposer({ locale: 'en', flatJson: true })
     for (const keys of [
       ['menu.file.open', 'menu.file'],
       ['menu.file', 'menu.file.open'],
       ['menu.file.open', 'menu.file', 'menu.file.open.tabs']
     ]) {
+      const composer = createComposer({ locale: 'en', flatJson: true })
       const messages = Object.fromEntries(keys.map(key => [key, ast]))
 
       // NOTE: if the message AST were set into itself, a merge would never finish.
@@ -2687,6 +2687,18 @@ describe('messageResolver', () => {
         expect(composer.t(key)).toEqual('Same')
       }
     }
+  })
+
+  test('flatJson keeps a message whose key is a property of Object.prototype', () => {
+    const composer = createComposer({
+      locale: 'en',
+      flatJson: true,
+      messages: { en: { toString: 'short' } }
+    })
+    composer.mergeLocaleMessage('en', { 'toString.name': 'long' })
+
+    expect(composer.t('toString')).toEqual('short')
+    expect(composer.t('toString.name')).toEqual('long')
   })
 
   test.each([undefined, null])(
