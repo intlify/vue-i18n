@@ -583,4 +583,126 @@ describe('updates the text', () => {
     // the text is kept
     expect(wrapper.html()).toEqual('<p>text</p>')
   })
+
+  test('once for each change', async () => {
+    const missing = vi.fn(() => 'text')
+    const i18n = create({ missing, fallbackLocale: false })
+    const count = ref(0)
+    const App = defineComponent({
+      setup: () => ({ count }),
+      template: `<div>{{ count }}<p v-t="{ path: 'none' }"></p></div>`
+    })
+    await mount(App, i18n)
+    expect(missing).toHaveBeenCalledTimes(1)
+
+    count.value++
+    await nextTick()
+    expect(missing).toHaveBeenCalledTimes(2)
+
+    count.value++
+    i18n.global.locale.value = 'ja'
+    await nextTick()
+    expect(missing).toHaveBeenCalledTimes(3)
+  })
+
+  describe('after an error of a translation', () => {
+    // the translation of a missing message fails while `failing` is `true`
+    let failing: boolean
+    const missing = (): string => {
+      if (failing) {
+        throw new Error('missing')
+      }
+      return 'text'
+    }
+
+    test('of a new value, with that value', async () => {
+      failing = false
+      const i18n = create({ missing })
+      const key = ref('hello')
+      const Child = defineComponent({
+        props: { path: String },
+        template: `<p v-t="path"></p>`
+      })
+      const App = defineComponent({
+        components: { Child },
+        setup: () => ({ key }),
+        errorCaptured: () => false,
+        template: `<Child :path="key" />`
+      })
+      const wrapper = await mount(App, i18n)
+
+      failing = true
+      key.value = 'none'
+      await nextTick()
+      expect(wrapper.html()).toEqual('<p>hello</p>')
+
+      failing = false
+      i18n.global.locale.value = 'ja'
+      await nextTick()
+      expect(wrapper.html()).toEqual('<p>text</p>')
+    })
+
+    test('in the first translation, which is reported once', async () => {
+      failing = true
+      const i18n = create({ missing })
+      const captured = vi.fn<() => void>()
+      const Child = defineComponent({ template: `<p v-t="'none'"></p>` })
+      const App = defineComponent({
+        components: { Child },
+        errorCaptured: () => captured(),
+        template: `<Child />`
+      })
+
+      await expect(mount(App, i18n)).rejects.toThrow('missing')
+      expect(captured).toHaveBeenCalledTimes(1)
+    })
+
+    test('in a slot, which goes to the component that renders the slot', async () => {
+      failing = true
+      const i18n = create({ missing })
+      const captured = vi.fn<() => boolean>(() => false)
+      const Inner = defineComponent({ template: `<div><slot /></div>` })
+      const Boundary = defineComponent({
+        components: { Inner },
+        errorCaptured: () => captured(),
+        template: `<Inner><slot /></Inner>`
+      })
+      const App = defineComponent({
+        components: { Boundary },
+        template: `<Boundary><p v-t="'none'"></p></Boundary>`
+      })
+      await mount(App, i18n)
+      expect(captured).toHaveBeenCalledTimes(1)
+    })
+
+    test('that nothing handles, without stopping the post-flush jobs', async () => {
+      failing = false
+      const i18n = create({ missing })
+      const reject = vi
+        .spyOn(Promise, 'reject')
+        .mockImplementation(() => new Promise<never>(() => {}))
+      const seen: string[] = []
+      const App = defineComponent({
+        setup() {
+          watch(i18n.global.locale, locale => seen.push(locale as string), {
+            flush: 'post'
+          })
+        },
+        template: `<p v-t="'none'"></p>`
+      })
+      await mount(App, i18n)
+
+      failing = true
+      i18n.global.locale.value = 'ja'
+      await nextTick()
+      failing = false
+      i18n.global.locale.value = 'en'
+      await nextTick()
+      const errors = reject.mock.calls.map(([error]) => error)
+      reject.mockRestore()
+
+      expect(errors).toEqual([new Error('missing')])
+      expect(seen).toEqual(['ja', 'en'])
+    })
+  })
 })

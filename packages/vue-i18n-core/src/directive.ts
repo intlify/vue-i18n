@@ -5,13 +5,7 @@ import {
   isString,
   warnOnce
 } from '@intlify/shared'
-import {
-  callWithErrorHandling,
-  effect,
-  queuePostFlushCb,
-  shallowRef,
-  stop
-} from 'vue'
+import { callWithErrorHandling, effect, queuePostFlushCb, stop } from 'vue'
 import { createI18nError, I18nErrorCodes } from './errors'
 import { getInstanceScope } from './utils'
 import { getWarnMessage, I18nWarnCodes } from './warnings'
@@ -20,8 +14,8 @@ import type { Locale, NamedValue, TranslateOptions } from '@intlify/core-base'
 import type {
   ComponentInternalInstance,
   DirectiveBinding,
+  EffectScope,
   ObjectDirective,
-  ShallowRef,
   WatchStopHandle
 } from 'vue'
 import type { Composer } from './composer'
@@ -48,7 +42,7 @@ type SchedulerJob = (() => void) & { id?: number }
 declare global {
   interface HTMLElement {
     __i18nWatcher?: WatchStopHandle
-    __i18nValue?: ShallowRef<unknown>
+    __i18nUpdate?: (value: unknown) => void
     __composer?: Composer
   }
 }
@@ -134,52 +128,89 @@ export function vTDirective(i18n: I18n): TranslationDirective<HTMLElement> {
 
   const register = (el: HTMLElement, binding: DirectiveBinding): void => {
     const composer = resolveComposer(binding)
-    // throw the error of an invalid value here, not in the effect
-    parseValue(binding.value)
-    el.__composer = composer
     if (inBrowser) {
       // Create the effect in the effect scope of the component, so that it also
       // stops when `<Suspense>` discards a pending branch (#2795).
       const instance = binding.instance!.$
       const scope = getInstanceScope(instance)
       if (scope.active) {
-        const value = (el.__i18nValue = shallowRef(binding.value))
-        const write = (): void => {
-          // An error goes to the same handlers as an error in a hook of this directive: the effect has no
-          // component instance.
-          const textContent = callWithErrorHandling(
-            () => translate(composer, value.value),
-            instance,
-            DIRECTIVE_HOOK_ERROR
-          ) as string | undefined
-          // `undefined` after an error, which keeps the text
-          if (textContent !== undefined && textContent !== el.textContent) {
-            el.textContent = textContent
-          }
-        }
-        // Write the text after the components are rendered, so that an element that is removed at the same
-        // time keeps its text in `<Transition>`, and before the post-flush watchers and the `updated` hooks
-        // of the application, which can read the text.
-        const job: SchedulerJob = () => {
-          if (el.__i18nWatcher) {
-            runner()
-          }
-        }
-        job.id = WRITE_JOB_ID
-        // The effect tracks what the translation reads, such as the locale, the fallback locale and the
-        // messages, as `t()` in a template does. It writes the text by itself, because rendering the
-        // component again does not reach an element in a slot, and loops when the arguments differ in
-        // every render.
-        const runner = scope.run(() =>
-          effect(write, {
-            scheduler: () => queuePostFlushCb(job, WRITE_JOB_ID)
-          })
-        )!
-        el.__i18nWatcher = () => stop(runner)
+        trackTranslation(el, composer, binding.value, instance, scope)
         return
       }
     }
+    el.__composer = composer
     el.textContent = translate(composer, binding.value)
+  }
+
+  // Track what the translation reads, such as the locale, the fallback locale and the messages, as `t()` in a
+  // template does. The text is written without rendering the component again, because that does not reach an
+  // element in a slot, and loops when the arguments differ in every render.
+  const trackTranslation = (
+    el: HTMLElement,
+    composer: Composer,
+    value: unknown,
+    instance: ComponentInternalInstance,
+    scope: EffectScope
+  ): void => {
+    let changed = false
+    let failure: { error: unknown } | undefined
+
+    // An effect that throws in its first run is stopped by Vue, so keep the error. The next change of what the
+    // translation read before the error then translates again.
+    const write = (): void => {
+      changed = false
+      failure = undefined
+      try {
+        const textContent = translate(composer, value)
+        if (textContent !== el.textContent) {
+          el.textContent = textContent
+        }
+      } catch (error) {
+        failure = { error }
+      }
+    }
+    const throwFailure = (): void => {
+      if (failure) {
+        throw failure.error
+      }
+    }
+
+    // Write the text after the components are rendered, so that an element that is removed at the same time
+    // keeps its text in `<Transition>`, and before the post-flush watchers and the `updated` hooks of the
+    // application, which can read the text.
+    const job: SchedulerJob = () => {
+      // the element can be unmounted, or updated by `beforeUpdate`, after the job is queued
+      if (!el.__i18nWatcher || !changed) {
+        return
+      }
+      runner()
+      try {
+        // to the same handlers as an error in a hook of this directive
+        callWithErrorHandling(throwFailure, instance, DIRECTIVE_HOOK_ERROR)
+      } catch (error) {
+        // In development, Vue throws an error that nothing handles. Vue never flushes again if a post-flush job
+        // throws, so report the error outside of the flush.
+        void Promise.reject(error as Error)
+      }
+    }
+    job.id = WRITE_JOB_ID
+
+    const runner = scope.run(() =>
+      effect(write, {
+        scheduler: () => {
+          changed = true
+          queuePostFlushCb(job, WRITE_JOB_ID)
+        }
+      })
+    )!
+    el.__i18nWatcher = () => stop(runner)
+    el.__i18nUpdate = newValue => {
+      value = newValue
+      runner()
+      throwFailure()
+    }
+    // in the hook, which handles the error
+    throwFailure()
   }
 
   const unregister = (el: HTMLElement): void => {
@@ -188,9 +219,9 @@ export function vTDirective(i18n: I18n): TranslationDirective<HTMLElement> {
       el.__i18nWatcher = undefined
       delete el.__i18nWatcher
     }
-    if (el.__i18nValue) {
-      el.__i18nValue = undefined
-      delete el.__i18nValue
+    if (el.__i18nUpdate) {
+      el.__i18nUpdate = undefined
+      delete el.__i18nUpdate
     }
     if (el.__composer) {
       el.__composer = undefined
@@ -199,11 +230,10 @@ export function vTDirective(i18n: I18n): TranslationDirective<HTMLElement> {
   }
 
   const update = (el: HTMLElement, { value }: DirectiveBinding): void => {
-    if (el.__composer) {
+    if (el.__i18nUpdate) {
+      el.__i18nUpdate(value)
+    } else if (el.__composer) {
       el.textContent = translate(el.__composer, value)
-      if (el.__i18nValue) {
-        el.__i18nValue.value = value
-      }
     }
   }
   const getSSRProps = (binding: DirectiveBinding) => {
