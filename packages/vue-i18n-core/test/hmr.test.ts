@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 
-import { defineComponent, h, nextTick, ref, toRaw } from 'vue'
+import { defineComponent, h, nextTick, reactive, ref, toRaw } from 'vue'
 import { createComposer } from '../src/composer'
 import { createI18n, useI18n } from '../src/i18n'
 import { mount } from './helper'
@@ -234,6 +234,63 @@ describe('copies that vue-i18n made', () => {
   })
 })
 
+// vue-i18n v11 on the same page writes into the messages that it gets, and records that
+describe('messages that vue-i18n wrote into', () => {
+  test('nothing, for the messages of one locale', () => {
+    const en = { hello: 'hello' }
+    const i18n = createI18n({ locale: 'en', messages: { en } })
+    Object.assign(en, { extra: 'extra' })
+    runtime().recordWrite!(en, [{ extra: 'extra' }])
+
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+    expect(i18n.global.t('hello')).toBe('hello')
+    expect(i18n.global.t('extra')).toBe('extra')
+  })
+
+  test('nothing, for a locale of messages keyed by locale', () => {
+    const resource = { en: { hello: 'hello' }, ja: { hello: 'こんにちは' } }
+    const i18n = createI18n({ locale: 'en', messages: resource })
+    runtime().recordWrite!(resource.ja, [{ extra: 'extra' }])
+
+    const next = { en: { hello: 'hi' }, ja: { hello: 'やあ' } }
+    expect(runtime().replaceLocaleMessages(resource, next)).toBe(0)
+    expect(i18n.global.t('hello')).toBe('hello')
+  })
+
+  test('nothing, for the messages that were written', () => {
+    const en = { hello: 'hello' }
+    const extra = { extra: 'extra' }
+    createI18n({ locale: 'en', messages: { en } })
+    // this one could be replaced, but the first one would keep the old messages
+    const holder = createI18n({ locale: 'en', messages: { en: extra } })
+    runtime().recordWrite!(en, [extra])
+
+    expect(runtime().replaceLocaleMessages(extra, { extra: 'more' })).toBe(0)
+    expect(holder.global.t('extra')).toBe('extra')
+  })
+
+  test('nothing, if the write was recorded with reactive proxies', () => {
+    const en = { hello: 'hello' }
+    const extra = { extra: 'extra' }
+    createI18n({ locale: 'en', messages: { en } })
+    createI18n({ locale: 'en', messages: { en: extra } })
+    runtime().recordWrite!(reactive(en), [reactive(extra)])
+
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+    expect(runtime().replaceLocaleMessages(extra, { extra: 'more' })).toBe(0)
+  })
+
+  test('replaced, for the other locales', () => {
+    const en = { hello: 'hello' }
+    const ja = { hello: 'こんにちは' }
+    const i18n = createI18n({ locale: 'en', messages: { en, ja } })
+    runtime().recordWrite!(ja, [{ extra: 'extra' }])
+
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(1)
+    expect(i18n.global.t('hello')).toBe('hi')
+  })
+})
+
 describe('composers created after a replacement', () => {
   test('a composer created with the old object gets the latest one', () => {
     const en = { hello: 'hello' }
@@ -414,6 +471,58 @@ describe('composers that change while the messages are replaced', () => {
     expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
     expect(other.t('hello')).toBe('hello')
     expect(other.t('extra')).toBe('extra')
+  })
+
+  test('nothing, if an earlier replacement writes into the messages of another composer', () => {
+    const en = { hello: 'hello' }
+    // the first composer creates the hook
+    createComposer({ locale: 'en' })
+    runtime().register({
+      messages: { value: { en } },
+      setLocaleMessage() {
+        runtime().recordWrite!(en, [{ extra: 'extra' }])
+      }
+    })
+    const other = createComposer({ locale: 'en', messages: { en } })
+
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+    expect(toRaw(other.getLocaleMessage('en'))).toBe(en)
+  })
+
+  test('nothing, if an earlier replacement writes into the new messages', () => {
+    const en = { hello: 'hello' }
+    const next = { hello: 'hi' }
+    // the first composer creates the hook
+    createComposer({ locale: 'en' })
+    const messages: Record<string, unknown> = { en }
+    const setLocaleMessage = (locale: string, message: unknown): void => {
+      messages[locale] = message
+      runtime().recordWrite!(next, [{ extra: 'extra' }])
+    }
+    // two composers that hold the same `messages` object, and one with its own
+    runtime().register({ messages: { value: messages }, setLocaleMessage })
+    runtime().register({ messages: { value: messages }, setLocaleMessage })
+    const other = createComposer({ locale: 'en', messages: { en } })
+
+    expect(runtime().replaceLocaleMessages(en, next)).toBe(0)
+    expect(toRaw(other.getLocaleMessage('en'))).toBe(en)
+  })
+
+  test('replaced, if composers hold the same `messages` object', () => {
+    const en = { hello: 'hello' }
+    const next = { hello: 'hi' }
+    // the first composer creates the hook
+    createComposer({ locale: 'en' })
+    const messages: Record<string, unknown> = { en }
+    const setLocaleMessage = vi.fn((locale: string, message: unknown) => {
+      messages[locale] = message
+    })
+    runtime().register({ messages: { value: messages }, setLocaleMessage })
+    runtime().register({ messages: { value: messages }, setLocaleMessage })
+
+    expect(runtime().replaceLocaleMessages(en, next)).toBe(2)
+    expect(messages.en).toBe(next)
+    expect(setLocaleMessage).toHaveBeenCalledTimes(1)
   })
 })
 
