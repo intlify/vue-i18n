@@ -2662,6 +2662,45 @@ describe('messageResolver', () => {
     }
   })
 
+  test('flatJson does not write into the merged messages', () => {
+    const toAST = () => ({
+      type: 0,
+      body: { type: 2, items: [{ type: 3 }], static: 'Same' }
+    })
+    const ast = toAST()
+    for (const keys of [
+      ['menu.file.open', 'menu.file'],
+      ['menu.file', 'menu.file.open'],
+      ['menu.file.open', 'menu.file', 'menu.file.open.tabs']
+    ]) {
+      const composer = createComposer({ locale: 'en', flatJson: true })
+      const messages = Object.fromEntries(keys.map(key => [key, ast]))
+
+      // NOTE: if the message AST were set into itself, a merge would never finish.
+      // so check the messages after each merge
+      for (let i = 0; i < 2; i++) {
+        composer.mergeLocaleMessage('en', messages as any) // eslint-disable-line @typescript-eslint/no-explicit-any
+        expect(Object.keys(messages)).toEqual(keys)
+        expect(ast).toEqual(toAST())
+      }
+      for (const key of keys) {
+        expect(composer.t(key)).toEqual('Same')
+      }
+    }
+  })
+
+  test('flatJson keeps a message whose key is a property of Object.prototype', () => {
+    const composer = createComposer({
+      locale: 'en',
+      flatJson: true,
+      messages: { en: { toString: 'short' } }
+    })
+    composer.mergeLocaleMessage('en', { 'toString.name': 'long' })
+
+    expect(composer.t('toString')).toEqual('short')
+    expect(composer.t('toString.name')).toEqual('long')
+  })
+
   test.each([undefined, null])(
     'flatJson still converts the keys when messageResolver is %s',
     messageResolver => {
