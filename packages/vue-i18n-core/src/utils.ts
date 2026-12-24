@@ -6,6 +6,7 @@ import {
   getGlobalThis,
   getOwn,
   hasOwn,
+  inBrowser,
   isArray,
   isObject,
   isObjectPrototypeKey,
@@ -20,6 +21,7 @@ import {
   getCurrentInstance as getVueCurrentInstance,
   onScopeDispose
 } from 'vue'
+import { recordLocaleWrite, resolveLocaleMessage } from './hmr'
 import { I18nWarnCodes, getWarnMessage } from './warnings'
 
 import type { Locale, MessageResolver } from '@intlify/core-base'
@@ -189,25 +191,62 @@ export function getLocaleMessages<Messages = {}>(
   const { messages, __i18n, messageResolver, flatJson } = options
 
   // prettier-ignore
-  const ret = (isPlainObject(messages)
+  let ret = (isPlainObject(messages)
     ? messages
     : isArray(__i18n)
       ? create()
       : { [locale]: create() }) as Record<string, any>
 
+  // for the HMR hook: a module keeps the old export of a locale resource after a hot update
+  if (__DEV__ && inBrowser && isPlainObject(messages)) {
+    for (const key of Object.keys(ret)) {
+      const latest = resolveLocaleMessage(ret[key], key)
+      if (latest !== ret[key]) {
+        // do not write into the object of the application
+        ret = ret === messages ? { ...ret } : ret
+        ret[key] = latest
+      }
+    }
+  }
+
   // merge locale messages of i18n custom block
   if (isArray(__i18n)) {
     __i18n.forEach(custom => {
       if ('locale' in custom && 'resource' in custom) {
-        const { locale, resource } = custom
+        const { locale } = custom
+        let { resource } = custom
         if (locale) {
           if (isUnsafeLocale(locale)) {
             return
           }
+          if (__DEV__ && inBrowser) {
+            resource = resolveLocaleMessage(resource, locale)
+          }
           ret[locale] = getOwn(ret, locale) || create()
-          deepCopy(resource, ret[locale])
+          const target = ret[locale]
+          // record first: a sync watcher can replace the locale during the copy, and the copy can fail halfway
+          if (__DEV__ && inBrowser) {
+            recordLocaleWrite(target, resource)
+          }
+          deepCopy(resource, target)
         } else {
+          // messages keyed by locale
+          if (__DEV__ && inBrowser && isPlainObject(resource)) {
+            const latest = create() as Record<string, any>
+            for (const key of Object.keys(resource)) {
+              latest[key] = resolveLocaleMessage(resource[key], key)
+              // record first, as above
+              recordLocaleWrite(getOwn(ret, key), latest[key])
+            }
+            resource = latest as typeof resource
+          }
           deepCopy(resource, ret)
+          if (__DEV__ && inBrowser) {
+            // and the locales that the copy added
+            for (const key of Object.keys(resource as object)) {
+              recordLocaleWrite(getOwn(ret, key), (resource as any)[key])
+            }
+          }
         }
       } else {
         isString(custom) && deepCopy(JSON.parse(custom), ret)

@@ -3,6 +3,7 @@ import { DEFAULT_LOCALE } from '@intlify/core-base'
 import {
   assign,
   getOwn,
+  inBrowser,
   isArray,
   isBoolean,
   isFunction,
@@ -11,6 +12,7 @@ import {
   isString
 } from '@intlify/shared'
 import { createComposer, DefineLocaleMessage } from './composer'
+import { recordLocaleWrite, resolveLocaleMessage } from './hmr'
 import { DisableEmitter, EnableEmitter } from './symbols'
 import { isUnsafeLocale } from './utils'
 
@@ -1451,8 +1453,22 @@ function convertComposerOptions<
         if (isUnsafeLocale(locale)) {
           return messages
         }
+        let shared = sharedMessages[locale]
+        // for the HMR hook: a module keeps the old export of a locale resource after a hot update
+        if (__DEV__ && inBrowser) {
+          shared = resolveLocaleMessage(shared, locale)
+          const current = getOwn(messages, locale)
+          const latest = resolveLocaleMessage(current, locale)
+          if (latest !== current) {
+            // do not write into the object of the application
+            messages = { ...messages, [locale]: latest! }
+          }
+        }
         const message = getOwn(messages, locale) || (messages[locale] = {})
-        assign(message, sharedMessages[locale])
+        if (__DEV__ && inBrowser) {
+          recordLocaleWrite(message, shared)
+        }
+        assign(message, shared)
         return messages
       },
       (messages || {}) as LocaleMessages<LocaleMessage<VueMessageType>>
