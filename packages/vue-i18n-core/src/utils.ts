@@ -187,13 +187,14 @@ function isDictionary(value: unknown): value is Record<string, any> {
 
 /**
  * Call `fn` with each message (or other value, such as an empty object) in `obj` and the keys to it.
- * Flat keys are split.
+ * Flat keys are split. Unsafe keys are skipped, or throw an error if `strict` is true.
  * A message AST comes first without the messages nested in it, and then they come.
  */
 function eachMessage(
   obj: Record<string, any>,
   parents: string[],
-  fn: (keys: string[], value: any) => void
+  fn: (keys: string[], value: any) => void,
+  strict = false
 ): void {
   const ast = isMessageAST(obj)
   Object.keys(obj).forEach(key => {
@@ -203,7 +204,7 @@ function eachMessage(
     const keys = [...parents, ...key.split('.')]
     const unsafe = keys.indexOf('__proto__')
     if (unsafe !== -1) {
-      if (unsafe < keys.length - 1) {
+      if (strict && unsafe < keys.length - 1) {
         throw new Error('unsafe key: __proto__')
       }
       return
@@ -227,7 +228,7 @@ function eachMessage(
       })
       fn(keys, message)
     }
-    eachMessage(value as Record<string, any>, keys, fn)
+    eachMessage(value as Record<string, any>, keys, fn, strict)
   })
 }
 
@@ -237,10 +238,17 @@ function eachMessage(
  * with the flat key, as `handleFlatJson()` does. The objects in `src` are used in `des`, so pass a copy.
  */
 export function mergeFlatJson(src: Record<string, any>, des: Record<string, any>): void {
-  // collect them before writing, so that `des` is not changed if a key is unsafe
+  // collect them before writing, so that `des` is not changed if a key is unsafe.
+  // arrays come first, as flat keys can set messages in them (e.g. `list.0.label`)
   const messages: [string[], any][] = []
-  eachMessage(src, [], (keys, value) => messages.push([keys, value]))
-  messages.forEach(([keys, value]) => {
+  const arrays: [string[], any][] = []
+  eachMessage(
+    src,
+    [],
+    (keys, value) => (isArray(value) ? arrays : messages).push([keys, value]),
+    true
+  )
+  ;[...arrays, ...messages].forEach(([keys, value]) => {
     // an empty object does not replace a message or other objects
     const empty = isDictionary(value) && Object.keys(value).length === 0
     const last = keys.length - 1
@@ -255,12 +263,17 @@ export function mergeFlatJson(src: Record<string, any>, des: Record<string, any>
       }
       if (i < last) {
         const next: unknown = getOwn(current, keys[i])
-        if (isDictionary(next)) {
+        if (isDictionary(next) || (isArray(next) && /^\d+$/.test(keys[i + 1]))) {
           current = next
           continue
         }
-        // a new object would replace the message, or hide the one that is kept flat
-        if (isMessageFormat(next) || (i > 0 && hasOwn(des, keys.slice(0, i + 1).join('.')))) {
+        // a new object would replace the message or the array, or hide the one that is kept flat
+        if (
+          isMessageFormat(next) ||
+          isArray(next) ||
+          (empty && next != null) ||
+          (i > 0 && hasOwn(des, keys.slice(0, i + 1).join('.')))
+        ) {
           if (!empty) {
             des[keys.join('.')] = value
           }
