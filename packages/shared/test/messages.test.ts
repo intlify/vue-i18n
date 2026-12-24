@@ -125,3 +125,111 @@ test('deepCopy does not copy into Object.prototype', () => {
   // @ts-ignore -- initialize polluted property
   expect({}.polluted).toBeUndefined()
 })
+
+describe('message AST', () => {
+  // the shapes that `@intlify/unplugin-vue-i18n` makes of `Welcome` and `Hi, {name}`
+  const long = {
+    plain: () => ({
+      type: 0,
+      body: { type: 2, items: [{ type: 3 }], static: 'Welcome' }
+    }),
+    named: () => ({
+      type: 0,
+      body: {
+        type: 2,
+        items: [
+          { type: 3, value: 'Hi, ' },
+          { type: 4, key: 'name' }
+        ]
+      }
+    })
+  }
+  const short = {
+    plain: () => ({ t: 0, b: { t: 2, i: [{ t: 3 }], s: 'Welcome' } }),
+    named: () => ({
+      t: 0,
+      b: {
+        t: 2,
+        i: [
+          { t: 3, v: 'Hi, ' },
+          { t: 4, k: 'name' }
+        ]
+      }
+    })
+  }
+
+  test.each([
+    ['long names', long, long],
+    ['short names', short, short],
+    ['short names, then long names', short, long],
+    ['long names, then short names', long, short]
+  ])('overrides the old one: %s', (_, from, to) => {
+    const destination = {
+      hello: { ...from.plain(), cacheKey: 'key', start: 0 }
+    }
+    const source = { hello: to.named() }
+
+    deepCopy(source, destination)
+
+    expect(destination).toEqual({ hello: to.named() })
+    // without retaining source references
+    expect(source).toEqual({ hello: to.named() })
+    expect(Object.values(destination.hello)[1]).not.toBe(
+      Object.values(source.hello)[1]
+    )
+  })
+
+  test('keeps the nested messages', () => {
+    const destination = {
+      hello: {
+        ...short.plain(),
+        kept: short.plain(),
+        deep: { over: short.plain() }
+      }
+    }
+
+    deepCopy(
+      {
+        hello: {
+          ...short.named(),
+          deep: { over: short.named() },
+          added: short.plain()
+        }
+      },
+      destination
+    )
+
+    expect(destination).toEqual({
+      hello: {
+        ...short.named(),
+        kept: short.plain(),
+        deep: { over: short.named() },
+        added: short.plain()
+      }
+    })
+  })
+
+  test('keeps the message if only nested messages are merged into it', () => {
+    const destination = { hello: short.plain() }
+    deepCopy({ hello: { sub: short.named() } }, destination)
+    expect(destination).toEqual({
+      hello: { ...short.plain(), sub: short.named() }
+    })
+  })
+
+  test('keeps the message if the same object comes again', () => {
+    const messages = { hello: { ...short.named(), sub: short.plain() } }
+    deepCopy(messages, messages)
+    expect(messages).toEqual({
+      hello: { ...short.named(), sub: short.plain() }
+    })
+  })
+
+  test('merges messages that only have the same keys as a message AST', () => {
+    const destination = { form: { t: 'Title', b: { s: 'Save' }, type: 'Type' } }
+    deepCopy({ form: { t: short.plain(), b: { i: 'Info' } } }, destination)
+    expect(destination).toEqual({
+      form: { t: short.plain(), b: { s: 'Save', i: 'Info' }, type: 'Type' }
+    })
+  })
+})
