@@ -2755,12 +2755,12 @@ export function createComposer(options: any = {}): any {
       deepCopy(message, copied)
       message = handleFlatJson(copied) as LocaleMessageDictionary<Message>
     }
-    // a sync watcher can replace the locale while the messages are written into it
     const target = _messages.value[locale]
-    deepCopy(message, target)
+    // record first: a sync watcher can replace the locale during the copy, and the copy can fail halfway
     if (__DEV__ && inBrowser) {
       recordLocaleWrite(target, source)
     }
+    deepCopy(message, target)
     _context.messages = _messages.value as typeof _context.messages
   }
 

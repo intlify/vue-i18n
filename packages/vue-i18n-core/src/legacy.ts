@@ -1465,10 +1465,10 @@ function convertComposerOptions<
           }
         }
         const message = getOwn(messages, locale) || (messages[locale] = {})
-        assign(message, shared)
         if (__DEV__ && inBrowser) {
           recordLocaleWrite(message, shared)
         }
+        assign(message, shared)
         return messages
       },
       (messages || {}) as LocaleMessages<LocaleMessage<VueMessageType>>

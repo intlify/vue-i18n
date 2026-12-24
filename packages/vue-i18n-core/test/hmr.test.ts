@@ -8,7 +8,7 @@ import {
   registerMessageResolver,
   resolveValue
 } from '@intlify/core-base'
-import { defineComponent, h, nextTick, ref, toRaw, watch } from 'vue'
+import { defineComponent, h, nextTick, reactive, ref, toRaw, watch } from 'vue'
 import { createComposer } from '../src/composer'
 import { createI18n, useI18n } from '../src/i18n'
 import { mount } from './helper'
@@ -815,6 +815,56 @@ describe('messages that v11 writes into or shares', () => {
     expect(other.t('extra')).toBe('extra')
     expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
     expect(other.t('extra')).toBe('extra')
+  })
+
+  test('nothing, if merging messages failed halfway', () => {
+    const en = { hello: 'hello', locked: Object.freeze({ x: 'old' }) }
+    const composer = createComposer({ locale: 'en', messages: { en } })
+    expect(() =>
+      composer.mergeLocaleMessage('en', {
+        extra: 'extra',
+        locked: { x: 'new' }
+      })
+    ).toThrow()
+    expect(composer.t('extra')).toBe('extra')
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+    expect(composer.t('extra')).toBe('extra')
+  })
+
+  test.each([
+    ['of a locale', { locale: 'en', resource: { extra: 'extra' } }],
+    ['keyed by locale', { locale: '', resource: { en: { extra: 'extra' } } }]
+  ])(
+    'nothing, if a watcher changes the `messages` object while a custom block %s is merged',
+    (_, block) => {
+      const en: Record<string, string> = { hello: 'hello' }
+      const holder = createComposer({ locale: 'en', messages: { en } })
+      const messages = reactive<Record<string, Record<string, string>>>({ en })
+      const stop = watch(
+        () => messages.en.extra,
+        () => (messages.en = { hello: 'other' }),
+        { flush: 'sync' }
+      )
+      createComposer({
+        locale: 'en',
+        messages,
+        __i18n: [block]
+      } as ComposerOptions)
+      stop()
+
+      // the block was merged into `en`, which only `holder` holds now
+      expect(holder.t('extra')).toBe('extra')
+      expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+      expect(holder.t('extra')).toBe('extra')
+    }
+  )
+
+  test('nothing, if the `messages` object is frozen', () => {
+    const en = { hello: 'hello' }
+    const messages = Object.freeze({ en })
+    const composer = createComposer({ locale: 'en', messages })
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+    expect(composer.t('hello')).toBe('hello')
   })
 
   test('nothing, if a lazy resource was merged', () => {

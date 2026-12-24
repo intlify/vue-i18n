@@ -223,21 +223,26 @@ export function getLocaleMessages<Messages = {}>(
             resource = resolveLocaleMessage(resource, locale)
           }
           ret[locale] = getOwn(ret, locale) || create()
-          deepCopy(resource, ret[locale])
+          const target = ret[locale]
+          // record first: a sync watcher can replace the locale during the copy, and the copy can fail halfway
           if (__DEV__ && inBrowser) {
-            recordLocaleWrite(ret[locale], resource)
+            recordLocaleWrite(target, resource)
           }
+          deepCopy(resource, target)
         } else {
           // messages keyed by locale
           if (__DEV__ && inBrowser && isPlainObject(resource)) {
             const latest = create() as Record<string, any>
             for (const key of Object.keys(resource)) {
               latest[key] = resolveLocaleMessage(resource[key], key)
+              // record first, as above
+              recordLocaleWrite(getOwn(ret, key), latest[key])
             }
             resource = latest as typeof resource
           }
           deepCopy(resource, ret)
           if (__DEV__ && inBrowser) {
+            // and the locales that the copy added
             for (const key of Object.keys(resource as object)) {
               recordLocaleWrite(getOwn(ret, key), (resource as any)[key])
             }

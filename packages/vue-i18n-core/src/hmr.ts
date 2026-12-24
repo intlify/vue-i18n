@@ -307,7 +307,12 @@ function createHmrRuntime(): VueI18nHmrRuntime {
       if (current !== held || (isObject(held) && written.has(held))) {
         return 0
       }
-      composer.setLocaleMessage(locale, message)
+      try {
+        composer.setLocaleMessage(locale, message)
+      } catch {
+        // such as the `messages` object that the application has frozen, which v11 holds as it is
+        return 0
+      }
     }
     return replacements.length
   }
