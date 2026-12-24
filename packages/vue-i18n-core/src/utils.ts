@@ -187,14 +187,15 @@ function isDictionary(value: unknown): value is Record<string, any> {
 
 /**
  * Call `fn` with each message (or other value, such as an empty object) in `obj` and the keys to it.
- * Flat keys are split. Unsafe keys are skipped, or throw an error if `strict` is true.
+ * Flat keys are split. If `incoming` is true, they are also converted in arrays, and unsafe keys throw an error
+ * instead of being skipped.
  * A message AST comes first without the messages nested in it, and then they come.
  */
 function eachMessage(
   obj: Record<string, any>,
   parents: string[],
   fn: (keys: string[], value: any) => void,
-  strict = false
+  incoming = false
 ): void {
   const ast = isMessageAST(obj)
   Object.keys(obj).forEach(key => {
@@ -204,7 +205,7 @@ function eachMessage(
     const keys = [...parents, ...key.split('.')]
     const unsafe = keys.indexOf('__proto__')
     if (unsafe !== -1) {
-      if (strict && unsafe < keys.length - 1) {
+      if (incoming && unsafe < keys.length - 1) {
         throw new Error('unsafe key: __proto__')
       }
       return
@@ -212,7 +213,7 @@ function eachMessage(
     const value: any = obj[key]
     if (!isDictionary(value)) {
       // an array is one value, but the objects in it can have flat keys
-      fn(keys, isArray(value) ? handleFlatJson(value) : value)
+      fn(keys, incoming && isArray(value) ? handleFlatJson(value) : value)
       return
     }
     if (Object.keys(value).length === 0) {
@@ -228,7 +229,7 @@ function eachMessage(
       })
       fn(keys, message)
     }
-    eachMessage(value as Record<string, any>, keys, fn, strict)
+    eachMessage(value as Record<string, any>, keys, fn, incoming)
   })
 }
 
@@ -239,7 +240,8 @@ function eachMessage(
  */
 export function mergeFlatJson(src: Record<string, any>, des: Record<string, any>): void {
   // collect them before writing, so that `des` is not changed if a key is unsafe.
-  // arrays come first, as flat keys can set messages in them (e.g. `list.0.label`)
+  // arrays come first, the outer ones before the ones in them, as flat keys can set messages in them
+  // (e.g. `list.0.label`)
   const messages: [string[], any][] = []
   const arrays: [string[], any][] = []
   eachMessage(
@@ -248,6 +250,7 @@ export function mergeFlatJson(src: Record<string, any>, des: Record<string, any>
     (keys, value) => (isArray(value) ? arrays : messages).push([keys, value]),
     true
   )
+  arrays.sort(([a], [b]) => a.length - b.length)
   ;[...arrays, ...messages].forEach(([keys, value]) => {
     // an empty object does not replace a message or other objects
     const empty = isDictionary(value) && Object.keys(value).length === 0
@@ -267,10 +270,11 @@ export function mergeFlatJson(src: Record<string, any>, des: Record<string, any>
           current = next
           continue
         }
-        // a new object would replace the message or the array, or hide the one that is kept flat
+        // a new object would replace the message or the array, or hide the one that is kept flat.
+        // a flat `length` can't be resolved, as the array has it
         if (
           isMessageFormat(next) ||
-          isArray(next) ||
+          (isArray(next) && keys[i + 1] !== 'length') ||
           (empty && next != null) ||
           (i > 0 && hasOwn(des, keys.slice(0, i + 1).join('.')))
         ) {

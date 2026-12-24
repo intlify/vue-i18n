@@ -267,6 +267,14 @@ describe('mergeFlatJson', () => {
     expect(merge({ list: list(), ...flat })).toEqual(result)
     expect(merge({ ...flat, list: list() })).toEqual(result)
     expect(merge({ list: list() }, flat)).toEqual(result)
+    // the array in the element is kept too, whichever comes first
+    expect(merge({ 'list.0.b': ['b'], list: [{ a: 'a' }] })).toEqual({
+      list: [{ a: 'a', b: ['b'] }]
+    })
+    // `length` of the array would be resolved instead of a flat key
+    expect(merge({ list: ['x'] }, { 'list.length': 'length' })).toEqual({
+      list: { length: 'length' }
+    })
     // an array is one value, so another array replaces it
     expect(merge({ list: list() }, { list: ['y'] })).toEqual({ list: ['y'] })
   })
@@ -295,6 +303,11 @@ describe('mergeFlatJson', () => {
     const old: any = handleFlatJson({ a: { x: 'x', 'x.__proto__.y': 'y' } })
     mergeFlatJson({ b: 'b', a: 'A' }, old)
     expect(old).toEqual({ a: 'A', 'a.x': 'x', b: 'b' })
+    // the same goes for a key in an array
+    const array: any = handleFlatJson({ a: { list: [{ x: 'x', 'x.__proto__.y': 'y' }] } })
+    mergeFlatJson({ 'a.list.0.x': ['X'] }, array)
+    mergeFlatJson({ b: 'b', a: 'A' }, array)
+    expect([array.a, array.b, array['a.list'][0].x]).toEqual(['A', 'b', ['X']])
   })
 
   test('unsafe keys', () => {
