@@ -67,7 +67,8 @@ import {
   createTextNode,
   getLocaleMessages,
   handleFlatJson,
-  isUnsafeLocale
+  isUnsafeLocale,
+  mergeFlatJson
 } from './utils'
 import { I18nWarnCodes, getWarnMessage } from './warnings'
 
@@ -2617,19 +2618,26 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     if (__DEV__ && inBrowser) {
       message = resolveLocaleMessage(message, locale)
     }
-    if (flatJson) {
-      // `handleFlatJson()` rewrites the object in place, so transform a copy of the caller's object
-      message = handleFlatJson(copyMerge(message)) as LocaleMessageDictionary<Message>
-    }
     const target = getOwn(_messages.value, locale)
     if (target != null && _copiedLocales.has(locale)) {
-      deepCopy(message, target)
+      if (flatJson) {
+        // `mergeFlatJson()` uses the objects of its source, so pass a copy of the caller's object
+        mergeFlatJson(copyMerge(message), target)
+      } else {
+        deepCopy(message, target)
+      }
       if (__DEV__ && inBrowser) {
         recordLocaleCopy(target, message)
       }
     } else {
       // copy the locale before the first write, so that the object from the application is kept as is
-      const merged = copyMerge(toRaw(target), message)
+      const merged = flatJson ? copyMerge(toRaw(target)) : copyMerge(toRaw(target), message)
+      if (flatJson) {
+        mergeFlatJson(copyMerge(message), merged)
+        if (__DEV__ && inBrowser) {
+          recordLocaleCopy(merged, message)
+        }
+      }
       // mark the copy before assignment, as a sync watcher can replace it with setLocaleMessage()
       _copiedLocales.add(locale)
       _messages.value[locale] = merged
