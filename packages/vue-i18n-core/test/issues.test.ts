@@ -30,10 +30,12 @@ import {
   nextTick,
   ref,
   resolveDirective,
+  watch,
   withDirectives
 } from 'vue'
 import * as Vue from 'vue'
 import { baseCompile } from '@intlify/message-compiler'
+import { createComposer } from '../src/composer'
 import { createI18n, useI18n } from '../src/i18n'
 import { getCurrentInstance } from '../src/utils'
 import { ast } from './fixtures/ast'
@@ -2075,4 +2077,48 @@ test('#2823', () => {
   mergeLocaleMessage('en', { app: { status: { ready: 'Ready' } } })
   expect(label.value).toEqual('Ready')
   expect(exists.value).toEqual(true)
+})
+
+describe('#3047: override a precompiled message with one that has an interpolation or a linked message', () => {
+  const precompile = (source: string) =>
+    baseCompile(source, { jit: true, location: false, minify: true }).ast as any
+
+  test.each([
+    ['Hi, {name}', { name: 'Vue' }, 'Hi, Vue'],
+    ['Hi, {0}', ['Vue'], 'Hi, Vue'],
+    ['Hi, @:name', {}, 'Hi, linked'],
+    ['', {}, '']
+  ])('mergeLocaleMessage(): %s', async (source, params, expected) => {
+    const global = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: { en: { hello: precompile('Welcome'), name: 'linked' } }
+    }).global as any
+    const texts: string[] = []
+    const stop = watch(
+      () => global.t('hello', params),
+      text => texts.push(text),
+      { flush: 'sync' }
+    )
+
+    global.mergeLocaleMessage('en', { hello: { sub: precompile('Sub') } })
+    global.mergeLocaleMessage('en', { hello: precompile(source) })
+    stop()
+
+    expect(global.t('hello', params)).toEqual(expected)
+    expect(global.t('hello.sub')).toEqual('Sub')
+    // a sync watcher gets the new message, and nothing in between
+    expect(texts).toEqual([expected])
+  })
+
+  test('two custom blocks', () => {
+    const { t } = createComposer({
+      locale: 'en',
+      __i18n: [
+        { locale: 'en', resource: { hello: precompile('Welcome') } },
+        { locale: 'en', resource: { hello: precompile('Hi, {name}') } }
+      ]
+    } as any)
+    expect(t('hello', { name: 'Vue' })).toEqual('Hi, Vue')
+  })
 })
