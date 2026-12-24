@@ -194,7 +194,8 @@ function isDictionary(value: unknown): value is Record<string, any> {
 }
 
 /**
- * Call `fn` with each message (or other value) in `obj` and the keys to it. Flat keys are split.
+ * Call `fn` with each message (or other value, such as an empty object) in `obj` and the keys to it.
+ * Flat keys are split.
  * A message AST comes first without the messages nested in it, and then they come.
  */
 function eachMessage(
@@ -217,6 +218,11 @@ function eachMessage(
     }
     const value: any = obj[key]
     if (!isDictionary(value)) {
+      // an array is one value, but the objects in it can have flat keys
+      fn(keys, isArray(value) ? handleFlatJson(value) : value)
+      return
+    }
+    if (Object.keys(value).length === 0) {
       fn(keys, value)
       return
     }
@@ -242,13 +248,20 @@ export function mergeFlatJson(
   src: Record<string, any>,
   des: Record<string, any>
 ): void {
-  eachMessage(src, [], (keys, value) => {
+  // collect them before writing, so that `des` is not changed if a key is unsafe
+  const messages: [string[], any][] = []
+  eachMessage(src, [], (keys, value) => messages.push([keys, value]))
+  messages.forEach(([keys, value]) => {
+    // an empty object does not replace a message or other objects
+    const empty = isDictionary(value) && Object.keys(value).length === 0
     const last = keys.length - 1
     let current: any = des
     for (let i = 0; i <= last; i++) {
       // a nested message can't be resolved with a property name of the message AST
       if (isMessageAST(current) && AST_NODE_PROPS_KEYS.includes(keys[i])) {
-        des[keys.join('.')] = value
+        if (!empty) {
+          des[keys.join('.')] = value
+        }
         return
       }
       if (i < last) {
@@ -262,7 +275,9 @@ export function mergeFlatJson(
           isMessageFormat(next) ||
           (i > 0 && hasOwn(des, keys.slice(0, i + 1).join('.')))
         ) {
-          des[keys.join('.')] = value
+          if (!empty) {
+            des[keys.join('.')] = value
+          }
           return
         }
         // read it again, as `des` can be reactive, and the messages have to be set through the proxy
@@ -272,6 +287,9 @@ export function mergeFlatJson(
     }
 
     const old: unknown = getOwn(current, keys[last])
+    if (empty && old != null) {
+      return
+    }
     if (isDictionary(old) && isMessageFormat(value)) {
       // keep the messages nested in the old value: in the message AST, or with their flat keys
       const ast = isMessageAST(old)

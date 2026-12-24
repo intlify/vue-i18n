@@ -318,6 +318,36 @@ describe('mergeFlatJson', () => {
     expect(merge({ 'a.b.c': 'c' }, { 'a.b': null })).toEqual({ a: { b: null } })
   })
 
+  test('flat keys in arrays', () => {
+    expect(
+      merge({ 'a.list': [{ 'b.c': 'c' }, 'x', [{ 'd.e': 'e' }]] })
+    ).toEqual({
+      a: { list: [{ b: { c: 'c' } }, 'x', [{ d: { e: 'e' } }]] }
+    })
+  })
+
+  test('empty objects are set, but do not replace anything', () => {
+    expect(merge({ a: {}, 'b.c': {} })).toEqual({ a: {}, b: { c: {} } })
+    expect(
+      merge({ a: 'a', 'b.c': 'c' }, { a: {}, b: {}, 'a.x': {}, 'b.c.x.y': {} })
+    ).toEqual({
+      a: 'a',
+      b: { c: 'c' }
+    })
+    expect(merge({ a: null }, { a: {} })).toEqual({ a: {} })
+  })
+
+  test('nothing is set if a key is unsafe', () => {
+    const messages = { a: 'a' }
+    expect(() =>
+      mergeFlatJson({ a: 'A', 'b.__proto__.x': 'x' }, messages)
+    ).toThrow('unsafe key')
+    expect(() =>
+      mergeFlatJson({ a: 'A', b: [{ '__proto__.x': 'x' }] }, messages)
+    ).toThrow('unsafe key')
+    expect(messages).toEqual({ a: 'a' })
+  })
+
   test('unsafe keys', () => {
     expect(() => merge({ '__proto__.polluted': 'x' })).toThrow('unsafe key')
     expect(() => merge({ 'a.__proto__.polluted': 'x' })).toThrow('unsafe key')

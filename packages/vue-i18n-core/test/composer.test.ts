@@ -3175,6 +3175,17 @@ describe('flat keys with the same prefix, merged in several calls', () => {
     expect(seen).toEqual(['Undo'])
   })
 
+  test('flat keys in arrays are resolved', () => {
+    const composer = createComposer({ locale: 'en', flatJson: true })
+    // the first merge copies the locale, and the second one writes into the copy
+    for (const key of ['first', 'second']) {
+      const messages = { [key]: [{ 'label.text': key }] }
+      composer.mergeLocaleMessage('en', messages as any)
+      expect(composer.t(`${key}[0].label.text`)).toEqual(key)
+      expect(messages).toEqual({ [key]: [{ 'label.text': key }] })
+    }
+  })
+
   test('without flatJson, the later value replaces the earlier one', () => {
     const composer = createComposer({
       locale: 'en',
