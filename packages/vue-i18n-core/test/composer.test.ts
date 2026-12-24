@@ -2311,6 +2311,37 @@ describe('getLocaleMessage / setLocaleMessage / mergeLocaleMessage', () => {
 
     expect(messages.list).toEqual([{ value: 'stored' }])
   })
+
+  // https://github.com/intlify/vue-i18n/issues/3047
+  test('overrides AST messages when merging messages', () => {
+    const { t, mergeLocaleMessage } = createComposer({
+      locale: 'en',
+      messages: {
+        en: {
+          hello: { t: 0, b: { t: 2, i: [{ t: 3, v: 'Welcome' }], s: 'Welcome' } }
+        }
+      }
+    })
+
+    mergeLocaleMessage('en', {
+      hello: {
+        t: 0,
+        b: {
+          t: 2,
+          i: [
+            { t: 3, v: 'Hi, ' },
+            { t: 4, k: 'name' }
+          ]
+        }
+      }
+    })
+    expect(t('hello', { name: 'Vue' })).toEqual('Hi, Vue')
+
+    mergeLocaleMessage('en', {
+      hello: { t: 0, b: { t: 2, i: [{ t: 3, v: 'Hello' }], s: 'Hello' } }
+    })
+    expect(t('hello', { name: 'Vue' })).toEqual('Hello')
+  })
 })
 
 describe('getDateTimeFormat / setDateTimeFormat / mergeDateTimeFormat', () => {
