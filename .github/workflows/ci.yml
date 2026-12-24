@@ -19,7 +19,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest]
-        node: [22]
+        node: [24]
 
     runs-on: ${{ matrix.os }}
 
@@ -50,7 +50,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        node: [22]
+        node: [24]
 
     runs-on: ${{ matrix.os }}
 
@@ -104,7 +104,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest]
-        node: [22]
+        node: [24]
 
     runs-on: ${{ matrix.os }}
 
@@ -135,7 +135,11 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        node: [22, 24]
+        node: [24]
+        include:
+          # the oldest version that `engines` of the packages supports
+          - os: ubuntu-latest
+            node: 22
 
     runs-on: ${{ matrix.os }}
 
@@ -172,7 +176,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        node: [22, 24]
+        node: [24]
 
     runs-on: ${{ matrix.os }}
 
