@@ -5,7 +5,7 @@ import {
   isObject,
   isPlainObject
 } from '@intlify/shared'
-import { toRaw } from 'vue'
+import { isReadonly, toRaw } from 'vue'
 
 /**
  * A composer as the HMR hook uses it
@@ -241,6 +241,12 @@ function createHmrRuntime(): VueI18nHmrRuntime {
             message === toRaw(prevLocales[locale]))
         if (held && isObject(message) && written.has(message)) {
           // the messages that were written into it would be lost
+          return 0
+        }
+        if (held && isReadonly(composer.messages.value)) {
+          // v11 holds the `messages` object of the application as it is, and Vue only warns when a readonly one
+          // is set. This is not checked after the setter, as bundler plugins register objects whose setter does
+          // nothing, to know whether vue-i18n refuses to replace
           return 0
         }
         if (message === prevLocales) {

@@ -8,7 +8,16 @@ import {
   registerMessageResolver,
   resolveValue
 } from '@intlify/core-base'
-import { defineComponent, h, nextTick, reactive, ref, toRaw, watch } from 'vue'
+import {
+  defineComponent,
+  h,
+  nextTick,
+  reactive,
+  readonly,
+  ref,
+  toRaw,
+  watch
+} from 'vue'
 import { createComposer } from '../src/composer'
 import { createI18n, useI18n } from '../src/i18n'
 import { mount } from './helper'
@@ -639,6 +648,17 @@ describe('the hook', () => {
     expect(unregister).toHaveBeenCalled()
   })
 
+  test('counts an object that a bundler plugin registers, whose setter does nothing', () => {
+    const en = { hello: 'hello' }
+    createI18n({ legacy: false, locale: 'en', messages: { en } })
+    const unregister = runtime().register({
+      messages: { value: { '': en } },
+      setLocaleMessage() {}
+    })
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(2)
+    unregister()
+  })
+
   test('does not register to the hook of another version', () => {
     const hook = {
       version: 2,
@@ -862,6 +882,14 @@ describe('messages that v11 writes into or shares', () => {
   test('nothing, if the `messages` object is frozen', () => {
     const en = { hello: 'hello' }
     const messages = Object.freeze({ en })
+    const composer = createComposer({ locale: 'en', messages })
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+    expect(composer.t('hello')).toBe('hello')
+  })
+
+  test('nothing, if the `messages` object is readonly', () => {
+    const en = { hello: 'hello' }
+    const messages = readonly({ en })
     const composer = createComposer({ locale: 'en', messages })
     expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
     expect(composer.t('hello')).toBe('hello')
