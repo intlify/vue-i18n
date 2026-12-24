@@ -98,6 +98,17 @@ jobs:
           path: packages/*/dist
           key: build-vue-i18n-os-${{ matrix.os }}-${{ github.sha }}
 
+      # the packages still support Node.js 22, and the unit tests do not load the built packages
+      - name: Setup node 22
+        if: runner.os == 'Linux'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Check renders on Node.js 22
+        if: runner.os == 'Linux'
+        run: pnpm check:node-renders
+
   # separate from `build`, so that a broken explorer does not skip the E2E tests of the packages
   build-explorer:
     name: Build format explorer
