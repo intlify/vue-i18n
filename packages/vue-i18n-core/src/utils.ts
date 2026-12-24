@@ -211,6 +211,10 @@ export function getLocaleMessages<Messages = {}>(
     if (isUnsafeLocale(locale)) {
       return
     }
+    // for the HMR hook, as above
+    if (__DEV__ && inBrowser) {
+      resource = resolveLocaleMessage(resource, locale)
+    }
     if (copied.has(locale)) {
       deepCopy(resource, ret[locale])
       if (__DEV__ && inBrowser) {

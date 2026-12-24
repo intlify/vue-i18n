@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 
-import { defineComponent, h, nextTick, reactive, ref, toRaw } from 'vue'
+import { defineComponent, h, nextTick, reactive, readonly, ref, toRaw } from 'vue'
 import { createComposer } from '../src/composer'
 import { createI18n, useI18n } from '../src/i18n'
 import { mount } from './helper'
@@ -388,6 +388,36 @@ describe('composers created after a replacement', () => {
     expect(createI18n({ locale: 'fr', messages: { fr: a } }).global.t('hello')).toBe('c')
   })
 
+  test('nothing, if the new object itself was replaced before', () => {
+    const a = { hello: 'a' }
+    const b = { hello: 'b' }
+    const fr = createI18n({ locale: 'fr', messages: { fr: a } })
+    createI18n({ locale: 'en', messages: { en: a } })
+    expect(runtime().replaceLocaleMessages({ en: a }, { en: b })).toBe(1)
+    expect(runtime().replaceLocaleMessages(b, { hello: 'c' })).toBe(1)
+
+    // `setLocaleMessage()` would take 'c' for `b`, but composers created later with `a` would get `b`
+    expect(runtime().replaceLocaleMessages({ fr: a }, { fr: b })).toBe(0)
+    expect(fr.global.t('hello')).toBe('a')
+  })
+
+  test.each([
+    ['of a locale', (en: object) => ({ locale: 'en', resource: en })],
+    ['keyed by locale', (en: object) => ({ locale: '', resource: { en } })]
+  ])('a custom block %s is merged from the latest object', (_, toBlock) => {
+    const en = { hello: 'hello' }
+    const next = { hello: 'hi' }
+    const block = toBlock(en)
+    createI18n({ locale: 'en', messages: { en } })
+    expect(runtime().replaceLocaleMessages(en, next)).toBe(1)
+
+    const later = createComposer({ locale: 'en', __i18n: [block] } as ComposerOptions)
+    expect(later.t('hello')).toBe('hi')
+    expect(block).toEqual(toBlock({ hello: 'hello' }))
+    // and the next change finds that copy, so that the page is reloaded
+    expect(runtime().replaceLocaleMessages(next, { hello: 'hey' })).toBe(0)
+  })
+
   test('copies made later are made from the latest object', () => {
     const en = { hello: 'hello' }
     createI18n({ locale: 'en', messages: { en } })
@@ -526,6 +556,27 @@ describe('composers that change while the messages are replaced', () => {
   })
 })
 
+// v11 holds the `messages` object of the application as it is, and can share the hook on one page
+describe('composers of v11 whose `messages` object can not be written into', () => {
+  test.each([
+    ['frozen', (messages: Record<string, unknown>) => Object.freeze(messages)],
+    ['readonly', (messages: Record<string, unknown>) => readonly(messages)]
+  ])('nothing, if it is %s', (_, wrap) => {
+    const en = { hello: 'hello' }
+    createI18n({ locale: 'en' })
+    const messages = ref(wrap({ en })) as Ref<Record<string, unknown>>
+    const unregister = runtime().register({
+      messages,
+      setLocaleMessage(locale, message) {
+        messages.value[locale] = message
+      }
+    })
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(0)
+    expect(toRaw(messages.value.en)).toBe(en)
+    unregister()
+  })
+})
+
 describe('composers of components', () => {
   test('local scope: the translation is rendered again, and the state is kept', async () => {
     const en = { message: 'count: {n}' }
@@ -613,6 +664,17 @@ describe('the hook', () => {
     expect(unregister).toHaveBeenCalled()
   })
 
+  test('counts an object that a bundler plugin registers, whose setter does nothing', () => {
+    const en = { hello: 'hello' }
+    createI18n({ locale: 'en', messages: { en } })
+    const unregister = runtime().register({
+      messages: { value: { '': en } },
+      setLocaleMessage() {}
+    })
+    expect(runtime().replaceLocaleMessages(en, { hello: 'hi' })).toBe(2)
+    unregister()
+  })
+
   test('does not register to the hook of another version', () => {
     const hook = {
       version: 2,
@@ -626,6 +688,19 @@ describe('the hook', () => {
     expect(hook.register).not.toHaveBeenCalled()
     // marked, so that it replaces nothing and the page is reloaded
     expect(runtime().incompatible).toBe(true)
+  })
+
+  test('is not there in a browser without `WeakRef`, and composers work', () => {
+    vi.stubGlobal('WeakRef', undefined)
+    try {
+      const composer = createComposer({ locale: 'en', messages: { en: { hello: 'hello' } } })
+      composer.mergeLocaleMessage('en', { extra: 'extra' })
+      expect(composer.t('hello')).toBe('hello')
+      expect(composer.t('extra')).toBe('extra')
+      expect(runtime()).toBeUndefined()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   test('replaces nothing, when a copy of vue-i18n with another version has marked it', () => {
