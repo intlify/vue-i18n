@@ -12,6 +12,16 @@ SyntaxError: The requested module 'vue' does not provide an export named 'useIns
 
 Update Vue to 3.6.0-rc.17 or later. The `peerDependencies` of `vue-i18n`, `petite-vue-i18n` and `@intlify/vue-i18n-core` require `vue` `^3.6.0-rc.17`.
 
+## Require Node.js 24 or later
+
+**Reason**: Node.js 22 reaches its [end of life](https://github.com/nodejs/Release#release-schedule) on April 30, 2027, so Vue I18n v12 is no longer tested with it. The `engines` of the packages require Node.js 24 or later, while v11 supports Node.js 22 or later.
+
+This is about the Node.js that you use for development, builds and server-side rendering. It does not change the browsers that Vue I18n supports.
+
+### Migration
+
+Update Node.js to 24 or later.
+
 ## Drop Legacy API mode
 
 **Reason**: Legacy API mode was deprecated in v11 as announced in the [v11 breaking changes](./breaking11.md#deprecate-legacy-api-mode). It was the API mode compatible with Vue I18n v8 for Vue 2, provided to smooth the migration from v8 to v9.

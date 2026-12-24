@@ -27,7 +27,7 @@
   ],
   "homepage": "https://github.com/intlify/vue-i18n/tree/master/packages/petite-vue-i18n#readme",
   "engines": {
-    "node": ">= 22"
+    "node": ">= 24"
   },
   "type": "module",
   "sideEffects": false,
