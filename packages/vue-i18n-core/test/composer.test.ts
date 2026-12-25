@@ -3218,3 +3218,82 @@ describe('root', () => {
     expect(composer.n(0.99, { key: 'percent', part: true })).toEqual('')
   })
 })
+
+describe('flat keys with the same prefix, merged in several calls', () => {
+  const open = () => ({ 'menu.file.open': 'Open' })
+  const file = () => ({ 'menu.file': 'File' })
+  const opened = () => ({ menu: { file: { open: 'Open' } } })
+
+  test.each([
+    ['the longer key first', open, file],
+    ['the shorter key first', file, open],
+    ['a nested object first', opened, file],
+    ['a nested object later', file, opened]
+  ])('%s', (_, toFirst, toSecond) => {
+    const second = toSecond()
+    const composer: any = createComposer({
+      locale: 'en',
+      flatJson: true,
+      messages: { en: toFirst() }
+    } as any)
+    const snapshot = JSON.stringify(second)
+    const seen: string[] = []
+    const stop = watch(
+      () => `${composer.t('menu.file')}/${composer.t('menu.file.open')}`,
+      value => seen.push(value),
+      { flush: 'sync' }
+    )
+    composer.mergeLocaleMessage('en', second)
+    stop()
+
+    // the watcher does not get a state in which a message is missing
+    expect(seen).toEqual(['File/Open'])
+    expect(composer.te('menu.file')).toBe(true)
+    expect(composer.te('menu.file.open')).toBe(true)
+    expect(composer.tm('menu.file')).toEqual('File')
+    expect(JSON.stringify(second)).toEqual(snapshot)
+
+    // update the longer one only
+    composer.mergeLocaleMessage('en', { 'menu.file.open': 'Open...' })
+    expect(composer.t('menu.file')).toEqual('File')
+    expect(composer.t('menu.file.open')).toEqual('Open...')
+  })
+
+  test('a sync watcher gets the messages in new nested objects', () => {
+    const composer = createComposer({
+      locale: 'en',
+      flatJson: true,
+      missingWarn: false,
+      messages: { en: { hello: 'Hello' } }
+    })
+    // merge once, so that the next merge writes into the copy of the composer
+    composer.mergeLocaleMessage('en', { bye: 'Bye' })
+    const seen: string[] = []
+    const stop = watch(
+      () => composer.t('menu.edit.undo'),
+      value => seen.push(value),
+      { flush: 'sync' }
+    )
+    composer.mergeLocaleMessage('en', { 'menu.edit.undo': 'Undo' })
+    stop()
+
+    expect(seen).toEqual(['Undo'])
+  })
+
+  test('flat keys in arrays are resolved', () => {
+    const composer = createComposer({ locale: 'en', flatJson: true })
+    // the first merge copies the locale, and the second one writes into the copy
+    for (const key of ['first', 'second']) {
+      const messages = { [key]: [{ 'label.text': key }] }
+      composer.mergeLocaleMessage('en', messages as any)
+      expect(composer.t(`${key}[0].label.text`)).toEqual(key)
+      expect(messages).toEqual({ [key]: [{ 'label.text': key }] })
+    }
+  })
+
+  test('without flatJson, the later value replaces the earlier one', () => {
+    const composer = createComposer({ locale: 'en', messages: { en: { menu: { file: 'File' } } } })
+    composer.mergeLocaleMessage('en', opened() as any)
+    expect(composer.getLocaleMessage('en')).toEqual(opened())
+  })
+})

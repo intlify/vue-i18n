@@ -1058,6 +1058,28 @@ test('ignores flatJson when merging global messages and custom blocks with a res
   expect(i18n.global.getLocaleMessage('en')).toEqual({ 'a.b': 'global', 'c.d': 'block' })
 })
 
+test('flatJson keeps the global messages and the messages of global custom blocks', async () => {
+  for (const [first, second] of [
+    [{ 'menu.file': 'File' }, { 'menu.file.open': 'Open' }],
+    [{ 'menu.file.open': 'Open' }, { 'menu.file': 'File' }]
+  ]) {
+    const i18n = createI18n({
+      locale: 'en',
+      flatJson: true,
+      messages: { en: first as any }
+    })
+    const App = defineComponent({
+      __i18nGlobal: [{ locale: 'en', resource: second }],
+      setup() {
+        const { t } = useI18n({ useScope: 'global' })
+        return () => h('p', `${t('menu.file')}/${t('menu.file.open')}`)
+      }
+    })
+    const wrapper = await mount(App, i18n)
+    expect(wrapper.html()).toEqual('<p>File/Open</p>')
+  }
+})
+
 test('merge i18n custom blocks to global scope', async () => {
   const i18n = createI18n({
     locale: 'ja',

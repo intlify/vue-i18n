@@ -2,7 +2,8 @@ import {
   AST_NODE_PROPS_KEYS,
   CoreWarnCodes,
   getWarnMessage as getCoreWarnMessage,
-  isMessageAST
+  isMessageAST,
+  isMessageFormat
 } from '@intlify/core-base'
 import {
   create,
@@ -16,7 +17,7 @@ import {
   isPlainObject,
   warn
 } from '@intlify/shared'
-import { Text, createVNode } from 'vue'
+import { Text, createVNode, toRaw } from 'vue'
 import { recordLocaleCopy, resolveLocaleMessage } from './hmr'
 import { I18nWarnCodes, getWarnMessage } from './warnings'
 
@@ -178,6 +179,140 @@ export function handleFlatJson(obj: unknown): unknown {
   }
 
   return obj
+}
+
+function isDictionary(value: unknown): value is Record<string, any> {
+  return isObject(value) && !isArray(value)
+}
+
+/**
+ * Call `fn` with each message (or other value, such as an empty object) in `obj` and the keys to it.
+ * Flat keys are split. If `incoming` is true, they are also converted in arrays, and unsafe keys throw an error
+ * instead of being skipped.
+ * A message AST comes first without the messages nested in it, and then they come.
+ */
+function eachMessage(
+  obj: Record<string, any>,
+  parents: string[],
+  fn: (keys: string[], value: any) => void,
+  incoming = false
+): void {
+  const ast = isMessageAST(obj)
+  Object.keys(obj).forEach(key => {
+    if (ast && AST_NODE_PROPS_KEYS.includes(key)) {
+      return
+    }
+    const keys = [...parents, ...key.split('.')]
+    const unsafe = keys.indexOf('__proto__')
+    if (unsafe !== -1) {
+      if (incoming && unsafe < keys.length - 1) {
+        throw new Error('unsafe key: __proto__')
+      }
+      return
+    }
+    const value: any = obj[key]
+    if (!isDictionary(value)) {
+      // an array is one value, but the objects in it can have flat keys
+      fn(keys, incoming && isArray(value) ? handleFlatJson(value) : value)
+      return
+    }
+    if (Object.keys(value).length === 0) {
+      fn(keys, value)
+      return
+    }
+    if (isMessageAST(value)) {
+      const message = create() as Record<string, any>
+      AST_NODE_PROPS_KEYS.forEach(prop => {
+        if (hasOwn(value, prop)) {
+          message[prop] = (value as Record<string, any>)[prop]
+        }
+      })
+      fn(keys, message)
+    }
+    eachMessage(value as Record<string, any>, keys, fn, incoming)
+  })
+}
+
+/**
+ * Merge `src`, which can have flat keys, into `des`, which is transformed by `handleFlatJson()`.
+ * A message that can't be resolved in the nested objects, as another message is on its path, is set to `des`
+ * with the flat key, as `handleFlatJson()` does. The objects in `src` are used in `des`, so pass a copy.
+ */
+export function mergeFlatJson(src: Record<string, any>, des: Record<string, any>): void {
+  // collect them before writing, so that `des` is not changed if a key is unsafe.
+  // arrays come first, the outer ones before the ones in them, as flat keys can set messages in them
+  // (e.g. `list.0.label`)
+  const messages: [string[], any][] = []
+  const arrays: [string[], any][] = []
+  eachMessage(
+    src,
+    [],
+    (keys, value) => (isArray(value) ? arrays : messages).push([keys, value]),
+    true
+  )
+  arrays.sort(([a], [b]) => a.length - b.length)
+  ;[...arrays, ...messages].forEach(([keys, value]) => {
+    // an empty object does not replace a message or other objects
+    const empty = isDictionary(value) && Object.keys(value).length === 0
+    const last = keys.length - 1
+    let current: any = des
+    for (let i = 0; i <= last; i++) {
+      // a nested message can't be resolved with a property name of the message AST
+      if (isMessageAST(current) && AST_NODE_PROPS_KEYS.includes(keys[i])) {
+        if (!empty) {
+          des[keys.join('.')] = value
+        }
+        return
+      }
+      if (i < last) {
+        const next: unknown = getOwn(current, keys[i])
+        if (isDictionary(next) || (isArray(next) && /^\d+$/.test(keys[i + 1]))) {
+          current = next
+          continue
+        }
+        // a new object would replace the message or the array, or hide the one that is kept flat.
+        // a flat `length` can't be resolved, as the array has it
+        if (
+          isMessageFormat(next) ||
+          (isArray(next) && keys[i + 1] !== 'length') ||
+          (empty && next != null) ||
+          (i > 0 && hasOwn(des, keys.slice(0, i + 1).join('.')))
+        ) {
+          if (!empty) {
+            des[keys.join('.')] = value
+          }
+          return
+        }
+        // read it again, as `des` can be reactive, and the messages have to be set through the proxy
+        current[keys[i]] = create()
+        current = current[keys[i]]
+      }
+    }
+
+    const old: unknown = getOwn(current, keys[last])
+    if (empty && old != null) {
+      return
+    }
+    if (isDictionary(old) && isMessageFormat(value)) {
+      // keep the messages nested in the old value: in the message AST, or with their flat keys
+      const ast = isMessageAST(old)
+      Object.keys(old).forEach(key => {
+        const isProp = AST_NODE_PROPS_KEYS.includes(key)
+        if (ast && isProp) {
+          return
+        }
+        const nested = toRaw((old as Record<string, any>)[key])
+        if (isObject(value) && !isProp) {
+          ;(value as Record<string, any>)[key] = nested
+        } else {
+          eachMessage({ [key]: nested }, keys, (path, message) => {
+            des[path.join('.')] = message
+          })
+        }
+      })
+    }
+    current[keys[last]] = value
+  })
 }
 
 /**
