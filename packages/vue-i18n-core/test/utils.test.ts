@@ -328,6 +328,20 @@ describe('mergeFlatJson', () => {
     expect(merge({ ...label, 'a.list': [{ x: 'X' }], a: { list: 'List' } })).toEqual(expected)
     const nested: any = merge({ list: ['x'], 'list.items': ['item'] })
     expect(nested.list.items).toEqual(['item'])
+    // a value that is not a message in the array does not hide the message, and is kept if nothing else is there
+    for (const blank of [null, false, 0, {}]) {
+      expect(merge({ 'a.list.0': 'x', 'a.list': [blank] })).toEqual({ a: { list: ['x'] } })
+      expect(merge({ ...label, 'a.list': [{ label: blank, x: 'X' }] })).toEqual(expected)
+      expect(merge({ list: ['x'], 'list.0': blank })).toEqual({ list: ['x'] })
+      expect(merge({ list: ['x'], 'list.length': blank })).toEqual({ list: ['x'] })
+      expect(merge({ list: [], 'list.0': blank })).toEqual({ list: [blank] })
+      expect(merge({ 'list.0': blank, list: [] })).toEqual({ list: [blank] })
+    }
+    // an array is not set to the `length` of an array
+    expect(merge({ list: ['x'], 'list.length': ['item'] })).toEqual({ list: { length: ['item'] } })
+    const des = { list: ['x'] }
+    mergeFlatJson({ 'list.length': [] }, des)
+    expect(des).toEqual({ list: { length: [] } })
     // an array with a flat key is used over the others
     expect(merge({ a: { b: ['1', '2'] }, 'a.b.0': 'x', 'a.b': ['3', '4'] })).toEqual({
       a: { b: ['3', '4'] }

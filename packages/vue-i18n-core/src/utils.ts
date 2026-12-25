@@ -276,6 +276,17 @@ function isPreferred(a: FlatMessage, b: FlatMessage): boolean {
 }
 
 /**
+ * Whether `value` is not a message and has none, such as `null` or an empty object.
+ */
+function isBlank(value: unknown): boolean {
+  return (
+    !isMessageFormat(value) &&
+    !isArray(value) &&
+    !(isDictionary(value) && Object.keys(value).length > 0)
+  )
+}
+
+/**
  * Get the messages in `src`, without the ones that would be replaced by others in `src`:
  * - a value that is not a message, such as `null` or an empty object, does not replace or hide messages.
  * - only one of the messages with the same keys is used (see `isPreferred()`).
@@ -285,7 +296,6 @@ function getWinners(src: Record<string, any>, only?: Set<string>): FlatMessage[]
   let blank = false
   let flat = false
   let nested = false
-  const isBlank = (value: unknown): boolean => !isMessageFormat(value) && !isArray(value)
   eachMessage(
     src,
     [],
@@ -301,22 +311,13 @@ function getWinners(src: Record<string, any>, only?: Set<string>): FlatMessage[]
   if (blank) {
     // the paths of the messages, and of the objects that have them
     const used = new Set<string>()
-    const arrays = new Set<string>()
     messages.forEach(({ keys, value }) => {
       if (!isBlank(value)) {
         let path = ''
         keys.forEach((key, i) => used.add((path = i ? path + '.' + key : key)))
-        isArray(value) && arrays.add(path)
       }
     })
-    messages = messages.filter(
-      ({ keys, value }) =>
-        !isBlank(value) ||
-        !(
-          used.has(keys.join('.')) ||
-          keys.some((_, i) => i > 0 && arrays.has(keys.slice(0, i).join('.')))
-        )
-    )
+    messages = messages.filter(({ keys, value }) => !isBlank(value) || !used.has(keys.join('.')))
   }
   if (flat && nested) {
     const winners = new Map<string, FlatMessage>()
@@ -371,7 +372,9 @@ export function mergeFlatJson(
         if (
           isDictionary(next) ||
           // an array in the array is set to its property, as its elements can't be resolved with a flat key
-          (isArray(next) && (/^\d+$/.test(keys[i + 1]) || isArray(value)))
+          (isArray(next) &&
+            keys[i + 1] !== 'length' &&
+            (/^\d+$/.test(keys[i + 1]) || isArray(value)))
         ) {
           current = next
           continue
@@ -394,7 +397,7 @@ export function mergeFlatJson(
     }
 
     const old: unknown = getOwn(current, keys[last])
-    if ((empty || fill) && old != null) {
+    if (old != null && (empty || (fill && (isBlank(value) || !isBlank(old))))) {
       return
     }
     if (isDictionary(old) && isMessageFormat(value)) {
@@ -431,6 +434,13 @@ export function mergeFlatJson(
           const list = waiting.get(path)
           list ? list.push(message) : waiting.set(path, [message])
           return
+        }
+        if (array && isBlank(value)) {
+          // it is set only if the array has nothing there. a `length` would replace the array
+          if (keys[i] === 'length') {
+            return
+          }
+          fill = true
         }
         // the elements of the array are used over it
         fill ||= !!array && isPreferred(array, message)
