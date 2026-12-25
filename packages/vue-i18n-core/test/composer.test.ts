@@ -2397,6 +2397,41 @@ describe('getLocaleMessage / setLocaleMessage / mergeLocaleMessage', () => {
       expect(seen).toBe('Hi,New,AA,B')
       stop()
     })
+
+    test.each([
+      ['a string', (en: any) => (en.hello = 'Final'), 'Final'],
+      ['an array', (en: any) => (en.hello = ['Final']), ['Final']],
+      ['nothing', (en: any) => delete en.hello, undefined]
+    ])('a sync watcher can replace it with %s', (_, replace, expected) => {
+      const stop = watch(
+        () => composer.t('hello'),
+        () => {
+          stop()
+          replace(composer.getLocaleMessage('en'))
+        },
+        { flush: 'sync' }
+      )
+
+      composer.mergeLocaleMessage('en', {
+        hello: { ...message, sub: 'New', deep: { b: 'B' } }
+      })
+
+      expect(composer.getLocaleMessage('en').hello).toEqual(expected)
+    })
+  })
+
+  test('a precompiled message over other messages of a frozen locale', () => {
+    const composer: any = createComposer({
+      locale: 'en',
+      messages: { en: Object.freeze({ hello: { sub: 'Sub' } }) }
+    } as any)
+
+    composer.mergeLocaleMessage('en', {
+      hello: { t: 0, b: { t: 2, i: [{ t: 3, v: 'Hi' }] }, sub: 'New' }
+    })
+
+    expect(composer.t('hello')).toBe('Hi')
+    expect(composer.t('hello.sub')).toBe('New')
   })
 })
 
