@@ -63,11 +63,12 @@ import {
   TranslateVNodeSymbol
 } from './symbols'
 import {
+  convertFlatJson,
   createTextNode,
   getComponentOptions,
   getCurrentInstance,
+  getFlatMessages,
   getLocaleMessages,
-  handleFlatJson,
   isUnsafeLocale,
   mergeFlatJson
 } from './utils'
@@ -2694,7 +2695,10 @@ export function createComposer(options: any = {}): any {
       _locale.value
     )
     for (let i = 0; i < locales.length; i++) {
-      const messageValue = resolveLocaleMessageValue(locales[i], key)
+      const messageValue =
+        resolveLocaleMessageValue(locales[i], key) ??
+        // an object whose messages are kept flat, as there is a message on its path
+        (flatJson ? getFlatMessages(getLocaleMessage(locales[i]), key) : null)
       if (messageValue != null) {
         messages = messageValue as LocaleMessageValue<Message>
         break
@@ -2729,7 +2733,7 @@ export function createComposer(options: any = {}): any {
       message = resolveLocaleMessage(message, locale)
     }
     if (flatJson) {
-      handleFlatJson(message)
+      convertFlatJson(message)
     }
     _messages.value[locale] = message
     _context.messages = _messages.value as typeof _context.messages
