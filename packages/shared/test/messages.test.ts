@@ -264,6 +264,43 @@ describe('message AST', () => {
     })
   })
 
+  test('sets a new object for a message over nested messages', () => {
+    const hello: Record<string, any> = { kept: short.plain(), deep: { a: 'A' } }
+    const destination: Record<string, any> = { hello }
+
+    deepCopy({ hello: { ...short.named(), deep: { b: 'B' } } }, destination)
+
+    expect(destination).toEqual({
+      hello: { ...short.named(), kept: short.plain(), deep: { a: 'A', b: 'B' } }
+    })
+    // Vue does not notice a message that is written into the old object
+    expect(destination.hello).not.toBe(hello)
+    expect(hello).not.toHaveProperty('t')
+    // the nested messages are not copied
+    expect(destination.hello.deep).toBe(hello.deep)
+  })
+
+  test('walks deep chains of messages over nested messages iteratively', () => {
+    const chain = (props: object) => {
+      let node: Record<string, any> = {}
+      for (let i = 0; i < 10000; i++) {
+        node = { ...props, child: node }
+      }
+      return node
+    }
+    const destination = { hello: chain({ kept: 'Kept' }) }
+
+    deepCopy({ hello: chain(short.plain()) }, destination)
+
+    let merged = 0
+    for (let node = destination.hello; node.child; node = node.child) {
+      if (node.t === 0 && node.kept === 'Kept') {
+        merged++
+      }
+    }
+    expect(merged).toBe(10000)
+  })
+
   test('keeps the message if only nested messages are merged into it', () => {
     const destination = { hello: short.plain() }
     deepCopy({ hello: { sub: short.named() } }, destination)
