@@ -347,9 +347,9 @@ export function mergeFlatJson(
       }
     }
     set(keys, value)
-    const path = isArray(value) && keys.join('.')
-    if (path && arrays.delete(path)) {
-      waiting.get(path)?.forEach(visit)
+    if (isArray(value)) {
+      const path = keys.join('.')
+      arrays.delete(path) && waiting.get(path)?.forEach(visit)
     }
   }
   messages.forEach(visit)

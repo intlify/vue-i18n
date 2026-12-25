@@ -317,6 +317,9 @@ describe('mergeFlatJson', () => {
     })
     expect(item).toEqual({ list: [{ first: 'first', items: ['item', 'y'], last: 'last' }] })
     expect(Object.keys(item.list[0])).toEqual(['first', 'items', 'last'])
+    // also with an empty key
+    expect(merge({ '.0': 'b', '': ['a', 'c'] })).toEqual({ '': ['b', 'c'] })
+    expect(merge({ '': ['a'], '.0': 'b' })).toEqual({ '': ['b'] })
     // a later array replaces the array and the messages in it
     expect(merge({ a: { b: ['1', '2'] }, 'a.b.0': 'x', 'a.b': ['3', '4'] })).toEqual({
       a: { b: ['3', '4'] }
