@@ -194,23 +194,25 @@ function isDictionary(value: unknown): value is Record<string, any> {
 }
 
 /**
- * Call `fn` with each message (or other value, such as an empty object) in `obj` and the keys to it.
- * Flat keys are split. If `incoming` is true, they are also converted in arrays, and unsafe keys throw an error
+ * Call `fn` with each message (or other value, such as an empty object) in `obj`, the keys to it, and its key and the
+ * ones of its parents as they are in `obj`. Flat keys are split in the keys. If `incoming` is true, they are also converted in arrays, and unsafe keys throw an error
  * instead of being skipped.
  * A message AST comes first without the messages nested in it, and then they come.
  */
 function eachMessage(
   obj: Record<string, any>,
   parents: string[],
-  fn: (keys: string[], value: any) => void,
-  incoming = false
+  fn: (keys: string[], value: any, key: string, parentNames: string[]) => void,
+  incoming = false,
+  parentNames: string[] = []
 ): void {
   const ast = isMessageAST(obj)
   Object.keys(obj).forEach(key => {
     if (ast && AST_NODE_PROPS_KEYS.includes(key)) {
       return
     }
-    const keys = parents.concat(key.split('.'))
+    const split = key.split('.')
+    const keys = parents.length ? parents.concat(split) : split
     const unsafe = keys.indexOf('__proto__')
     if (unsafe !== -1) {
       if (incoming && unsafe < keys.length - 1) {
@@ -221,11 +223,16 @@ function eachMessage(
     const value: any = obj[key]
     if (!isDictionary(value)) {
       // an array is one value, but the objects in it can have flat keys
-      fn(keys, incoming && isArray(value) ? handleFlatJson(value) : value)
+      fn(
+        keys,
+        incoming && isArray(value) ? handleFlatJson(value) : value,
+        key,
+        parentNames
+      )
       return
     }
     if (Object.keys(value).length === 0) {
-      fn(keys, value)
+      fn(keys, value, key, parentNames)
       return
     }
     if (isMessageAST(value)) {
@@ -235,10 +242,96 @@ function eachMessage(
           message[prop] = (value as Record<string, any>)[prop]
         }
       })
-      fn(keys, message)
+      fn(keys, message, key, parentNames)
     }
-    eachMessage(value as Record<string, any>, keys, fn, incoming)
+    eachMessage(
+      value as Record<string, any>,
+      keys,
+      fn,
+      incoming,
+      parentNames.concat(key)
+    )
   })
+}
+
+interface FlatMessage {
+  keys: string[]
+  value: any
+  // the key and the ones of the parents, as they are in the source
+  key: string
+  parentNames: string[]
+  // the position in the source
+  index: number
+}
+
+/**
+ * Whether the message `a` is used instead of `b` of the same source: a flat key is used over nested objects, as
+ * `handleFlatJson()` does, and otherwise the last one.
+ */
+function isPreferred(a: FlatMessage, b: FlatMessage): boolean {
+  const namesA = a.parentNames.concat(a.key)
+  const namesB = b.parentNames.concat(b.key)
+  const from = namesA.findIndex((name, i) => name !== namesB[i])
+  const isFlat = (names: string[]): boolean =>
+    names.slice(from).some(name => name.includes('.'))
+  return isFlat(namesA) === isFlat(namesB) ? a.index > b.index : isFlat(namesA)
+}
+
+/**
+ * Get the messages in `src`, without the ones that would be replaced by others in `src`:
+ * - a value that is not a message, such as `null` or an empty object, does not replace or hide messages.
+ * - only one of the messages with the same keys is used (see `isPreferred()`).
+ */
+function getWinners(src: Record<string, any>): FlatMessage[] {
+  let messages: FlatMessage[] = []
+  let blank = false
+  let flat = false
+  let nested = false
+  const isBlank = (value: unknown): boolean =>
+    !isMessageFormat(value) && !isArray(value)
+  eachMessage(
+    src,
+    [],
+    (keys, value, key, parentNames) => {
+      messages.push({ keys, value, key, parentNames, index: messages.length })
+      blank ||= isBlank(value)
+      flat ||= keys.length > parentNames.length + 1
+      nested ||= parentNames.length > 0
+    },
+    true
+  )
+  if (blank) {
+    // the paths of the messages, and of the objects that have them
+    const used = new Set<string>()
+    const arrays = new Set<string>()
+    messages.forEach(({ keys, value }) => {
+      if (!isBlank(value)) {
+        let path = ''
+        keys.forEach((key, i) => used.add((path = i ? path + '.' + key : key)))
+        isArray(value) && arrays.add(path)
+      }
+    })
+    messages = messages.filter(
+      ({ keys, value }) =>
+        !isBlank(value) ||
+        !(
+          used.has(keys.join('.')) ||
+          keys.some((_, i) => i > 0 && arrays.has(keys.slice(0, i).join('.')))
+        )
+    )
+  }
+  if (flat && nested) {
+    const winners = new Map<string, FlatMessage>()
+    messages.forEach(message => {
+      const path = message.keys.join('.')
+      const old = winners.get(path)
+      if (!old || isPreferred(message, old)) {
+        winners.set(path, message)
+      }
+    })
+    messages = [...winners.values()]
+  }
+  return messages
 }
 
 /**
@@ -251,24 +344,18 @@ export function mergeFlatJson(
   des: Record<string, any>
 ): void {
   // collect them before writing, so that `des` is not changed if a key is unsafe
-  const messages: [string[], any][] = []
-  const arrays = new Set<string>()
-  eachMessage(
-    src,
-    [],
-    (keys, value) => {
-      messages.push([keys, value])
-      isArray(value) && arrays.add(keys.join('.'))
-    },
-    true
-  )
+  const messages = getWinners(src)
+  const arrays = new Map<string, FlatMessage>()
+  messages.forEach(message => {
+    isArray(message.value) && arrays.set(message.keys.join('.'), message)
+  })
   const keepFlat = (keys: string[], value: any, empty: boolean): void => {
     const key = keys.join('.')
     if (!empty || !hasOwn(des, key)) {
       des[key] = value
     }
   }
-  const set = (keys: string[], value: any): void => {
+  const set = (keys: string[], value: any, fill: boolean): void => {
     // an empty object does not replace a message or other objects
     const empty = isDictionary(value) && Object.keys(value).length === 0
     const last = keys.length - 1
@@ -283,7 +370,8 @@ export function mergeFlatJson(
         const next: unknown = getOwn(current, keys[i])
         if (
           isDictionary(next) ||
-          (isArray(next) && /^\d+$/.test(keys[i + 1]))
+          // an array in the array is set to its property, as its elements can't be resolved with a flat key
+          (isArray(next) && (/^\d+$/.test(keys[i + 1]) || isArray(value)))
         ) {
           current = next
           continue
@@ -306,7 +394,7 @@ export function mergeFlatJson(
     }
 
     const old: unknown = getOwn(current, keys[last])
-    if (empty && old != null) {
+    if ((empty || fill) && old != null) {
       return
     }
     if (isDictionary(old) && isMessageFormat(value)) {
@@ -330,23 +418,29 @@ export function mergeFlatJson(
     current[keys[last]] = value
   }
   // keep the order of `src`, but a message in an array (e.g. `list.0.label`) waits until the array is set
-  const waiting = new Map<string, [string[], any][]>()
-  const visit = (message: [string[], any]): void => {
-    const [keys, value] = message
+  const waiting = new Map<string, FlatMessage[]>()
+  const done = new Set<string>()
+  const visit = (message: FlatMessage): void => {
+    const { keys, value } = message
+    let fill = false
     if (arrays.size) {
       for (let i = 1; i < keys.length; i++) {
         const path = keys.slice(0, i).join('.')
-        if (arrays.has(path)) {
+        const array = arrays.get(path)
+        if (array && !done.has(path)) {
           const list = waiting.get(path)
           list ? list.push(message) : waiting.set(path, [message])
           return
         }
+        // the elements of the array are used over it
+        fill ||= !!array && isPreferred(array, message)
       }
     }
-    set(keys, value)
+    set(keys, value, fill)
     if (isArray(value)) {
       const path = keys.join('.')
-      arrays.delete(path) && waiting.get(path)?.forEach(visit)
+      done.add(path)
+      waiting.get(path)?.forEach(visit)
     }
   }
   messages.forEach(visit)
@@ -378,13 +472,14 @@ function firstName(key: string): string {
 function getFlatParts(message: Record<string, any>): Map<string, string[]> {
   const parts = new Map<string, string[]>()
   const keys = Object.keys(message)
-  keys.forEach(key => {
+  const names = keys.map(firstName)
+  keys.forEach((key, i) => {
     const value = message[key]
     if (key.includes('.') || (isObject(value) && hasFlatKey(value))) {
-      parts.set(firstName(key), [])
+      parts.has(names[i]) || parts.set(names[i], [])
     }
   })
-  parts.size && keys.forEach(key => parts.get(firstName(key))?.push(key))
+  parts.size && keys.forEach((key, i) => parts.get(names[i])?.push(key))
   return parts
 }
 
@@ -417,13 +512,15 @@ export function convertFlatJson(message: unknown): void {
   // so read the messages of each part just before they are transformed
   const convert = (keys: string[], retry: boolean): void => {
     const part = {} as Record<string, any>
+    // copy the objects, as `mergeFlatJson()` uses the ones of its source
+    let copied = part
     keys.forEach(key => {
       if (hasOwn(target, key)) {
         part[key] = target[key]
+        copied = isObject(part[key]) ? {} : copied
       }
     })
-    const copied = {}
-    deepCopy(part, copied)
+    copied !== part && deepCopy(part, copied)
     const converted = {} as Record<string, any>
     mergeFlatJson(copied, converted)
     // `message` can be frozen, so write only what is changed
@@ -437,10 +534,10 @@ export function convertFlatJson(message: unknown): void {
     })
     const rest = Object.keys(part).filter(key => !hasOwn(converted, key))
     const updated = rest.filter(
-      key => retry && hasOwn(target, key) && target[key] !== part[key]
+      key => retry && target[key] !== part[key] && hasOwn(target, key)
     )
-    rest.forEach(key => updated.includes(key) || delete target[key])
     updated.length && convert([...Object.keys(converted), ...updated], false)
+    rest.forEach(key => updated.includes(key) || delete target[key])
   }
   getFlatParts(target).forEach(keys => convert(keys, true))
 }
