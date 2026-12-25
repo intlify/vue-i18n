@@ -29,7 +29,7 @@
     "access": "public"
   },
   "engines": {
-    "node": ">= 22"
+    "node": ">= 24"
   },
   "type": "module",
   "sideEffects": false,
