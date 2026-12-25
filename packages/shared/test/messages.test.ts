@@ -232,17 +232,30 @@ describe('message AST', () => {
   })
 
   test('sets a new object for a message over nested messages', () => {
-    const hello: Record<string, any> = { kept: short.plain(), deep: { a: 'A' } }
+    const sub = { a: 'A' }
+    const hello: Record<string, any> = {
+      kept: short.plain(),
+      deep: { a: 'A' },
+      sub
+    }
     const destination: Record<string, any> = { hello }
 
-    deepCopy({ hello: { ...short.named(), deep: { b: 'B' } } }, destination)
+    deepCopy(
+      { hello: { ...short.named(), deep: { b: 'B' }, sub: short.named() } },
+      destination
+    )
 
     expect(destination).toEqual({
-      hello: { ...short.named(), kept: short.plain(), deep: { a: 'A', b: 'B' } }
+      hello: {
+        ...short.named(),
+        kept: short.plain(),
+        deep: { a: 'A', b: 'B' },
+        sub: { ...short.named(), a: 'A' }
+      }
     })
     // Vue does not notice a message that is written into the old object
     expect(destination.hello).not.toBe(hello)
-    expect(hello).not.toHaveProperty('t')
+    expect(destination.hello.sub).not.toBe(sub)
     // the nested messages are not copied
     expect(destination.hello.deep).toBe(hello.deep)
   })
@@ -268,6 +281,22 @@ describe('message AST', () => {
       kept: 'Kept',
       sub: 'New'
     })
+  })
+
+  test('sets a new object for a message over nested messages if there is an error', () => {
+    const source = { hello: short.named(), frozen: { sub: 'New' } }
+    const old = [{ sub: 'Sub' }, { sub: 'Sub' }]
+    const destination = { hello: old[0], frozen: Object.freeze({ sub: 'Sub' }) }
+    const next = { hello: old[1] }
+
+    expect(() => deepCopy(source, destination)).toThrow(TypeError)
+
+    expect(destination.hello).not.toBe(old[0])
+    expect(destination.hello).toEqual({ ...short.named(), sub: 'Sub' })
+
+    // the next merge is not a part of the one with the error
+    deepCopy(source, next)
+    expect(next.hello).not.toBe(old[1])
   })
 
   test('walks deep chains of messages over nested messages iteratively', () => {
