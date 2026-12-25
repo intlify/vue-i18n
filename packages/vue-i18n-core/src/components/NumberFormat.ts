@@ -6,7 +6,7 @@ import { BaseFormatPropsValidators } from './base'
 import { renderFormatter } from './formatRenderer'
 
 import type { NumberOptions } from '@intlify/core-base'
-import type { ComponentOptions, SetupContext, VNodeProps } from 'vue'
+import type { ComponentOptions, PropType, SetupContext, VNodeProps } from 'vue'
 import type { ComposerInternalInstance } from '../composer'
 import type { BaseFormatProps } from './base'
 import type { FormattableProps } from './formatRenderer'
@@ -16,7 +16,7 @@ import type { FormattableProps } from './formatRenderer'
  *
  * @VueI18nComponent
  */
-export type NumberFormatProps = FormattableProps<number, Intl.NumberFormatOptions>
+export type NumberFormatProps = FormattableProps<number | bigint, Intl.NumberFormatOptions>
 
 // TODO:
 /** @alias */
@@ -26,7 +26,12 @@ export const NumberFormatImpl: ComponentOptions<NumberFormatProps> = /* #__PURE_
     props: /* #__PURE__*/ assign(
       {
         value: {
-          type: Number,
+          // `BigInt` is not defined on the engines without its support.
+          // For the cast, see https://github.com/vuejs/core/issues/5652
+          type:
+            typeof BigInt === 'undefined'
+              ? Number
+              : [Number, BigInt as unknown as PropType<bigint>],
           required: true
         },
         format: {
@@ -42,8 +47,8 @@ export const NumberFormatImpl: ComponentOptions<NumberFormatProps> = /* #__PURE_
         })) as ComposerInternalInstance
 
       return renderFormatter<
-        FormattableProps<number, Intl.NumberFormatOptions>,
-        number,
+        FormattableProps<number | bigint, Intl.NumberFormatOptions>,
+        number | bigint,
         Intl.NumberFormatOptions,
         NumberOptions,
         Intl.NumberFormatPart

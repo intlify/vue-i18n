@@ -82,18 +82,23 @@ export interface NumberOptions<Key = string, Locales = Locale>
   part?: boolean
 }
 
+// `Intl.NumberFormat` formats a bigint without the loss of precision of a number
+function isFormattable(value: unknown): value is number | bigint {
+  return isNumber(value) || typeof value === 'bigint'
+}
+
 /**
  * `number` function overloads
  */
 
 export function number<Context extends CoreContext<Message, {}, {}, {}>, Message = string>(
   context: Context,
-  value: number
+  value: number | bigint
 ): string | number | Intl.NumberFormatPart[]
 
 export function number<
   Context extends CoreContext<Message, {}, {}, {}>,
-  Value extends number = number,
+  Value extends number | bigint = number,
   Key extends string = string,
   ResourceKeys extends PickupFormatKeys<Context['numberFormats']> = PickupFormatKeys<
     Context['numberFormats']
@@ -107,7 +112,7 @@ export function number<
 
 export function number<
   Context extends CoreContext<Message, {}, {}, {}>,
-  Value extends number = number,
+  Value extends number | bigint = number,
   Key extends string = string,
   ResourceKeys extends PickupFormatKeys<Context['numberFormats']> = PickupFormatKeys<
     Context['numberFormats']
@@ -122,7 +127,7 @@ export function number<
 
 export function number<
   Context extends CoreContext<Message, {}, {}, {}>,
-  Value extends number = number,
+  Value extends number | bigint = number,
   Key extends string = string,
   ResourceKeys extends PickupFormatKeys<Context['numberFormats']> = PickupFormatKeys<
     Context['numberFormats']
@@ -137,7 +142,7 @@ export function number<
 
 export function number<
   Context extends CoreContext<Message, {}, {}, {}>,
-  Value extends number = number,
+  Value extends number | bigint = number,
   Key extends string = string,
   ResourceKeys extends PickupFormatKeys<Context['numberFormats']> = PickupFormatKeys<
     Context['numberFormats']
@@ -164,7 +169,7 @@ export function number<Context extends CoreContext<Message, {}, {}, {}>, Message
     return MISSING_RESOLVE_VALUE
   }
 
-  if (!isNumber(args[0])) {
+  if (!isFormattable(args[0])) {
     if (__DEV__) {
       onWarn(getWarnMessage(CoreWarnCodes.INVALID_NUMBER_ARGUMENT, { value: String(args[0]) }))
     }
@@ -208,12 +213,12 @@ export const NUMBER_FORMAT_OPTIONS_KEYS: string[] = [
 /** @internal */
 export function parseNumberArgs(
   ...args: unknown[]
-): [string, number, NumberOptions, Intl.NumberFormatOptions] {
+): [string, number | bigint, NumberOptions, Intl.NumberFormatOptions] {
   const [arg1] = args
   const options = create() as NumberOptions
   const initialOverrides = create() as Intl.NumberFormatOptions
 
-  if (!isNumber(arg1)) {
+  if (!isFormattable(arg1)) {
     throw createCoreError(CoreErrorCodes.INVALID_ARGUMENT)
   }
   const value = arg1

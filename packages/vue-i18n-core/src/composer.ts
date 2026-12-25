@@ -1260,13 +1260,13 @@ export interface ComposerNumberFormatting<
    * See about:
    * - [Number formatting](../../../guide/essentials/number)
    *
-   * @throws Error if `value` is not a number.
+   * @throws Error if `value` is not a number or bigint.
    *
-   * @param value - A number value
+   * @param value - A number or bigint value
    *
    * @returns Formatted value
    */
-  (value: number): string
+  (value: number | bigint): string
   /**
    * Number Formatting
    *
@@ -1275,7 +1275,7 @@ export interface ComposerNumberFormatting<
    *
    * In this overloaded `n`, format in number format for a key registered in number formats.
    *
-   * @param value - A number value
+   * @param value - A number or bigint value
    * @param keyOrOptions - A key of number formats, or additional {@link NumberOptions | options} for number formatting
    *
    * @returns Formatted value
@@ -1287,7 +1287,7 @@ export interface ComposerNumberFormatting<
       | ResourceKeys
       | NumberOptions<Key | ResourceKeys, Locales>
   >(
-    value: number,
+    value: number | bigint,
     keyOrOptions: OptionsType
   ): IsPart<OptionsType> extends true ? Intl.NumberFormatPart[] : string
   /**
@@ -1298,7 +1298,7 @@ export interface ComposerNumberFormatting<
    *
    * In this overloaded `n`, format in number format for a key registered in number formats at target locale.
    *
-   * @param value - A number value
+   * @param value - A number or bigint value
    * @param keyOrOptions - A key of number formats, or additional {@link NumberOptions | options} for number formatting
    * @param locale - A locale, it will be used over than global scope or local scope.
    *
@@ -1311,7 +1311,7 @@ export interface ComposerNumberFormatting<
       | ResourceKeys
       | NumberOptions<Key | ResourceKeys, Locales>
   >(
-    value: number,
+    value: number | bigint,
     keyOrOptions: OptionsType,
     locale: Locales
   ): IsPart<OptionsType> extends true ? Intl.NumberFormatPart[] : string
