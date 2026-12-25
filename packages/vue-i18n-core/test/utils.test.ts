@@ -358,12 +358,15 @@ describe('mergeFlatJson', () => {
       merge({ a: 'a', 'b.c': 'c' }, { a: {}, b: {}, 'a.x': {}, 'b.c.x.y': {} })
     ).toEqual({
       a: 'a',
-      b: { c: 'c' }
+      b: { c: 'c' },
+      // as there is a message on their path
+      'a.x': {},
+      'b.c.x.y': {}
     })
     expect(merge({ a: null }, { a: {} })).toEqual({ a: {} })
     expect(
       merge({ a: ['x'], b: 1 }, { 'a.y': {}, 'a.0.y': {}, 'b.y': {} })
-    ).toEqual({ a: ['x'], b: 1 })
+    ).toEqual({ a: ['x'], b: 1, 'a.y': {}, 'a.0.y': {}, 'b.y': {} })
   })
 
   test('the order of the source is kept', () => {
@@ -392,6 +395,72 @@ describe('mergeFlatJson', () => {
     })
     expect(Object.keys(list)).toEqual(['first', 'list', 'end'])
     expect(list.list).toEqual([{ a: 'a', b: 'b' }])
+    const item: any = merge({
+      'list.0.first': 'first',
+      list: [{}],
+      'list.0.items.0': 'item',
+      'list.0.items': ['x', 'y'],
+      'list.0.last': 'last'
+    })
+    expect(item).toEqual({
+      list: [{ first: 'first', items: ['x', 'y'], last: 'last' }]
+    })
+    expect(Object.keys(item.list[0])).toEqual(['first', 'items', 'last'])
+    // also with an empty key
+    expect(merge({ '.0': 'b', '': ['a', 'c'] })).toEqual({ '': ['b', 'c'] })
+    expect(merge({ '': ['a'], '.0': 'b' })).toEqual({ '': ['b'] })
+    // the elements of a later array are used, and the other messages in it are kept
+    const label = { 'a.list.0.label': 'label', 'a.list.0.x': 'x' }
+    const expected = { a: { list: [{ x: 'X', label: 'label' }] } }
+    expect(merge({ ...label, 'a.list': [{ x: 'X' }] })).toEqual(expected)
+    expect(
+      merge({ ...label, 'a.list': [{ x: 'X' }], a: { list: [{ y: 'y' }] } })
+    ).toEqual(expected)
+    expect(
+      merge({ ...label, 'a.list': [{ x: 'X' }], a: { list: 'List' } })
+    ).toEqual(expected)
+    const nested: any = merge({ list: ['x'], 'list.items': ['item'] })
+    expect(nested.list.items).toEqual(['item'])
+    // a value that is not a message in the array does not hide the message, and is kept if nothing else is there
+    for (const blank of [null, false, 0, {}]) {
+      expect(merge({ 'a.list.0': 'x', 'a.list': [blank] })).toEqual({
+        a: { list: ['x'] }
+      })
+      expect(merge({ ...label, 'a.list': [{ label: blank, x: 'X' }] })).toEqual(
+        expected
+      )
+      expect(merge({ list: ['x'], 'list.0': blank })).toEqual({ list: ['x'] })
+      expect(merge({ list: ['x'], 'list.length': blank })).toEqual({
+        list: ['x']
+      })
+      expect(merge({ list: [], 'list.0': blank })).toEqual({ list: [blank] })
+      expect(merge({ 'list.0': blank, list: [] })).toEqual({ list: [blank] })
+    }
+    // also an object that has no messages
+    expect(merge({ 'a.list.0': 'x', 'a.list': [{ label: null }] })).toEqual({
+      a: { list: ['x'] }
+    })
+    // a message above the array keeps the array and the messages in it flat, whatever the order is
+    for (const src of [
+      { ...label, 'a.list': [{ y: 'y' }], a: 'a' },
+      { 'a.list': [{ y: 'y' }], ...label, a: 'a' },
+      { a: 'a', 'a.list': [{ y: 'y' }], ...label }
+    ]) {
+      expect(merge(src)).toEqual({ a: 'a', 'a.list': [{ y: 'y' }], ...label })
+    }
+    // an array is not set to the `length` of an array
+    expect(merge({ list: ['x'], 'list.length': ['item'] })).toEqual({
+      list: { length: ['item'] }
+    })
+    const des = { list: ['x'] }
+    mergeFlatJson({ 'list.length': [] }, des)
+    expect(des).toEqual({ list: { length: [] } })
+    // an array with a flat key is used over the others
+    expect(
+      merge({ a: { b: ['1', '2'] }, 'a.b.0': 'x', 'a.b': ['3', '4'] })
+    ).toEqual({
+      a: { b: ['3', '4'] }
+    })
   })
 
   test('nothing is set if a key is unsafe', () => {
@@ -505,7 +574,7 @@ describe('nested objects and flat keys that are given together', () => {
       }
     )
 
-    test('objects are merged, and the later message is used for the same key', () => {
+    test('objects are merged, and the message with a flat key is used for the same key', () => {
       expect(
         give({ a: { b: { c: 'c', d: 'd' } }, 'a.b': { d: 'D', e: 'e' } })
       ).toEqual({
@@ -514,7 +583,7 @@ describe('nested objects and flat keys that are given together', () => {
       expect(
         give({ 'a.b': { d: 'D', e: 'e' }, a: { b: { c: 'c', d: 'd' } } })
       ).toEqual({
-        a: { b: { c: 'c', d: 'd', e: 'e' } }
+        a: { b: { c: 'c', d: 'D', e: 'e' } }
       })
     })
 
@@ -528,9 +597,18 @@ describe('nested objects and flat keys that are given together', () => {
         a: { b: ['x'] },
         'a.b.c': 'c'
       })
-      expect(give({ a: { b: { c: 'c' } }, 'a.b': null })).toEqual({
-        a: { b: null }
-      })
+      // a value that is not a message does not hide the messages
+      for (const blank of [null, false, 0, {}]) {
+        const expected = { a: { b: { c: 'c' } } }
+        expect(give({ a: { b: { c: 'c' } }, 'a.b': blank })).toEqual(expected)
+        expect(give({ 'a.b.c': 'c', 'a.b': blank })).toEqual(expected)
+        expect(give({ 'a.b': blank, 'a.b.c': 'c' })).toEqual(expected)
+        expect(give({ 'a.b.c': 'c', a: { b: blank } })).toEqual(expected)
+        expect(give({ a: { b: 'b' }, 'a.b': blank })).toEqual({ a: { b: 'b' } })
+        expect(give({ 'a.b': blank, 'a.c': 'c' })).toEqual({
+          a: { b: blank, c: 'c' }
+        })
+      }
       expect(give({ a: { b: 'b' }, 'a.b': {}, 'c.d': {} })).toEqual({
         a: { b: 'b' },
         c: { d: {} }
@@ -647,6 +725,7 @@ describe('nested objects and flat keys that are given together', () => {
     const en: any = Object.freeze({
       menu,
       'menu.file.open': 'Open',
+      'menu.file.close': {},
       other: menu
     })
     const messages: any = getLocaleMessages('en', {
@@ -672,6 +751,155 @@ describe('nested objects and flat keys that are given together', () => {
     stop()
     expect(en).toEqual({ menu: { file: 'File' }, other: 'new', added: 'added' })
   })
+
+  test('the messages with a flat key that a sync watcher sets during the conversion are kept', () => {
+    const en: any = reactive({
+      'x.y': 'Y',
+      'x.z': 'Z',
+      menu: { edit: 'Edit' },
+      'menu.file': 'File'
+    })
+    const stop = watch(
+      () => en.x,
+      () => {
+        en['x.y'] = 'New Y'
+        en.menu = { edit: 'New Edit' }
+      },
+      { flush: 'sync' }
+    )
+    getLocaleMessages('en', { messages: { en }, flatJson: true })
+    stop()
+    expect(en).toEqual({
+      x: { y: 'New Y', z: 'Z' },
+      menu: { edit: 'New Edit', file: 'File' }
+    })
+  })
+
+  test('the last value that sync watchers set during the conversion is kept', () => {
+    const menu = { edit: 'Edit' }
+    const en: any = reactive({ 'x.y': 'Y', menu, 'menu.file': 'File' })
+    const stops = [
+      watch(
+        () => en.x,
+        () => {
+          en.menu.edit = 'First'
+        },
+        { flush: 'sync' }
+      ),
+      watch(
+        () => en.menu,
+        value => {
+          value.edit += ', latest'
+        },
+        { flush: 'sync' }
+      )
+    ]
+    getLocaleMessages('en', { messages: { en }, flatJson: true })
+    stops.forEach(stop => stop())
+    expect(en).toEqual({
+      x: { y: 'Y' },
+      menu: { edit: 'First, latest', file: 'File' }
+    })
+    // only the watcher wrote into the given object
+    expect(menu).toEqual({ edit: 'First' })
+  })
+
+  test('an object that is used for other locales is not written into, also with a sync watcher', () => {
+    const menu = { file: 'File' }
+    const en: any = reactive({ 'x.y': 'Y', 'menu.file': 'File', menu })
+    const stop = watch(
+      () => en.x,
+      () => {
+        en['menu.file'] = 'Updated'
+      },
+      { flush: 'sync' }
+    )
+    getLocaleMessages('en', { messages: { en }, flatJson: true })
+    stop()
+    expect(menu).toEqual({ file: 'File' })
+    // as the flat key is used for the same key
+    expect(en).toEqual({ x: { y: 'Y' }, menu: { file: 'Updated' } })
+  })
+
+  test('a message that a sync watcher sets in place of the object is kept with the flat key', () => {
+    const en: any = reactive({ 'x.y': 'Y' })
+    const stop = watch(
+      () => en.x,
+      value => {
+        if (typeof value === 'object') {
+          en.x = 'X'
+          en['x.y'] = 'Updated'
+        }
+      },
+      { flush: 'sync' }
+    )
+    getLocaleMessages('en', { messages: { en }, flatJson: true })
+    stop()
+    expect(en).toEqual({ x: 'X', 'x.y': 'Updated' })
+  })
+
+  test('a message that a sync watcher sets while the flat keys are deleted is kept', () => {
+    const en: any = reactive({ 'x.y': 'Y', 'x.z': 'Z' })
+    let updated = false
+    const stops = [
+      watch(
+        () => en.x,
+        () => {
+          if (!updated) {
+            updated = true
+            en['x.y'] = 'Updated'
+          }
+        },
+        { flush: 'sync' }
+      ),
+      watch(
+        () => en['x.z'],
+        value => {
+          if (value === undefined) {
+            en.x.y = 'Latest'
+          }
+        },
+        { flush: 'sync' }
+      )
+    ]
+    getLocaleMessages('en', { messages: { en }, flatJson: true })
+    stops.forEach(stop => stop())
+    expect(en).toEqual({ x: { y: 'Latest', z: 'Z' } })
+  })
+
+  test.each([false, true])(
+    'a flat key that a sync watcher sets when another one is deleted is kept (updated before: %s)',
+    updateBefore => {
+      const en: any = reactive({ 'x.y': 'Y', 'x.z': 'Z' })
+      let updated = !updateBefore
+      const stops = [
+        watch(
+          () => en.x,
+          () => {
+            if (!updated) {
+              updated = true
+              en['x.y'] = 'Updated'
+            }
+          },
+          { flush: 'sync' }
+        ),
+        watch(
+          () => en['x.y'],
+          value => {
+            if (value === undefined) {
+              en['x.z'] = 'Latest'
+            }
+          },
+          { flush: 'sync' }
+        )
+      ]
+      getLocaleMessages('en', { messages: { en }, flatJson: true })
+      stops.forEach(stop => stop())
+      expect(en).toEqual({
+        x: { y: updateBefore ? 'Updated' : 'Y', z: 'Latest' }
+      })
+    }
+  )
 
   test('composers can use the same messages', () => {
     const en = { menu: { file: { open: 'Open' } }, 'menu.file': 'File' }

@@ -28,6 +28,7 @@ import {
   inBrowser,
   isArray,
   isBoolean,
+  isEmptyObject,
   isFunction,
   isNumber,
   isObject,
@@ -2695,10 +2696,12 @@ export function createComposer(options: any = {}): any {
       _locale.value
     )
     for (let i = 0; i < locales.length; i++) {
-      const messageValue =
-        resolveLocaleMessageValue(locales[i], key) ??
-        // an object whose messages are kept flat, as there is a message on its path
-        (flatJson ? getFlatMessages(getLocaleMessage(locales[i]), key) : null)
+      let messageValue = resolveLocaleMessageValue(locales[i], key)
+      // an object whose messages are kept flat, as there is a message on its path
+      if (flatJson && (messageValue == null || isEmptyObject(messageValue))) {
+        messageValue =
+          getFlatMessages(getLocaleMessage(locales[i]), key) ?? messageValue
+      }
       if (messageValue != null) {
         messages = messageValue as LocaleMessageValue<Message>
         break
