@@ -77,6 +77,28 @@ test('deepCopy replaces arrays without retaining source references', () => {
   })
 })
 
+test('deepCopy sets a new object or array as a whole', () => {
+  const source = { hello: { deep: { a: 'A' } }, list: [{ b: 'B' }, ['c']] }
+  const values: string[] = []
+  // a sync watcher of Vue runs as soon as a value is set, so it would get a message that is not complete
+  const destination = new Proxy({} as Record<string, any>, {
+    set(target, key, value) {
+      values.push(JSON.stringify(value))
+      return Reflect.set(target, key, value)
+    }
+  })
+
+  deepCopy(source, destination)
+
+  expect(values).toEqual([
+    JSON.stringify(source.hello),
+    JSON.stringify(source.list)
+  ])
+  // without retaining source references
+  expect(destination.hello.deep).not.toBe(source.hello.deep)
+  expect(destination.list[0]).not.toBe(source.list[0])
+})
+
 describe('CVE-2024-52810', () => {
   test('__proto__', () => {
     const source = '{ "__proto__": { "pollutedKey": 123 } }'
