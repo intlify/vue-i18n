@@ -440,6 +440,18 @@ describe('mergeFlatJson', () => {
     expect(merge({ 'a.list.0': 'x', 'a.list': [{ label: null }] })).toEqual({
       a: { list: ['x'] }
     })
+    // and only the messages in the replaced object are kept
+    for (const blank of [null, false, 0, {}]) {
+      const list = [{ label: blank, x: 'X', y: { a: blank, b: 'B' } }]
+      expect(merge({ 'a.list': [{ label: blank }], 'a.list.0': 'x' })).toEqual({
+        a: { list: ['x'] }
+      })
+      expect(merge({ 'a.list': list, 'a.list.0': 'x' })).toEqual({
+        a: { list: ['x'] },
+        'a.list.0.x': 'X',
+        'a.list.0.y.b': 'B'
+      })
+    }
     // a message above the array keeps the array and the messages in it flat, whatever the order is
     for (const src of [
       { ...label, 'a.list': [{ y: 'y' }], a: 'a' },
