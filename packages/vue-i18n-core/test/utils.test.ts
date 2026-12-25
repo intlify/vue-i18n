@@ -5,7 +5,9 @@ import {
   createApp,
   defineComponent,
   getCurrentInstance as getVueCurrentInstance,
-  toRaw
+  toRaw,
+  reactive,
+  watch
 } from 'vue'
 import { createComposer } from '../src/composer'
 import {
@@ -626,6 +628,49 @@ describe('nested objects and flat keys that are given together', () => {
     })
     expect(messages.en).toBe(en)
     expect(messages.en.menu).toBe(en.menu)
+  })
+
+  test('only the messages that share a name with a flat key are rewritten', () => {
+    const other = { x: 'x' }
+    const en: any = { other, menu: { edit: 'Edit' }, 'menu.file': 'File' }
+    getLocaleMessages('en', { messages: { en }, flatJson: true })
+    expect(en).toEqual({
+      other: { x: 'x' },
+      menu: { edit: 'Edit', file: 'File' }
+    })
+    expect(en.other).toBe(other)
+  })
+
+  test('a locale that is converted already can be frozen', () => {
+    const list = Object.freeze([Object.freeze({ x: 'x' })])
+    const menu = Object.freeze({ file: 'File', list })
+    const en: any = Object.freeze({
+      menu,
+      'menu.file.open': 'Open',
+      other: menu
+    })
+    const messages: any = getLocaleMessages('en', {
+      messages: { en },
+      flatJson: true
+    })
+    expect(messages.en).toBe(en)
+    const composer = createComposer({ locale: 'en', flatJson: true })
+    expect(() => composer.setLocaleMessage('en', en)).not.toThrow()
+  })
+
+  test('the messages that a sync watcher sets during the conversion are kept', () => {
+    const en: any = reactive({ 'menu.file': 'File', other: 'old' })
+    const stop = watch(
+      () => en.menu,
+      () => {
+        en.other = 'new'
+        en.added = 'added'
+      },
+      { flush: 'sync' }
+    )
+    getLocaleMessages('en', { messages: { en }, flatJson: true })
+    stop()
+    expect(en).toEqual({ menu: { file: 'File' }, other: 'new', added: 'added' })
   })
 
   test('composers can use the same messages', () => {

@@ -358,31 +358,102 @@ function hasFlatKey(obj: object): boolean {
 }
 
 /**
+ * The parts of the locale messages `message` that have to be transformed: the ones with a flat key, together with the
+ * others that have the same first name (e.g. `a` and `a.b`), by that name. The rest can be resolved as it is.
+ */
+function getFlatParts(
+  message: Record<string, any>
+): Map<string, Record<string, any>> {
+  const parts = new Map<string, Record<string, any>>()
+  const keys = Object.keys(message)
+  const nameOf = (key: string): string => key.split('.', 1)[0]
+  keys.forEach(key => {
+    const value = message[key]
+    if (key.includes('.') || (isObject(value) && hasFlatKey(value))) {
+      parts.set(nameOf(key), {})
+    }
+  })
+  parts.size &&
+    keys.forEach(key => {
+      const part = parts.get(nameOf(key))
+      if (part) {
+        part[key] = message[key]
+      }
+    })
+  return parts
+}
+
+function isSameValue(a: unknown, b: unknown): boolean {
+  if (a === b || !isObject(a) || !isObject(b)) {
+    return a === b
+  }
+  const keys = Object.keys(a)
+  return (
+    isArray(a) === isArray(b) &&
+    keys.length === Object.keys(b).length &&
+    keys.every(
+      key => hasOwn(b, key) && isSameValue((a as any)[key], (b as any)[key])
+    )
+  )
+}
+
+/**
  * Transform the locale messages `message`, which can have both nested objects and flat keys, so that all of them can
  * be resolved. `message` itself is rewritten, but not the objects in it, as the application can use them also for
- * other keys and locales.
+ * other keys and locales. The messages that can be resolved already are not touched.
  */
 export function convertFlatJson(message: unknown): void {
   if (!isPlainObject(message)) {
     handleFlatJson(message)
     return
   }
-  if (!hasFlatKey(message)) {
-    return
-  }
-  const copied = {}
-  deepCopy(message, copied)
-  const converted = {} as Record<string, unknown>
-  mergeFlatJson(copied, converted)
-  const target = message as Record<string, unknown>
-  Object.keys(converted).forEach(key => {
-    target[key] = converted[key]
+  const target = message as Record<string, any>
+  const parts = getFlatParts(target)
+  // transform all of them before writing, so that `message` is not changed if a key is unsafe
+  const converted = {} as Record<string, any>
+  parts.forEach(part => {
+    const copied = {}
+    deepCopy(part, copied)
+    mergeFlatJson(copied, converted)
   })
-  Object.keys(target).forEach(key => {
-    if (!hasOwn(converted, key)) {
-      delete target[key]
+  // `message` can be reactive or frozen, so write only what is changed
+  Object.keys(converted).forEach(key => {
+    if (
+      !hasOwn(target, key) ||
+      !isSameValue(toRaw(target[key]), converted[key])
+    ) {
+      target[key] = converted[key]
     }
   })
+  parts.forEach(part => {
+    Object.keys(part).forEach(key => {
+      if (!hasOwn(converted, key)) {
+        delete target[key]
+      }
+    })
+  })
+}
+
+/**
+ * Get the messages under `path` that are kept flat in `messages`, as another message is on their path.
+ */
+export function getFlatMessages(
+  messages: Record<string, any>,
+  path: string
+): Record<string, any> | null {
+  const prefix = path + '.'
+  const found: Record<string, any> = {}
+  Object.keys(messages).forEach(key => {
+    if (key.startsWith(prefix)) {
+      found[key.slice(prefix.length)] = messages[key]
+    }
+  })
+  if (!Object.keys(found).length) {
+    return null
+  }
+  const ret = {}
+  mergeFlatJson(found, ret)
+  return ret
 }
 
 export function getLocaleMessages<Messages = {}>(

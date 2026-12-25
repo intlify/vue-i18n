@@ -67,6 +67,7 @@ import {
   createTextNode,
   getComponentOptions,
   getCurrentInstance,
+  getFlatMessages,
   getLocaleMessages,
   isUnsafeLocale,
   mergeFlatJson
@@ -2694,7 +2695,10 @@ export function createComposer(options: any = {}): any {
       _locale.value
     )
     for (let i = 0; i < locales.length; i++) {
-      const messageValue = resolveLocaleMessageValue(locales[i], key)
+      const messageValue =
+        resolveLocaleMessageValue(locales[i], key) ??
+        // an object whose messages are kept flat, as there is a message on its path
+        (flatJson ? getFlatMessages(getLocaleMessage(locales[i]), key) : null)
       if (messageValue != null) {
         messages = messageValue as LocaleMessageValue<Message>
         break
