@@ -185,17 +185,24 @@ function isDictionary(value: unknown): value is Record<string, any> {
   return isObject(value) && !isArray(value)
 }
 
+function firstName(key: string): string {
+  const dot = key.indexOf('.')
+  return dot === -1 ? key : key.slice(0, dot)
+}
+
 /**
  * Call `fn` with each message (or other value, such as an empty object) in `obj` and the keys to it.
  * Flat keys are split. If `incoming` is true, they are also converted in arrays, and unsafe keys throw an error
  * instead of being skipped.
  * A message AST comes first without the messages nested in it, and then they come.
+ * If `names` is given, the values in `obj` with other first names are not gone into.
  */
 function eachMessage(
   obj: Record<string, any>,
   parents: string[],
   fn: (keys: string[], value: any) => void,
-  incoming = false
+  incoming = false,
+  names?: Set<string>
 ): void {
   const ast = isMessageAST(obj)
   Object.keys(obj).forEach(key => {
@@ -211,6 +218,10 @@ function eachMessage(
       return
     }
     const value: any = obj[key]
+    if (names && !names.has(keys[0])) {
+      fn(keys, value)
+      return
+    }
     if (!isDictionary(value)) {
       // an array is one value, but the objects in it can have flat keys
       fn(keys, incoming && isArray(value) ? handleFlatJson(value) : value)
@@ -237,8 +248,13 @@ function eachMessage(
  * Merge `src`, which can have flat keys, into `des`, which is transformed already.
  * A message that can't be resolved in the nested objects, as another message is on its path, is set to `des`
  * with the flat key, as `handleFlatJson()` does. The objects in `src` are used in `des`, so pass a copy.
+ * If `names` is given, only the messages with these first names are transformed, and the others are set as they are.
  */
-export function mergeFlatJson(src: Record<string, any>, des: Record<string, any>): void {
+export function mergeFlatJson(
+  src: Record<string, any>,
+  des: Record<string, any>,
+  names?: Set<string>
+): void {
   // collect them before writing, so that `des` is not changed if a key is unsafe
   const messages: [string[], any][] = []
   const arrays = new Set<string>()
@@ -249,7 +265,8 @@ export function mergeFlatJson(src: Record<string, any>, des: Record<string, any>
       messages.push([keys, value])
       isArray(value) && arrays.add(keys.join('.'))
     },
-    true
+    true,
+    names
   )
   // keep the order of `src`, but set the messages in an array (e.g. `list.0.label`) after the array.
   // the arrays in it come first, the outer ones before the ones in them
@@ -265,6 +282,12 @@ export function mergeFlatJson(src: Record<string, any>, des: Record<string, any>
         .sort(([a], [b]) => (a === b ? 0 : a - b))
         .map(([, message]) => message)
     : messages
+  const keepFlat = (keys: string[], value: any, empty: boolean): void => {
+    const key = keys.join('.')
+    if (!empty || !hasOwn(des, key)) {
+      des[key] = value
+    }
+  }
   ordered.forEach(([keys, value]) => {
     // an empty object does not replace a message or other objects
     const empty = isDictionary(value) && Object.keys(value).length === 0
@@ -273,9 +296,7 @@ export function mergeFlatJson(src: Record<string, any>, des: Record<string, any>
     for (let i = 0; i <= last; i++) {
       // a nested message can't be resolved with a property name of the message AST
       if (AST_NODE_PROPS_KEYS.includes(keys[i]) && isMessageAST(current)) {
-        if (!empty) {
-          des[keys.join('.')] = value
-        }
+        keepFlat(keys, value, empty)
         return
       }
       if (i < last) {
@@ -292,9 +313,7 @@ export function mergeFlatJson(src: Record<string, any>, des: Record<string, any>
           (empty && next != null) ||
           (i > 0 && hasOwn(des, keys.slice(0, i + 1).join('.')))
         ) {
-          if (!empty) {
-            des[keys.join('.')] = value
-          }
+          keepFlat(keys, value, empty)
           return
         }
         // read it again, as `des` can be reactive, and the messages have to be set through the proxy
@@ -344,30 +363,6 @@ function hasFlatKey(obj: object): boolean {
 }
 
 /**
- * The parts of the locale messages `message` that have to be transformed: the ones with a flat key, together with the
- * others that have the same first name (e.g. `a` and `a.b`), by that name. The rest can be resolved as it is.
- */
-function getFlatParts(message: Record<string, any>): Map<string, Record<string, any>> {
-  const parts = new Map<string, Record<string, any>>()
-  const keys = Object.keys(message)
-  const nameOf = (key: string): string => key.split('.', 1)[0]
-  keys.forEach(key => {
-    const value = message[key]
-    if (key.includes('.') || (isObject(value) && hasFlatKey(value))) {
-      parts.set(nameOf(key), {})
-    }
-  })
-  parts.size &&
-    keys.forEach(key => {
-      const part = parts.get(nameOf(key))
-      if (part) {
-        part[key] = message[key]
-      }
-    })
-  return parts
-}
-
-/**
  * Transform the locale messages `message`, which can have both nested objects and flat keys, so that all of them can
  * be resolved. The objects in `message` are used in the returned one, so pass a copy.
  */
@@ -375,23 +370,19 @@ export function convertFlatJson(message: unknown): unknown {
   if (!isPlainObject(message)) {
     return handleFlatJson(message)
   }
-  const source = message as Record<string, any>
-  const parts = getFlatParts(source)
-  if (!parts.size) {
-    return message
-  }
-  const ret = {} as Record<string, any>
-  const done = new Set<string>()
-  Object.keys(source).forEach(key => {
-    const name = key.split('.', 1)[0]
-    const part = parts.get(name)
-    if (!part) {
-      ret[key] = source[key]
-    } else if (!done.has(name)) {
-      done.add(name)
-      mergeFlatJson(part, ret)
+  // the first names of the messages with a flat key. the ones with other names can be resolved as they are
+  const names = new Set<string>()
+  Object.keys(message).forEach(key => {
+    const value = (message as Record<string, unknown>)[key]
+    if (key.includes('.') || (isObject(value) && hasFlatKey(value))) {
+      names.add(firstName(key))
     }
   })
+  if (!names.size) {
+    return message
+  }
+  const ret = {}
+  mergeFlatJson(message, ret, names)
   // for the HMR hook, as `copyMerge()` does
   if (__DEV__ && inBrowser) {
     recordLocaleCopy(ret, message)
@@ -416,8 +407,11 @@ export function getFlatMessages(
   if (!Object.keys(found).length) {
     return null
   }
+  // copy them, as `mergeFlatJson()` writes into the arrays of its source
+  const copied = {}
+  deepCopy(found, copied)
   const ret = {}
-  mergeFlatJson(found, ret)
+  mergeFlatJson(copied, ret)
   return ret
 }
 

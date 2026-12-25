@@ -284,12 +284,18 @@ describe('mergeFlatJson', () => {
     expect(merge({ a: {}, 'b.c': {} })).toEqual({ a: {}, b: { c: {} } })
     expect(merge({ a: 'a', 'b.c': 'c' }, { a: {}, b: {}, 'a.x': {}, 'b.c.x.y': {} })).toEqual({
       a: 'a',
-      b: { c: 'c' }
+      b: { c: 'c' },
+      // as there is a message on their path
+      'a.x': {},
+      'b.c.x.y': {}
     })
     expect(merge({ a: null }, { a: {} })).toEqual({ a: {} })
     expect(merge({ a: ['x'], b: 1 }, { 'a.y': {}, 'a.0.y': {}, 'b.y': {} })).toEqual({
       a: ['x'],
-      b: 1
+      b: 1,
+      'a.y': {},
+      'a.0.y': {},
+      'b.y': {}
     })
   })
 
@@ -334,6 +340,12 @@ describe('mergeFlatJson', () => {
 })
 
 describe('nested objects and flat keys that are given together', () => {
+  test('the order of the keys is kept', () => {
+    const en = { a: 'A', x: { y: 'Y' }, 'a.b': { c: 'C' }, z: 'Z' } as any
+    const messages: any = getLocaleMessages('en', { messages: { en }, flatJson: true })
+    expect(Object.keys(messages.en)).toEqual(['a', 'x', 'a.b.c', 'z'])
+  })
+
   const ast = (text: string) => ({ t: 0, b: { t: 2, i: [{ t: 3 }], s: text } })
   const text = (messages: any, key: string) => {
     const value: any =
