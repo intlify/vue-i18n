@@ -369,7 +369,13 @@ export function mergeFlatJson(
       des[key] = value
     }
   }
-  const set = (keys: string[], value: any, fill: boolean): void => {
+  // `inArray`: whether the message is in an array of `src`
+  const set = (
+    keys: string[],
+    value: any,
+    fill: boolean,
+    inArray: boolean
+  ): void => {
     // an empty object does not replace a message or other objects
     const empty = isDictionary(value) && Object.keys(value).length === 0
     const last = keys.length - 1
@@ -418,15 +424,17 @@ export function mergeFlatJson(
       const ast = isMessageAST(old)
       Object.keys(old).forEach(key => {
         const isProp = AST_NODE_PROPS_KEYS.includes(key)
-        if (ast && isProp) {
+        const nested = toRaw((old as Record<string, any>)[key])
+        if ((ast && isProp) || (inArray && isBlank(nested))) {
           return
         }
-        const nested = toRaw((old as Record<string, any>)[key])
         if (isObject(value) && !isProp) {
           ;(value as Record<string, any>)[key] = nested
         } else {
           eachMessage({ [key]: nested }, keys, (path, message) => {
-            des[path.join('.')] = message
+            if (!inArray || !isBlank(message)) {
+              des[path.join('.')] = message
+            }
           })
         }
       })
@@ -439,6 +447,7 @@ export function mergeFlatJson(
   const visit = (message: FlatMessage): void => {
     const { keys, value } = message
     let fill = false
+    let inArray = false
     if (arrays.size) {
       for (let i = 1; i < keys.length; i++) {
         const path = keys.slice(0, i).join('.')
@@ -453,6 +462,7 @@ export function mergeFlatJson(
           list ? list.push(message) : waiting.set(path, [message])
           return
         }
+        inArray ||= !!array
         if (array && isBlank(value)) {
           // it is set only if the array has nothing there. a `length` would replace the array
           if (keys[i] === 'length') {
@@ -464,7 +474,7 @@ export function mergeFlatJson(
         fill ||= !!array && isPreferred(array, message)
       }
     }
-    set(keys, value, fill)
+    set(keys, value, fill, inArray)
     if (isArray(value)) {
       const path = keys.join('.')
       done.add(path)
