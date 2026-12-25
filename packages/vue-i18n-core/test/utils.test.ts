@@ -358,12 +358,15 @@ describe('mergeFlatJson', () => {
       merge({ a: 'a', 'b.c': 'c' }, { a: {}, b: {}, 'a.x': {}, 'b.c.x.y': {} })
     ).toEqual({
       a: 'a',
-      b: { c: 'c' }
+      b: { c: 'c' },
+      // as there is a message on their path
+      'a.x': {},
+      'b.c.x.y': {}
     })
     expect(merge({ a: null }, { a: {} })).toEqual({ a: {} })
     expect(
       merge({ a: ['x'], b: 1 }, { 'a.y': {}, 'a.0.y': {}, 'b.y': {} })
-    ).toEqual({ a: ['x'], b: 1 })
+    ).toEqual({ a: ['x'], b: 1, 'a.y': {}, 'a.0.y': {}, 'b.y': {} })
   })
 
   test('the order of the source is kept', () => {
@@ -647,6 +650,7 @@ describe('nested objects and flat keys that are given together', () => {
     const en: any = Object.freeze({
       menu,
       'menu.file.open': 'Open',
+      'menu.file.close': {},
       other: menu
     })
     const messages: any = getLocaleMessages('en', {
@@ -671,6 +675,29 @@ describe('nested objects and flat keys that are given together', () => {
     getLocaleMessages('en', { messages: { en }, flatJson: true })
     stop()
     expect(en).toEqual({ menu: { file: 'File' }, other: 'new', added: 'added' })
+  })
+
+  test('the messages with a flat key that a sync watcher sets during the conversion are kept', () => {
+    const en: any = reactive({
+      'x.y': 'Y',
+      'x.z': 'Z',
+      menu: { edit: 'Edit' },
+      'menu.file': 'File'
+    })
+    const stop = watch(
+      () => en.x,
+      () => {
+        en['x.y'] = 'New Y'
+        en.menu = { edit: 'New Edit' }
+      },
+      { flush: 'sync' }
+    )
+    getLocaleMessages('en', { messages: { en }, flatJson: true })
+    stop()
+    expect(en).toEqual({
+      x: { y: 'New Y', z: 'Z' },
+      menu: { edit: 'New Edit', file: 'File' }
+    })
   })
 
   test('composers can use the same messages', () => {

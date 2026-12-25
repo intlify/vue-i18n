@@ -276,6 +276,12 @@ export function mergeFlatJson(
         .sort(([a], [b]) => (a === b ? 0 : a - b))
         .map(([, message]) => message)
     : messages
+  const keepFlat = (keys: string[], value: any, empty: boolean): void => {
+    const key = keys.join('.')
+    if (!empty || !hasOwn(des, key)) {
+      des[key] = value
+    }
+  }
   ordered.forEach(([keys, value]) => {
     // an empty object does not replace a message or other objects
     const empty = isDictionary(value) && Object.keys(value).length === 0
@@ -284,9 +290,7 @@ export function mergeFlatJson(
     for (let i = 0; i <= last; i++) {
       // a nested message can't be resolved with a property name of the message AST
       if (AST_NODE_PROPS_KEYS.includes(keys[i]) && isMessageAST(current)) {
-        if (!empty) {
-          des[keys.join('.')] = value
-        }
+        keepFlat(keys, value, empty)
         return
       }
       if (i < last) {
@@ -306,9 +310,7 @@ export function mergeFlatJson(
           (empty && next != null) ||
           (i > 0 && hasOwn(des, keys.slice(0, i + 1).join('.')))
         ) {
-          if (!empty) {
-            des[keys.join('.')] = value
-          }
+          keepFlat(keys, value, empty)
           return
         }
         // read it again, as `des` can be reactive, and the messages have to be set through the proxy
@@ -357,6 +359,11 @@ function hasFlatKey(obj: object): boolean {
   })
 }
 
+function firstName(key: string): string {
+  const dot = key.indexOf('.')
+  return dot === -1 ? key : key.slice(0, dot)
+}
+
 /**
  * The parts of the locale messages `message` that have to be transformed: the ones with a flat key, together with the
  * others that have the same first name (e.g. `a` and `a.b`), by that name. The rest can be resolved as it is.
@@ -366,16 +373,15 @@ function getFlatParts(
 ): Map<string, Record<string, any>> {
   const parts = new Map<string, Record<string, any>>()
   const keys = Object.keys(message)
-  const nameOf = (key: string): string => key.split('.', 1)[0]
   keys.forEach(key => {
     const value = message[key]
     if (key.includes('.') || (isObject(value) && hasFlatKey(value))) {
-      parts.set(nameOf(key), {})
+      parts.set(firstName(key), {})
     }
   })
   parts.size &&
     keys.forEach(key => {
-      const part = parts.get(nameOf(key))
+      const part = parts.get(firstName(key))
       if (part) {
         part[key] = message[key]
       }
@@ -416,8 +422,17 @@ export function convertFlatJson(message: unknown): void {
     deepCopy(part, copied)
     mergeFlatJson(copied, converted)
   })
-  // `message` can be reactive or frozen, so write only what is changed
+  // `message` can be reactive, and a sync watcher can set messages while it is written: merge them at the end
+  const updated = {} as Record<string, any>
+  const checkUpdated = (key: string, given: unknown): void => {
+    const value = target[key]
+    if (value !== given && hasOwn(target, key)) {
+      updated[key] = value
+    }
+  }
+  // `message` can be frozen, so write only what is changed
   Object.keys(converted).forEach(key => {
+    checkUpdated(key, getOwn(parts.get(firstName(key))!, key))
     if (
       !hasOwn(target, key) ||
       !isSameValue(toRaw(target[key]), converted[key])
@@ -428,10 +443,16 @@ export function convertFlatJson(message: unknown): void {
   parts.forEach(part => {
     Object.keys(part).forEach(key => {
       if (!hasOwn(converted, key)) {
+        checkUpdated(key, part[key])
         delete target[key]
       }
     })
   })
+  if (Object.keys(updated).length) {
+    const copied = {}
+    deepCopy(updated, copied)
+    mergeFlatJson(copied, target)
+  }
 }
 
 /**
@@ -451,8 +472,11 @@ export function getFlatMessages(
   if (!Object.keys(found).length) {
     return null
   }
+  // copy them, as `mergeFlatJson()` writes into the arrays of its source
+  const copied = {}
+  deepCopy(found, copied)
   const ret = {}
-  mergeFlatJson(found, ret)
+  mergeFlatJson(copied, ret)
   return ret
 }
 
