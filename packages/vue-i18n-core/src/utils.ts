@@ -344,6 +344,30 @@ function hasFlatKey(obj: object): boolean {
 }
 
 /**
+ * The parts of the locale messages `message` that have to be transformed: the ones with a flat key, together with the
+ * others that have the same first name (e.g. `a` and `a.b`), by that name. The rest can be resolved as it is.
+ */
+function getFlatParts(message: Record<string, any>): Map<string, Record<string, any>> {
+  const parts = new Map<string, Record<string, any>>()
+  const keys = Object.keys(message)
+  const nameOf = (key: string): string => key.split('.', 1)[0]
+  keys.forEach(key => {
+    const value = message[key]
+    if (key.includes('.') || (isObject(value) && hasFlatKey(value))) {
+      parts.set(nameOf(key), {})
+    }
+  })
+  parts.size &&
+    keys.forEach(key => {
+      const part = parts.get(nameOf(key))
+      if (part) {
+        part[key] = message[key]
+      }
+    })
+  return parts
+}
+
+/**
  * Transform the locale messages `message`, which can have both nested objects and flat keys, so that all of them can
  * be resolved. The objects in `message` are used in the returned one, so pass a copy.
  */
@@ -351,15 +375,49 @@ export function convertFlatJson(message: unknown): unknown {
   if (!isPlainObject(message)) {
     return handleFlatJson(message)
   }
-  if (!hasFlatKey(message)) {
+  const source = message as Record<string, any>
+  const parts = getFlatParts(source)
+  if (!parts.size) {
     return message
   }
-  const ret = {}
-  mergeFlatJson(message, ret)
+  const ret = {} as Record<string, any>
+  const done = new Set<string>()
+  Object.keys(source).forEach(key => {
+    const name = key.split('.', 1)[0]
+    const part = parts.get(name)
+    if (!part) {
+      ret[key] = source[key]
+    } else if (!done.has(name)) {
+      done.add(name)
+      mergeFlatJson(part, ret)
+    }
+  })
   // for the HMR hook, as `copyMerge()` does
   if (__DEV__ && inBrowser) {
     recordLocaleCopy(ret, message)
   }
+  return ret
+}
+
+/**
+ * Get the messages under `path` that are kept flat in `messages`, as another message is on their path.
+ */
+export function getFlatMessages(
+  messages: Record<string, any>,
+  path: string
+): Record<string, any> | null {
+  const prefix = path + '.'
+  const found: Record<string, any> = {}
+  Object.keys(messages).forEach(key => {
+    if (key.startsWith(prefix)) {
+      found[key.slice(prefix.length)] = messages[key]
+    }
+  })
+  if (!Object.keys(found).length) {
+    return null
+  }
+  const ret = {}
+  mergeFlatJson(found, ret)
   return ret
 }
 
