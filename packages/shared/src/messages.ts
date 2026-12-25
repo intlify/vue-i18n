@@ -13,6 +13,40 @@ function isMessageAST(val: object): boolean {
   )
 }
 
+/** Create an empty object or array to copy `value` into. An array has the same length, as it can have holes */
+function createEmpty(value: object): any {
+  if (!isArray(value)) {
+    return create()
+  }
+  const ret: unknown[] = []
+  ret.length = value.length
+  return ret
+}
+
+/** Copy an object or an array with everything in it */
+function copyValue(value: object): any {
+  const ret = createEmpty(value)
+  const stack: any[] = [value, ret]
+  while (stack.length) {
+    const des = stack.pop()
+    const src = stack.pop()
+    const keys = Object.keys(src)
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i]
+      if (key === '__proto__') {
+        continue
+      }
+      const value = src[key]
+      if (isObject(value)) {
+        stack.push(value, (des[key] = createEmpty(value)))
+      } else {
+        des[key] = value
+      }
+    }
+  }
+  return ret
+}
+
 /**
  * Override the message of `des` with the message AST `src`, and return the other properties of `src`, which are
  * nested messages. The nested messages of `des` are kept.
@@ -23,8 +57,7 @@ function overrideMessage(src: any, des: any): object {
   Object.keys(src).forEach(key => {
     ;(MESSAGE_AST_PROPS.includes(key) ? message : nested)[key] = src[key]
   })
-  const copied: any = create()
-  deepCopy(message, copied)
+  const copied = copyValue(message)
   // set the new body as a whole before the old properties are removed, as `des` can be reactive, and a sync watcher
   // would get a message that is not complete
   MESSAGE_AST_PROPS.forEach(prop => {
@@ -69,24 +102,15 @@ export function deepCopy(src: any, des: any): void {
         continue
       }
 
-      if (isArray(value)) {
-        // replace arrays instead of merging them, without retaining source references
-        const copied: unknown[] = []
-        copied.length = value.length
-        des[key] = copied
-        stack.push(value, copied)
-        continue
-      }
-
-      let desValue = des[key]
+      // arrays are replaced instead of being merged
+      const desValue = isArray(value) ? null : des[key]
       if (!isObject(desValue) || isArray(desValue)) {
-        desValue = des[key] = create()
-      } else if (isMessageAST(value)) {
+        // set the copy as a whole: `des` can be reactive, and a sync watcher would get a message that is not complete
+        des[key] = copyValue(value)
+      } else {
         // a message AST is one message, so it is not merged into the old one
-        stack.push(overrideMessage(value, desValue), desValue)
-        continue
+        stack.push(isMessageAST(value) ? overrideMessage(value, desValue) : value, desValue)
       }
-      stack.push(value, desValue)
     }
   }
 }

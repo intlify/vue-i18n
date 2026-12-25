@@ -2311,6 +2311,52 @@ describe('getLocaleMessage / setLocaleMessage / mergeLocaleMessage', () => {
 
     expect(messages.list).toEqual([{ value: 'stored' }])
   })
+
+  describe.each([
+    ['string', 'Hi, {name}'],
+    [
+      'precompiled message',
+      {
+        t: 0,
+        b: {
+          t: 2,
+          i: [
+            { t: 3, v: 'Hi, ' },
+            { t: 4, k: 'name' }
+          ]
+        }
+      }
+    ]
+  ])('a sync watcher gets the merged %s', (_, message) => {
+    test.each([
+      ['a new key', 'hello', {}, { hello: message }],
+      ['over a string', 'hello', { hello: 'Old' }, { hello: message }],
+      ['in new objects', 'a.b.hello', {}, { a: { b: { hello: message } } }],
+      ['in an old object', 'a.hello', { a: { b: 'B' } }, { a: { hello: message } }],
+      ['in a new array', 'list[1]', {}, { list: ['x', message] }],
+      ['in place of an old array', 'list[1]', { list: ['x', 'Old'] }, { list: ['x', message] }]
+    ])('%s', (_, key, en, merged) => {
+      // the first merge copies the locale in v12, and later ones write into the copy
+      for (const first of [undefined, { other: 'Other' }]) {
+        const composer: any = createComposer({
+          locale: 'en',
+          missingWarn: false,
+          messages: { en: structuredClone(en) }
+        } as any)
+        first && composer.mergeLocaleMessage('en', first)
+        const seen: string[] = []
+        const stop = watch(
+          () => composer.t(key, { name: 'Vue' }),
+          text => seen.push(text),
+          { flush: 'sync' }
+        )
+        composer.mergeLocaleMessage('en', structuredClone(merged))
+        stop()
+
+        expect(seen).toEqual(['Hi, Vue'])
+      }
+    })
+  })
 })
 
 describe('getDateTimeFormat / setDateTimeFormat / mergeDateTimeFormat', () => {
