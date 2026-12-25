@@ -68,7 +68,8 @@ import {
   getCurrentInstance,
   getLocaleMessages,
   handleFlatJson,
-  isUnsafeLocale
+  isUnsafeLocale,
+  mergeFlatJson
 } from './utils'
 import { I18nWarnCodes, getWarnMessage } from './warnings'
 
@@ -2746,21 +2747,20 @@ export function createComposer(options: any = {}): any {
     if (__DEV__ && inBrowser) {
       message = resolveLocaleMessage(message, locale)
     }
-    const source = message
     _messages.value[locale] = getOwn(_messages.value, locale) || {}
-    if (flatJson) {
-      // NOTE: `handleFlatJson()` rewrites the object in place, so transform a copy of the caller's object.
-      // if a message AST is used for two keys, it could be set into itself, and `deepCopy()` would never finish
-      const copied = {}
-      deepCopy(message, copied)
-      message = handleFlatJson(copied) as LocaleMessageDictionary<Message>
-    }
     const target = _messages.value[locale]
     // record first: a sync watcher can replace the locale during the copy, and the copy can fail halfway
     if (__DEV__ && inBrowser) {
-      recordLocaleWrite(target, source)
+      recordLocaleWrite(target, message)
     }
-    deepCopy(message, target)
+    if (flatJson) {
+      // `mergeFlatJson()` uses the objects of its source, so pass a copy of the caller's object
+      const copied = {}
+      deepCopy(message, copied)
+      mergeFlatJson(copied, target)
+    } else {
+      deepCopy(message, target)
+    }
     _context.messages = _messages.value as typeof _context.messages
   }
 

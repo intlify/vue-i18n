@@ -1,4 +1,5 @@
 // utils
+import { resolveValue } from '@intlify/core-base'
 import * as shared from '@intlify/shared'
 import {
   createApp,
@@ -10,7 +11,8 @@ import {
   adjustI18nResources,
   getCurrentInstance,
   getLocaleMessages,
-  handleFlatJson
+  handleFlatJson,
+  mergeFlatJson
 } from '../src/utils'
 import { I18nWarnCodes, getWarnMessage } from '../src/warnings'
 
@@ -201,6 +203,201 @@ describe('handleFlatJson', () => {
   test('ast has json path', async () => {
     const { ast } = await import('./fixtures/ast')
     expect(handleFlatJson(ast)).toStrictEqual(ast)
+  })
+})
+
+describe('mergeFlatJson', () => {
+  // the short form is in production of v11, and the long form is in development
+  const short = (text: string) => ({
+    t: 0,
+    b: { t: 2, i: [{ t: 3 }], s: text }
+  })
+  const long = (text: string) => ({
+    type: 0,
+    body: { type: 2, items: [{ type: 3, value: text }], static: text }
+  })
+  const kinds: [string, (text: string) => any][] = [
+    ['string', text => text],
+    ['function', text => Object.assign(() => text, { source: text })],
+    ['short AST', short],
+    ['long AST', long]
+  ]
+  // the text of the message that `t()` finds
+  const text = (messages: any, key: string) => {
+    const value: any =
+      resolveValue(messages, key) ??
+      (shared.hasOwn(messages, key) ? messages[key] : null)
+    return value && (value.source ?? value.b?.s ?? value.body?.static ?? value)
+  }
+  const merge = (...sources: Record<string, any>[]) => {
+    const des = {}
+    sources.forEach(source => mergeFlatJson(source, des))
+    return des
+  }
+
+  describe.each(kinds)('%s', (_, message) => {
+    // `type`, `t` and `value` are also properties of a message AST
+    test.each(['open', 'type', 't', 'value', 'open.type', 'type.open'])(
+      'keep the messages of `file` and `file.%s`',
+      name => {
+        for (const [a, b] of [
+          ['menu.file', `menu.file.${name}`],
+          [`menu.file.${name}`, 'menu.file'],
+          ['file', `file.${name}`],
+          [`file.${name}`, 'file']
+        ]) {
+          const messages = merge({ [a]: message('A') }, { [b]: message('B') })
+          expect([text(messages, a), text(messages, b)]).toEqual(['A', 'B'])
+          // update one of them
+          mergeFlatJson({ [a]: message('A2') }, messages)
+          expect([text(messages, a), text(messages, b)]).toEqual(['A2', 'B'])
+          mergeFlatJson({ [b]: message('B2') }, messages)
+          expect([text(messages, a), text(messages, b)]).toEqual(['A2', 'B2'])
+        }
+      }
+    )
+
+    test('keep a message under the key that is kept flat', () => {
+      const messages = merge(
+        { 'a.b': message('b') },
+        { 'a.b.type': message('type') },
+        { 'a.b.type.x': message('x') },
+        { 'a.b.type.x.t': message('t') }
+      )
+      expect(
+        ['a.b', 'a.b.type', 'a.b.type.x', 'a.b.type.x.t'].map(key =>
+          text(messages, key)
+        )
+      ).toEqual(['b', 'type', 'x', 't'])
+    })
+
+    test('nested objects', () => {
+      for (const sources of [
+        [{ a: { b: message('b') } }, { a: { b: { type: message('type') } } }],
+        [{ a: { b: { type: message('type') } } }, { a: { b: message('b') } }]
+      ]) {
+        const messages = merge(...sources)
+        expect([text(messages, 'a.b'), text(messages, 'a.b.type')]).toEqual([
+          'b',
+          'type'
+        ])
+      }
+    })
+  })
+
+  test('nested objects are kept unless another message is on the path', () => {
+    expect(merge({ 'a.b': 'b', 'a.c': 'c' }, { 'a.d': 'd', e: 'e' })).toEqual({
+      a: { b: 'b', c: 'c', d: 'd' },
+      e: 'e'
+    })
+    expect(merge({ 'a.b': 'b' }, { 'a.b.c': 'c', 'a.d': 'd' })).toEqual({
+      a: { b: 'b', d: 'd' },
+      'a.b.c': 'c'
+    })
+    expect(merge({ 'a.b.c': 'c' }, { 'a.b': 'b' })).toEqual({
+      a: { b: 'b' },
+      'a.b.c': 'c'
+    })
+  })
+
+  test('message AST: the old one is replaced, and the messages nested in it are kept', () => {
+    expect(
+      merge({ a: long('a'), 'a.x': 'x', 'a.type': 'type' }, { a: short('A') })
+    ).toEqual({
+      a: { ...short('A'), x: 'x' },
+      'a.type': 'type'
+    })
+  })
+
+  test('arrays and `null`', () => {
+    const messages = merge({ 'a.b.list': ['x', 'y'] }, { 'a.b': 'b' })
+    expect(messages).toEqual({ a: { b: 'b' }, 'a.b.list': ['x', 'y'] })
+    expect(merge({ 'a.b': ['x', 'y'] }, { 'a.b': ['z'] })).toEqual({
+      a: { b: ['z'] }
+    })
+    expect(merge({ 'a.b.c': 'c' }, { 'a.b': null })).toEqual({ a: { b: null } })
+  })
+
+  test('flat keys in arrays', () => {
+    expect(
+      merge({ 'a.list': [{ 'b.c': 'c' }, 'x', [{ 'd.e': 'e' }]] })
+    ).toEqual({
+      a: { list: [{ b: { c: 'c' } }, 'x', [{ d: { e: 'e' } }]] }
+    })
+  })
+
+  test('flat keys to the elements of an array', () => {
+    const list = () => [{ a: 'a' }, 'x']
+    const result = {
+      list: [{ a: 'a', b: 'b' }, 'x'],
+      'list.1.c': 'c',
+      'list.d': 'd'
+    }
+    const flat = { 'list.0.b': 'b', 'list.1.c': 'c', 'list.d': 'd' }
+    expect(merge({ list: list(), ...flat })).toEqual(result)
+    expect(merge({ ...flat, list: list() })).toEqual(result)
+    expect(merge({ list: list() }, flat)).toEqual(result)
+    // the array in the element is kept too, whichever comes first
+    expect(merge({ 'list.0.b': ['b'], list: [{ a: 'a' }] })).toEqual({
+      list: [{ a: 'a', b: ['b'] }]
+    })
+    // `length` of the array would be resolved instead of a flat key
+    expect(merge({ list: ['x'] }, { 'list.length': 'length' })).toEqual({
+      list: { length: 'length' }
+    })
+    // an array is one value, so another array replaces it
+    expect(merge({ list: list() }, { list: ['y'] })).toEqual({ list: ['y'] })
+  })
+
+  test('empty objects are set, but do not replace anything', () => {
+    expect(merge({ a: {}, 'b.c': {} })).toEqual({ a: {}, b: { c: {} } })
+    expect(
+      merge({ a: 'a', 'b.c': 'c' }, { a: {}, b: {}, 'a.x': {}, 'b.c.x.y': {} })
+    ).toEqual({
+      a: 'a',
+      b: { c: 'c' }
+    })
+    expect(merge({ a: null }, { a: {} })).toEqual({ a: {} })
+    expect(
+      merge({ a: ['x'], b: 1 }, { 'a.y': {}, 'a.0.y': {}, 'b.y': {} })
+    ).toEqual({ a: ['x'], b: 1 })
+  })
+
+  test('nothing is set if a key is unsafe', () => {
+    const messages = { a: 'a' }
+    expect(() =>
+      mergeFlatJson({ a: 'A', 'b.__proto__.x': 'x' }, messages)
+    ).toThrow('unsafe key')
+    expect(() =>
+      mergeFlatJson({ a: 'A', b: [{ '__proto__.x': 'x' }] }, messages)
+    ).toThrow('unsafe key')
+    expect(messages).toEqual({ a: 'a' })
+    // `handleFlatJson()` leaves an unsafe key that comes after a message
+    const old: any = handleFlatJson({ a: { x: 'x', 'x.__proto__.y': 'y' } })
+    mergeFlatJson({ b: 'b', a: 'A' }, old)
+    expect(old).toEqual({ a: 'A', 'a.x': 'x', b: 'b' })
+    // the same goes for a key in an array
+    const array: any = handleFlatJson({
+      a: { list: [{ x: 'x', 'x.__proto__.y': 'y' }] }
+    })
+    mergeFlatJson({ 'a.list.0.x': ['X'] }, array)
+    mergeFlatJson({ b: 'b', a: 'A' }, array)
+    expect([array.a, array.b, array['a.list'][0].x]).toEqual(['A', 'b', ['X']])
+  })
+
+  test('unsafe keys', () => {
+    expect(() => merge({ '__proto__.polluted': 'x' })).toThrow('unsafe key')
+    expect(() => merge({ 'a.__proto__.polluted': 'x' })).toThrow('unsafe key')
+    const messages: any = merge({
+      'a.b': 'b',
+      'a.__proto__': { polluted: 'x' }
+    })
+    expect(messages).toEqual({ a: { b: 'b' } })
+    expect(messages.a.polluted).toBeUndefined()
+    expect(({} as any).polluted).toBeUndefined()
+    expect(merge({ 'constructor.name': 'x' })).toEqual({
+      constructor: { name: 'x' }
+    })
   })
 })
 
