@@ -308,6 +308,19 @@ describe('mergeFlatJson', () => {
     const list: any = merge({ 'list.0.b': 'b', first: 'first', list: [{ a: 'a' }], end: 'end' })
     expect(Object.keys(list)).toEqual(['first', 'list', 'end'])
     expect(list.list).toEqual([{ a: 'a', b: 'b' }])
+    const item: any = merge({
+      'list.0.first': 'first',
+      list: [{}],
+      'list.0.items.0': 'item',
+      'list.0.items': ['x', 'y'],
+      'list.0.last': 'last'
+    })
+    expect(item).toEqual({ list: [{ first: 'first', items: ['item', 'y'], last: 'last' }] })
+    expect(Object.keys(item.list[0])).toEqual(['first', 'items', 'last'])
+    // a later array replaces the array and the messages in it
+    expect(merge({ a: { b: ['1', '2'] }, 'a.b.0': 'x', 'a.b': ['3', '4'] })).toEqual({
+      a: { b: ['3', '4'] }
+    })
   })
 
   test('nothing is set if a key is unsafe', () => {

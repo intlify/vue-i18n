@@ -268,27 +268,13 @@ export function mergeFlatJson(
     true,
     names
   )
-  // keep the order of `src`, but set the messages in an array (e.g. `list.0.label`) after the array.
-  // the arrays in it come first, the outer ones before the ones in them
-  const rank = ([keys, value]: [string[], any]): number =>
-    !keys.some((_, i) => i > 0 && arrays.has(keys.slice(0, i).join('.')))
-      ? 0
-      : isArray(value)
-        ? keys.length
-        : Infinity
-  const ordered = arrays.size
-    ? messages
-        .map(message => [rank(message), message] as const)
-        .sort(([a], [b]) => (a === b ? 0 : a - b))
-        .map(([, message]) => message)
-    : messages
   const keepFlat = (keys: string[], value: any, empty: boolean): void => {
     const key = keys.join('.')
     if (!empty || !hasOwn(des, key)) {
       des[key] = value
     }
   }
-  ordered.forEach(([keys, value]) => {
+  const set = (keys: string[], value: any): void => {
     // an empty object does not replace a message or other objects
     const empty = isDictionary(value) && Object.keys(value).length === 0
     const last = keys.length - 1
@@ -345,7 +331,28 @@ export function mergeFlatJson(
       })
     }
     current[keys[last]] = value
-  })
+  }
+  // keep the order of `src`, but a message in an array (e.g. `list.0.label`) waits until the array is set
+  const waiting = new Map<string, [string[], any][]>()
+  const visit = (message: [string[], any]): void => {
+    const [keys, value] = message
+    if (arrays.size) {
+      for (let i = 1; i < keys.length; i++) {
+        const path = keys.slice(0, i).join('.')
+        if (arrays.has(path)) {
+          const list = waiting.get(path)
+          list ? list.push(message) : waiting.set(path, [message])
+          return
+        }
+      }
+    }
+    set(keys, value)
+    const path = isArray(value) && keys.join('.')
+    if (path && arrays.delete(path)) {
+      waiting.get(path)?.forEach(visit)
+    }
+  }
+  messages.forEach(visit)
 }
 
 /**
