@@ -63,11 +63,11 @@ import {
   TranslateVNodeSymbol
 } from './symbols'
 import {
+  convertFlatJson,
   createTextNode,
   getComponentOptions,
   getCurrentInstance,
   getLocaleMessages,
-  handleFlatJson,
   isUnsafeLocale,
   mergeFlatJson
 } from './utils'
@@ -2729,7 +2729,7 @@ export function createComposer(options: any = {}): any {
       message = resolveLocaleMessage(message, locale)
     }
     if (flatJson) {
-      handleFlatJson(message)
+      convertFlatJson(message)
     }
     _messages.value[locale] = message
     _context.messages = _messages.value as typeof _context.messages

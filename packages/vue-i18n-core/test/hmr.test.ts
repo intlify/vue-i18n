@@ -233,6 +233,18 @@ describe('copies that vue-i18n made', () => {
 
     expect(runtime().replaceLocaleMessages(flat, { 'a.b': 'changed' })).toBe(1)
     expect(i18n.global.t('a.b')).toBe('changed')
+
+    // with a nested object under the flat key
+    const both = { a: { b: { c: 'c' } }, 'a.b': 'b' }
+    i18n.global.setLocaleMessage('en', both as any)
+    expect([i18n.global.t('a.b'), i18n.global.t('a.b.c')]).toEqual(['b', 'c'])
+    expect(
+      runtime().replaceLocaleMessages(both, {
+        a: { b: { c: 'C' } },
+        'a.b': 'B'
+      })
+    ).toBe(1)
+    expect([i18n.global.t('a.b'), i18n.global.t('a.b.c')]).toEqual(['B', 'C'])
   })
 
   test('nothing, if a composer holds a copy of a locale of messages keyed by locale', () => {

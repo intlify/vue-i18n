@@ -1388,6 +1388,41 @@ describe('global merges with flatJson and messageResolver', () => {
   })
 })
 
+test('flatJson keeps the local messages and the messages of local custom blocks', async () => {
+  const nested = { menu: { file: { open: 'Open' } } }
+  const flat = { 'menu.file': 'File' }
+  for (const [first, second] of [
+    [nested, flat],
+    [flat, nested]
+  ]) {
+    for (const messages of [{ en: first }, undefined]) {
+      const i18n = createI18n({
+        legacy: false,
+        locale: 'en',
+        flatJson: true
+      })
+      const App = defineComponent({
+        // with the `messages` option, or in two custom blocks
+        __i18n: [...(messages ? [] : [first]), second].map(resource => ({
+          locale: 'en',
+          resource
+        })) as any,
+        setup() {
+          const { t } = useI18n({
+            useScope: 'local',
+            inheritLocale: true,
+            flatJson: true,
+            messages: messages as any
+          })
+          return () => h('p', `${t('menu.file')}/${t('menu.file.open')}`)
+        }
+      })
+      const wrapper = await mount(App, i18n)
+      expect(wrapper.html()).toEqual('<p>File/Open</p>')
+    }
+  }
+})
+
 test('flatJson keeps the global messages and the messages of global custom blocks', async () => {
   for (const [first, second] of [
     [{ 'menu.file': 'File' }, { 'menu.file.open': 'Open' }],
