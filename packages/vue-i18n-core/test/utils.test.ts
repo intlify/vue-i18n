@@ -395,6 +395,23 @@ describe('mergeFlatJson', () => {
     })
     expect(Object.keys(list)).toEqual(['first', 'list', 'end'])
     expect(list.list).toEqual([{ a: 'a', b: 'b' }])
+    const item: any = merge({
+      'list.0.first': 'first',
+      list: [{}],
+      'list.0.items.0': 'item',
+      'list.0.items': ['x', 'y'],
+      'list.0.last': 'last'
+    })
+    expect(item).toEqual({
+      list: [{ first: 'first', items: ['item', 'y'], last: 'last' }]
+    })
+    expect(Object.keys(item.list[0])).toEqual(['first', 'items', 'last'])
+    // a later array replaces the array and the messages in it
+    expect(
+      merge({ a: { b: ['1', '2'] }, 'a.b.0': 'x', 'a.b': ['3', '4'] })
+    ).toEqual({
+      a: { b: ['3', '4'] }
+    })
   })
 
   test('nothing is set if a key is unsafe', () => {
@@ -698,6 +715,50 @@ describe('nested objects and flat keys that are given together', () => {
       x: { y: 'New Y', z: 'Z' },
       menu: { edit: 'New Edit', file: 'File' }
     })
+  })
+
+  test('the last value that sync watchers set during the conversion is kept', () => {
+    const menu = { edit: 'Edit' }
+    const en: any = reactive({ 'x.y': 'Y', menu, 'menu.file': 'File' })
+    const stops = [
+      watch(
+        () => en.x,
+        () => {
+          en.menu.edit = 'First'
+        },
+        { flush: 'sync' }
+      ),
+      watch(
+        () => en.menu,
+        value => {
+          value.edit += ', latest'
+        },
+        { flush: 'sync' }
+      )
+    ]
+    getLocaleMessages('en', { messages: { en }, flatJson: true })
+    stops.forEach(stop => stop())
+    expect(en).toEqual({
+      x: { y: 'Y' },
+      menu: { edit: 'First, latest', file: 'File' }
+    })
+    // only the watcher wrote into the given object
+    expect(menu).toEqual({ edit: 'First' })
+  })
+
+  test('an object that is used for other locales is not written into, also with a sync watcher', () => {
+    const menu = { file: 'File' }
+    const en: any = reactive({ 'x.y': 'Y', 'menu.file': 'File', menu })
+    const stop = watch(
+      () => en.x,
+      () => {
+        en['menu.file'] = 'Updated'
+      },
+      { flush: 'sync' }
+    )
+    getLocaleMessages('en', { messages: { en }, flatJson: true })
+    stop()
+    expect(menu).toEqual({ file: 'File' })
   })
 
   test('composers can use the same messages', () => {

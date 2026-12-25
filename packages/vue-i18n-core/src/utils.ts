@@ -262,27 +262,13 @@ export function mergeFlatJson(
     },
     true
   )
-  // keep the order of `src`, but set the messages in an array (e.g. `list.0.label`) after the array.
-  // the arrays in it come first, the outer ones before the ones in them
-  const rank = ([keys, value]: [string[], any]): number =>
-    !keys.some((_, i) => i > 0 && arrays.has(keys.slice(0, i).join('.')))
-      ? 0
-      : isArray(value)
-        ? keys.length
-        : Infinity
-  const ordered = arrays.size
-    ? messages
-        .map(message => [rank(message), message] as const)
-        .sort(([a], [b]) => (a === b ? 0 : a - b))
-        .map(([, message]) => message)
-    : messages
   const keepFlat = (keys: string[], value: any, empty: boolean): void => {
     const key = keys.join('.')
     if (!empty || !hasOwn(des, key)) {
       des[key] = value
     }
   }
-  ordered.forEach(([keys, value]) => {
+  const set = (keys: string[], value: any): void => {
     // an empty object does not replace a message or other objects
     const empty = isDictionary(value) && Object.keys(value).length === 0
     const last = keys.length - 1
@@ -342,7 +328,28 @@ export function mergeFlatJson(
       })
     }
     current[keys[last]] = value
-  })
+  }
+  // keep the order of `src`, but a message in an array (e.g. `list.0.label`) waits until the array is set
+  const waiting = new Map<string, [string[], any][]>()
+  const visit = (message: [string[], any]): void => {
+    const [keys, value] = message
+    if (arrays.size) {
+      for (let i = 1; i < keys.length; i++) {
+        const path = keys.slice(0, i).join('.')
+        if (arrays.has(path)) {
+          const list = waiting.get(path)
+          list ? list.push(message) : waiting.set(path, [message])
+          return
+        }
+      }
+    }
+    set(keys, value)
+    const path = isArray(value) && keys.join('.')
+    if (path && arrays.delete(path)) {
+      waiting.get(path)?.forEach(visit)
+    }
+  }
+  messages.forEach(visit)
 }
 
 /**
@@ -365,27 +372,19 @@ function firstName(key: string): string {
 }
 
 /**
- * The parts of the locale messages `message` that have to be transformed: the ones with a flat key, together with the
+ * The keys of the locale messages `message` that have to be transformed: the ones with a flat key, together with the
  * others that have the same first name (e.g. `a` and `a.b`), by that name. The rest can be resolved as it is.
  */
-function getFlatParts(
-  message: Record<string, any>
-): Map<string, Record<string, any>> {
-  const parts = new Map<string, Record<string, any>>()
+function getFlatParts(message: Record<string, any>): Map<string, string[]> {
+  const parts = new Map<string, string[]>()
   const keys = Object.keys(message)
   keys.forEach(key => {
     const value = message[key]
     if (key.includes('.') || (isObject(value) && hasFlatKey(value))) {
-      parts.set(firstName(key), {})
+      parts.set(firstName(key), [])
     }
   })
-  parts.size &&
-    keys.forEach(key => {
-      const part = parts.get(firstName(key))
-      if (part) {
-        part[key] = message[key]
-      }
-    })
+  parts.size && keys.forEach(key => parts.get(firstName(key))?.push(key))
   return parts
 }
 
@@ -414,45 +413,38 @@ export function convertFlatJson(message: unknown): void {
     return
   }
   const target = message as Record<string, any>
-  const parts = getFlatParts(target)
-  // transform all of them before writing, so that `message` is not changed if a key is unsafe
-  const converted = {} as Record<string, any>
-  parts.forEach(part => {
-    const copied = {}
-    deepCopy(part, copied)
-    mergeFlatJson(copied, converted)
-  })
-  // `message` can be reactive, and a sync watcher can set messages while it is written: merge them at the end
-  const updated = {} as Record<string, any>
-  const checkUpdated = (key: string, given: unknown): void => {
-    const value = target[key]
-    if (value !== given && hasOwn(target, key)) {
-      updated[key] = value
-    }
-  }
-  // `message` can be frozen, so write only what is changed
-  Object.keys(converted).forEach(key => {
-    checkUpdated(key, getOwn(parts.get(firstName(key))!, key))
-    if (
-      !hasOwn(target, key) ||
-      !isSameValue(toRaw(target[key]), converted[key])
-    ) {
-      target[key] = converted[key]
-    }
-  })
-  parts.forEach(part => {
-    Object.keys(part).forEach(key => {
-      if (!hasOwn(converted, key)) {
-        checkUpdated(key, part[key])
-        delete target[key]
+  // `message` can be reactive, and a sync watcher can set messages while it is written.
+  // so read the messages of each part just before they are transformed
+  const convert = (keys: string[], retry: boolean): void => {
+    const part = {} as Record<string, any>
+    keys.forEach(key => {
+      if (hasOwn(target, key)) {
+        part[key] = target[key]
       }
     })
-  })
-  if (Object.keys(updated).length) {
     const copied = {}
-    deepCopy(updated, copied)
-    mergeFlatJson(copied, target)
+    deepCopy(part, copied)
+    const converted = {} as Record<string, any>
+    mergeFlatJson(copied, converted)
+    // `message` can be frozen, so write only what is changed
+    Object.keys(converted).forEach(key => {
+      if (
+        !hasOwn(target, key) ||
+        !isSameValue(toRaw(target[key]), converted[key])
+      ) {
+        target[key] = converted[key]
+      }
+    })
+    const rest = Object.keys(part).filter(key => !hasOwn(converted, key))
+    const updated = rest.filter(
+      key => hasOwn(target, key) && target[key] !== part[key]
+    )
+    if (retry && updated.length) {
+      convert([...Object.keys(converted), ...updated], false)
+    }
+    rest.forEach(key => delete target[key])
   }
+  getFlatParts(target).forEach(keys => convert(keys, true))
 }
 
 /**
