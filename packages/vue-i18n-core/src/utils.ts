@@ -276,13 +276,13 @@ function isPreferred(a: FlatMessage, b: FlatMessage): boolean {
 }
 
 /**
- * Whether `value` is not a message and has none, such as `null` or an empty object.
+ * Whether `value` is not a message and has none, such as `null`, an empty object or `{ label: null }`.
  */
 function isBlank(value: unknown): boolean {
   return (
     !isMessageFormat(value) &&
     !isArray(value) &&
-    !(isDictionary(value) && Object.keys(value).length > 0)
+    (!isDictionary(value) || Object.values(value).every(isBlank))
   )
 }
 
@@ -350,6 +350,15 @@ export function mergeFlatJson(
   messages.forEach(message => {
     isArray(message.value) && arrays.set(message.keys.join('.'), message)
   })
+  // the arrays that are kept flat, as a message is on their path
+  const flatArrays = new Set<string>()
+  if (arrays.size) {
+    const paths = new Set<string>()
+    messages.forEach(({ keys, value }) => isMessageFormat(value) && paths.add(keys.join('.')))
+    arrays.forEach(({ keys }, path) => {
+      keys.some((_, i) => i > 0 && paths.has(keys.slice(0, i).join('.'))) && flatArrays.add(path)
+    })
+  }
   const keepFlat = (keys: string[], value: any, empty: boolean): void => {
     const key = keys.join('.')
     if (!empty || !hasOwn(des, key)) {
@@ -400,7 +409,7 @@ export function mergeFlatJson(
     if (old != null && (empty || (fill && (isBlank(value) || !isBlank(old))))) {
       return
     }
-    if (isDictionary(old) && isMessageFormat(value)) {
+    if (!fill && isDictionary(old) && isMessageFormat(value)) {
       // keep the messages nested in the old value: in the message AST, or with their flat keys
       const ast = isMessageAST(old)
       Object.keys(old).forEach(key => {
@@ -430,6 +439,11 @@ export function mergeFlatJson(
       for (let i = 1; i < keys.length; i++) {
         const path = keys.slice(0, i).join('.')
         const array = arrays.get(path)
+        // the messages in an array that is kept flat can be resolved only with their own flat keys
+        if (flatArrays.has(path)) {
+          keepFlat(keys, value, isBlank(value))
+          return
+        }
         if (array && !done.has(path)) {
           const list = waiting.get(path)
           list ? list.push(message) : waiting.set(path, [message])

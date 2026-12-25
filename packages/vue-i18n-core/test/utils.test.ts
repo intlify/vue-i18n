@@ -337,6 +337,16 @@ describe('mergeFlatJson', () => {
       expect(merge({ list: [], 'list.0': blank })).toEqual({ list: [blank] })
       expect(merge({ 'list.0': blank, list: [] })).toEqual({ list: [blank] })
     }
+    // also an object that has no messages
+    expect(merge({ 'a.list.0': 'x', 'a.list': [{ label: null }] })).toEqual({ a: { list: ['x'] } })
+    // a message above the array keeps the array and the messages in it flat, whatever the order is
+    for (const src of [
+      { ...label, 'a.list': [{ y: 'y' }], a: 'a' },
+      { 'a.list': [{ y: 'y' }], ...label, a: 'a' },
+      { a: 'a', 'a.list': [{ y: 'y' }], ...label }
+    ]) {
+      expect(merge(src)).toEqual({ a: 'a', 'a.list': [{ y: 'y' }], ...label })
+    }
     // an array is not set to the `length` of an array
     expect(merge({ list: ['x'], 'list.length': ['item'] })).toEqual({ list: { length: ['item'] } })
     const des = { list: ['x'] }
