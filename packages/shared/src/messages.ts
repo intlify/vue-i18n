@@ -73,6 +73,11 @@ function overrideMessage(src: any, des: any): object {
   return nested
 }
 
+// the objects that became a message in the running merges: the parent, the key and the object
+const messages: any[] = []
+// the number of the running merges, as a sync watcher can merge during a merge
+let merging = 0
+
 export function deepCopy(src: any, des: any): void {
   // src and des should both be objects, and none of them can be a array.
   // des can't be `Object.prototype` either: copying into it would pollute every object
@@ -80,6 +85,18 @@ export function deepCopy(src: any, des: any): void {
     throw new Error('Invalid value')
   }
 
+  merging++
+  try {
+    merge(src, des)
+  } finally {
+    // nothing is replaced while a merge still writes into it
+    if (!--merging) {
+      replaceMessages()
+    }
+  }
+}
+
+function merge(src: any, des: any): void {
   // each pending node rides two adjacent stack slots rather than a `{ src, des }` wrapper,
   // so walking a message tree does not allocate once per container it visits
   const stack: any[] = [src, des]
@@ -109,28 +126,35 @@ export function deepCopy(src: any, des: any): void {
         des[key] = copyValue(value)
       } else if (!isMessageAST(value)) {
         stack.push(value, desValue)
-      } else if (isMessageAST(desValue)) {
+      } else {
+        if (!isMessageAST(desValue)) {
+          messages.push(des, key, desValue)
+        }
         // a message AST is one message, so it is not merged into the old one
         stack.push(overrideMessage(value, desValue), desValue)
-      } else {
-        // `desValue` only has nested messages. Vue does not track whether an object is a message, so set a new object with
-        // the same nested messages. The descriptors have the raw values, and not the proxies of Vue
-        const message = Object.create(
-          Object.getPrototypeOf(desValue),
-          Object.getOwnPropertyDescriptors(desValue)
-        )
-        const nested = overrideMessage(value, message)
-        if (Reflect.set(des, key, message)) {
-          // a sync watcher can replace or delete it, and the nested messages do not belong in another value
-          const current = des[key]
-          if (isObject(current) && isMessageAST(current)) {
-            stack.push(nested, current)
-          }
-        } else {
-          // `des` can't be changed, such as a frozen object or a module namespace. They are not reactive, so merge in place
-          stack.push(overrideMessage(value, desValue), desValue)
-        }
       }
+    }
+  }
+}
+
+/**
+ * Set a new object with the same properties in the place of each object that became a message. Vue does not track
+ * whether an object is a message, so it would not update what shows the message.
+ */
+function replaceMessages(): void {
+  while (messages.length) {
+    const desValue = messages.pop()
+    const key = messages.pop()
+    const des = messages.pop()
+    // a sync watcher can have replaced it already
+    if (des[key] === desValue) {
+      // does not throw if `des` can't be changed, such as a frozen object or a module namespace. The descriptors have the
+      // raw values, and not the proxies of Vue
+      Reflect.set(
+        des,
+        key,
+        Object.create(Object.getPrototypeOf(desValue), Object.getOwnPropertyDescriptors(desValue))
+      )
     }
   }
 }

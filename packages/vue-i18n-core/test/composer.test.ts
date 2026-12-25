@@ -2407,23 +2407,93 @@ describe('getLocaleMessage / setLocaleMessage / mergeLocaleMessage', () => {
       stop()
     })
 
+    // the watcher of `hello.sub` runs before everything is merged
+    describe.each(['hello', 'hello.sub'])('a sync watcher of %s can replace it with', key => {
+      test.each([
+        ['a string', (en: any) => (en.hello = 'Final'), 'Final'],
+        ['an array', (en: any) => (en.hello = ['Final']), ['Final']],
+        [
+          'another message',
+          (en: any) => (en.hello = { ...message, sub: 'Final' }),
+          { ...message, sub: 'Final' }
+        ],
+        [
+          'a frozen message',
+          (en: any) => (en.hello = Object.freeze({ ...message, sub: 'Final' })),
+          { ...message, sub: 'Final' }
+        ],
+        ['nothing', (en: any) => delete en.hello, undefined]
+      ])('%s', (_, replace, expected) => {
+        const stop = watch(
+          () => composer.t(key),
+          () => {
+            stop()
+            replace(composer.getLocaleMessage('en'))
+          },
+          { flush: 'sync' }
+        )
+
+        composer.mergeLocaleMessage('en', { hello: { ...message, sub: 'New', deep: { b: 'B' } } })
+
+        expect(composer.getLocaleMessage('en').hello).toEqual(expected)
+      })
+    })
+
     test.each([
-      ['a string', (en: any) => (en.hello = 'Final'), 'Final'],
-      ['an array', (en: any) => (en.hello = ['Final']), ['Final']],
-      ['nothing', (en: any) => delete en.hello, undefined]
-    ])('a sync watcher can replace it with %s', (_, replace, expected) => {
+      ['a sync watcher of another message', () => composer.t('last')],
+      ['a deep sync watcher', () => JSON.stringify(composer.getLocaleMessage('en'))]
+    ])('%s can merge a message before the nested messages are merged', (_, getter) => {
+      const keys = ['hello', 'hello.sub', 'hello.deep.a', 'hello.deep.b', 'last']
+      const texts = computed(() => keys.map(key => composer.t(key)))
+      expect(texts.value).toEqual(['hello', 'Sub', 'A', 'hello.deep.b', 'last'])
       const stop = watch(
-        () => composer.t('hello'),
+        getter,
         () => {
           stop()
-          replace(composer.getLocaleMessage('en'))
+          composer.mergeLocaleMessage('en', { hello: message })
         },
         { flush: 'sync' }
       )
 
-      composer.mergeLocaleMessage('en', { hello: { ...message, sub: 'New', deep: { b: 'B' } } })
+      composer.mergeLocaleMessage('en', {
+        hello: { ...message, sub: 'New', deep: { b: 'B' } },
+        last: 'Last'
+      })
 
-      expect(composer.getLocaleMessage('en').hello).toEqual(expected)
+      expect(texts.value).toEqual(['Hi', 'New', 'A', 'B', 'Last'])
+    })
+
+    test('a sync watcher can merge a message over nested messages that are merged next', () => {
+      const stop = watch(
+        () => composer.t('last'),
+        () => {
+          stop()
+          composer.mergeLocaleMessage('en', { hello: message })
+        },
+        { flush: 'sync' }
+      )
+
+      composer.mergeLocaleMessage('en', { hello: { sub: 'New' }, last: 'Last' })
+
+      expect([composer.t('hello'), composer.t('hello.sub')]).toEqual(['Hi', 'New'])
+    })
+
+    test('a sync watcher can merge into it', () => {
+      const stop = watch(
+        () => composer.getLocaleMessage('en').hello,
+        () => {
+          stop()
+          composer.mergeLocaleMessage('en', { hello: { sub: 'Final', deep: { b: 'Final' } } })
+        },
+        { flush: 'sync' }
+      )
+
+      composer.mergeLocaleMessage('en', {
+        hello: { ...message, sub: 'New', deep: { a: 'New', b: 'B' } }
+      })
+
+      const keys = ['hello', 'hello.sub', 'hello.deep.a', 'hello.deep.b']
+      expect(keys.map(key => composer.t(key))).toEqual(['Hi', 'Final', 'New', 'Final'])
     })
   })
 
