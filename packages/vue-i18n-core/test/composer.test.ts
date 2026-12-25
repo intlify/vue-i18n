@@ -28,7 +28,16 @@ import {
   resolveValue,
   resolveWithKeyValue
 } from '@intlify/core-base'
-import { createVNode, nextTick, Text, watch, watchEffect } from 'vue'
+import {
+  computed,
+  createVNode,
+  isReactive,
+  nextTick,
+  Text,
+  toRaw,
+  watch,
+  watchEffect
+} from 'vue'
 import {
   ComposerOptions,
   createComposer,
@@ -2309,7 +2318,14 @@ describe('getLocaleMessage / setLocaleMessage / mergeLocaleMessage', () => {
         'list[1]',
         { list: ['x', 'Old'] },
         { list: ['x', message] }
-      ]
+      ],
+      [
+        'over other messages',
+        'hello',
+        { hello: { sub: 'Sub' } },
+        { hello: message }
+      ],
+      ['over an empty object', 'hello', { hello: {} }, { hello: message }]
     ])('%s', (_, key, en, merged) => {
       // the first merge copies the locale in v12, and later ones write into the copy
       for (const first of [undefined, { other: 'Other' }]) {
@@ -2330,6 +2346,56 @@ describe('getLocaleMessage / setLocaleMessage / mergeLocaleMessage', () => {
 
         expect(seen).toEqual(['Hi, Vue'])
       }
+    })
+  })
+
+  describe.each([
+    ['the first merge', undefined],
+    // the first merge copies the locale in v12, and later ones write into the copy
+    ['a later merge', { other: 'Other' }]
+  ])('a precompiled message over other messages, in %s', (_, first) => {
+    const message = { t: 0, b: { t: 2, i: [{ t: 3, v: 'Hi' }] } }
+    let composer: any
+
+    beforeEach(() => {
+      composer = createComposer({
+        locale: 'en',
+        missingWarn: false,
+        messages: { en: { hello: { sub: 'Sub', deep: { a: 'A' } } } }
+      } as any)
+      first && composer.mergeLocaleMessage('en', first)
+    })
+
+    test('updates a computed', () => {
+      const text = computed(() => composer.t('hello'))
+      expect(text.value).toBe('hello')
+
+      composer.mergeLocaleMessage('en', { hello: message })
+
+      expect(text.value).toBe('Hi')
+      expect(composer.t('hello.sub')).toBe('Sub')
+      // the raw messages do not get proxies of Vue
+      const raw: any = toRaw(composer.messages.value)
+      expect(isReactive(toRaw(raw.en).hello.deep)).toBe(false)
+    })
+
+    test('keeps the watchers of the other messages', () => {
+      const keys = ['hello', 'hello.sub', 'hello.deep.a', 'hello.deep.b']
+      let seen = ''
+      const stop = watch(
+        () => keys.map(key => composer.t(key)).join(),
+        text => (seen = text),
+        { flush: 'sync' }
+      )
+
+      composer.mergeLocaleMessage('en', {
+        hello: { ...message, sub: 'New', deep: { b: 'B' } }
+      })
+      expect(seen).toBe('Hi,New,A,B')
+
+      composer.mergeLocaleMessage('en', { hello: { deep: { a: 'AA' } } })
+      expect(seen).toBe('Hi,New,AA,B')
+      stop()
     })
   })
 })

@@ -119,12 +119,21 @@ export function deepCopy(src: any, des: any): void {
         if (!isObject(desValue) || isArray(desValue)) {
           // set the copy as a whole: `des` can be reactive, and a sync watcher would get a message that is not complete
           des[key] = copyValue(value)
-        } else {
+        } else if (!isMessageAST(value)) {
+          stack.push({ src: value, des: desValue })
+        } else if (isMessageAST(desValue)) {
           // a message AST is one message, so it is not merged into the old one
-          stack.push({
-            src: isMessageAST(value) ? overrideMessage(value, desValue) : value,
-            des: desValue
-          })
+          stack.push({ src: overrideMessage(value, desValue), des: desValue })
+        } else {
+          // `desValue` only has nested messages. Vue does not track whether an object is a message, so set a new object
+          // with the same nested messages. The descriptors have the raw values, and not the proxies of Vue
+          const message = Object.create(
+            Object.getPrototypeOf(desValue),
+            Object.getOwnPropertyDescriptors(desValue)
+          )
+          const nested = overrideMessage(value, message)
+          des[key] = message
+          stack.push({ src: nested, des: des[key] })
         }
       } else {
         des[key] = value
