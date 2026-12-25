@@ -436,6 +436,18 @@ describe('mergeFlatJson', () => {
       expect(merge({ list: [], 'list.0': blank })).toEqual({ list: [blank] })
       expect(merge({ 'list.0': blank, list: [] })).toEqual({ list: [blank] })
     }
+    // also an object that has no messages
+    expect(merge({ 'a.list.0': 'x', 'a.list': [{ label: null }] })).toEqual({
+      a: { list: ['x'] }
+    })
+    // a message above the array keeps the array and the messages in it flat, whatever the order is
+    for (const src of [
+      { ...label, 'a.list': [{ y: 'y' }], a: 'a' },
+      { 'a.list': [{ y: 'y' }], ...label, a: 'a' },
+      { a: 'a', 'a.list': [{ y: 'y' }], ...label }
+    ]) {
+      expect(merge(src)).toEqual({ a: 'a', 'a.list': [{ y: 'y' }], ...label })
+    }
     // an array is not set to the `length` of an array
     expect(merge({ list: ['x'], 'list.length': ['item'] })).toEqual({
       list: { length: ['item'] }
@@ -854,6 +866,40 @@ describe('nested objects and flat keys that are given together', () => {
     stops.forEach(stop => stop())
     expect(en).toEqual({ x: { y: 'Latest', z: 'Z' } })
   })
+
+  test.each([false, true])(
+    'a flat key that a sync watcher sets when another one is deleted is kept (updated before: %s)',
+    updateBefore => {
+      const en: any = reactive({ 'x.y': 'Y', 'x.z': 'Z' })
+      let updated = !updateBefore
+      const stops = [
+        watch(
+          () => en.x,
+          () => {
+            if (!updated) {
+              updated = true
+              en['x.y'] = 'Updated'
+            }
+          },
+          { flush: 'sync' }
+        ),
+        watch(
+          () => en['x.y'],
+          value => {
+            if (value === undefined) {
+              en['x.z'] = 'Latest'
+            }
+          },
+          { flush: 'sync' }
+        )
+      ]
+      getLocaleMessages('en', { messages: { en }, flatJson: true })
+      stops.forEach(stop => stop())
+      expect(en).toEqual({
+        x: { y: updateBefore ? 'Updated' : 'Y', z: 'Latest' }
+      })
+    }
+  )
 
   test('composers can use the same messages', () => {
     const en = { menu: { file: { open: 'Open' } }, 'menu.file': 'File' }
