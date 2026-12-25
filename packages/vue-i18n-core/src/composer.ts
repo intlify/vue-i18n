@@ -30,6 +30,7 @@ import {
   inBrowser,
   isArray,
   isBoolean,
+  isEmptyObject,
   isFunction,
   isNumber,
   isObject,
@@ -62,11 +63,12 @@ import {
   TranslateVNodeSymbol
 } from './symbols'
 import {
+  convertFlatJson,
   copyMerge,
   copyResources,
   createTextNode,
+  getFlatMessages,
   getLocaleMessages,
-  handleFlatJson,
   isUnsafeLocale,
   mergeFlatJson
 } from './utils'
@@ -2563,7 +2565,11 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     // the same locale chain as `t()`
     const locales = _context.localeFallbacker(_context, _fallbackLocale.value, _locale.value)
     for (let i = 0; i < locales.length; i++) {
-      const messageValue = resolveLocaleMessageValue(locales[i], key)
+      let messageValue = resolveLocaleMessageValue(locales[i], key)
+      // an object whose messages are kept flat, as there is a message on its path
+      if (flatJson && (messageValue == null || isEmptyObject(messageValue))) {
+        messageValue = getFlatMessages(getLocaleMessage(locales[i]), key) ?? messageValue
+      }
       if (messageValue != null) {
         messages = messageValue as LocaleMessageValue<Message>
         break
@@ -2598,8 +2604,8 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       message = resolveLocaleMessage(message, locale)
     }
     if (flatJson && isPlainObject(message)) {
-      // `handleFlatJson()` rewrites the object in place, so transform a copy of the caller's object
-      message = handleFlatJson(copyMerge(message)) as LocaleMessage<Message>
+      // `convertFlatJson()` uses the objects of its source, so pass a copy of the caller's object
+      message = convertFlatJson(copyMerge(message)) as LocaleMessage<Message>
       _copiedLocales.add(locale)
     } else {
       // keep the caller's object, and copy it before `mergeLocaleMessage()` writes into it

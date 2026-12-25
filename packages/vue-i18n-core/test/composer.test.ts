@@ -3280,6 +3280,66 @@ describe('flat keys with the same prefix, merged in several calls', () => {
     expect(seen).toEqual(['Undo'])
   })
 
+  test('tm() returns the messages that are kept flat under another message', () => {
+    const en = () => ({
+      menu: 'Menu',
+      'menu.file': { open: 'Open', recent: ['a'], 'close.all': 'Close all' }
+    })
+    const file = { open: 'Open', recent: ['a'], close: { all: 'Close all' } }
+    const options = { locale: 'en', flatJson: true, missingWarn: false }
+    const initial: any = createComposer({ ...options, messages: { en: en() as any } })
+    const set: any = createComposer(options)
+    set.setLocaleMessage('en', en() as any)
+    const merged: any = createComposer(options)
+    merged.mergeLocaleMessage('en', en() as any)
+    const local: any = createComposer({
+      ...options,
+      __i18n: [{ locale: 'en', resource: en() }]
+    } as any)
+    for (const composer of [initial, set, merged, local]) {
+      expect(composer.tm('menu')).toEqual('Menu')
+      expect(composer.tm('menu.file')).toEqual(file)
+      expect(composer.t('menu.file.open')).toEqual('Open')
+      expect(composer.tm('menu.file.close')).toEqual({ all: 'Close all' })
+      expect(composer.tm('menu.fi')).toEqual({})
+      // a message that is merged later is there too
+      composer.mergeLocaleMessage('en', { 'menu.file.open': 'Open...', 'menu.file.save': 'Save' })
+      expect(composer.tm('menu.file')).toEqual({ ...file, open: 'Open...', save: 'Save' })
+    }
+  })
+
+  test('tm() does not write into the messages that are kept flat', () => {
+    const composer: any = createComposer({ locale: 'en', flatJson: true })
+    composer.setLocaleMessage('en', {
+      menu: 'Menu',
+      'menu.file.list': ['a', 'z'],
+      'menu.file.list.0': 'b'
+    })
+    const before = JSON.stringify(composer.getLocaleMessage('en'))
+    expect(composer.tm('menu.file')).toEqual({ list: ['b', 'z'] })
+    expect(JSON.stringify(composer.getLocaleMessage('en'))).toEqual(before)
+  })
+
+  test('an empty object under a message is kept', () => {
+    const composer: any = createComposer({
+      locale: 'en',
+      fallbackLocale: 'ja',
+      flatJson: true,
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: {
+        en: { a: 'A', 'a.b': {} } as any,
+        ja: { a: { b: { c: 'JA' } } }
+      }
+    })
+    expect(composer.tm('a.b')).toEqual({})
+    // it does not hide or replace the messages in it
+    composer.mergeLocaleMessage('en', { 'a.b.c': 'C' })
+    expect(composer.tm('a.b')).toEqual({ c: 'C' })
+    composer.mergeLocaleMessage('en', { 'a.b.c': {} })
+    expect(composer.t('a.b.c')).toEqual('C')
+  })
+
   test('flat keys in arrays are resolved', () => {
     const composer = createComposer({ locale: 'en', flatJson: true })
     // the first merge copies the locale, and the second one writes into the copy

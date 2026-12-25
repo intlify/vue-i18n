@@ -112,6 +112,11 @@ describe('replaceLocaleMessages', () => {
     const flatI18n = createI18n({ locale: 'en', flatJson: true, messages: { en: flat } })
     expect(runtime().replaceLocaleMessages(flat, { 'a.b': 'changed' })).toBe(0)
     expect(flatI18n.global.t('a.b')).toBe('flat')
+    // also when it is set later
+    const flat2 = { a: { b: { c: 'c' } }, 'a.b': 'flat' }
+    flatI18n.global.setLocaleMessage('en', flat2 as any)
+    expect(runtime().replaceLocaleMessages(flat2, { 'a.b': 'changed' })).toBe(0)
+    expect(flatI18n.global.t('a.b')).toBe('flat')
   })
 
   test('nothing, for messages that the application merged', () => {
