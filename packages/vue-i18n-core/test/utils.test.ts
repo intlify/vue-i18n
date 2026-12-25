@@ -1,6 +1,7 @@
 // utils
 import { resolveValue } from '@intlify/core-base'
 import * as shared from '@intlify/shared'
+import { toRaw } from 'vue'
 import { createComposer } from '../src/composer'
 import { adjustI18nResources, getLocaleMessages, handleFlatJson, mergeFlatJson } from '../src/utils'
 import { I18nWarnCodes, getWarnMessage } from '../src/warnings'
@@ -292,6 +293,17 @@ describe('mergeFlatJson', () => {
     })
   })
 
+  test('the order of the source is kept', () => {
+    const section = { title: 'title', items: ['a'], more: { x: 'x' }, 'sub.y': 'y', last: ['z'] }
+    const messages: any = merge({ section, after: 'after' })
+    expect(Object.keys(messages)).toEqual(['section', 'after'])
+    expect(Object.keys(messages.section)).toEqual(['title', 'items', 'more', 'sub', 'last'])
+    // a message in an array waits for the array, and the others do not
+    const list: any = merge({ 'list.0.b': 'b', first: 'first', list: [{ a: 'a' }], end: 'end' })
+    expect(Object.keys(list)).toEqual(['first', 'list', 'end'])
+    expect(list.list).toEqual([{ a: 'a', b: 'b' }])
+  })
+
   test('nothing is set if a key is unsafe', () => {
     const messages = { a: 'a' }
     expect(() => mergeFlatJson({ a: 'A', 'b.__proto__.x': 'x' }, messages)).toThrow('unsafe key')
@@ -318,6 +330,140 @@ describe('mergeFlatJson', () => {
     expect(messages.a.polluted).toBeUndefined()
     expect(({} as any).polluted).toBeUndefined()
     expect(merge({ 'constructor.name': 'x' })).toEqual({ constructor: { name: 'x' } })
+  })
+})
+
+describe('nested objects and flat keys that are given together', () => {
+  const ast = (text: string) => ({ t: 0, b: { t: 2, i: [{ t: 3 }], s: text } })
+  const text = (messages: any, key: string) => {
+    const value: any =
+      resolveValue(messages, key) ?? (shared.hasOwn(messages, key) ? messages[key] : null)
+    return value && (value.b?.s ?? value)
+  }
+  // the ways to give the messages of a locale
+  const ways: [string, (en: any) => any][] = [
+    ['messages', en => getLocaleMessages('en', { messages: { en }, flatJson: true }).en],
+    [
+      'custom block',
+      en =>
+        (
+          getLocaleMessages('en', {
+            __i18n: [{ locale: 'en', resource: en }],
+            flatJson: true
+          } as any) as any
+        ).en
+    ],
+    [
+      'setLocaleMessage',
+      en => {
+        const composer = createComposer({ locale: 'en', flatJson: true })
+        composer.setLocaleMessage('en', en)
+        return toRaw(composer.getLocaleMessage('en'))
+      }
+    ],
+    [
+      'mergeLocaleMessage',
+      en => {
+        const composer = createComposer({ locale: 'en', flatJson: true })
+        composer.mergeLocaleMessage('en', en)
+        return toRaw(composer.getLocaleMessage('en'))
+      }
+    ]
+  ]
+
+  describe.each(ways)('%s', (_, give) => {
+    test.each([
+      ['string', (value: string) => value],
+      ['AST', ast]
+    ])('all messages are resolved: %s', (_, message: (value: string) => any) => {
+      // `type` is also a property of a message AST
+      for (const name of ['open', 'type']) {
+        const nested = () => ({ menu: { file: { [name]: message('Open') } } })
+        const flat = () => ({ 'menu.file': message('File') })
+        for (const en of [
+          { ...nested(), ...flat() },
+          { ...flat(), ...nested() },
+          { menu: { file: message('File'), [`file.${name}`]: message('Open') } },
+          { menu: { [`file.${name}`]: message('Open'), file: message('File') } }
+        ]) {
+          const messages = give(en)
+          expect([text(messages, 'menu.file'), text(messages, `menu.file.${name}`)]).toEqual([
+            'File',
+            'Open'
+          ])
+        }
+      }
+    })
+
+    test('objects are merged, and the later message is used for the same key', () => {
+      expect(give({ a: { b: { c: 'c', d: 'd' } }, 'a.b': { d: 'D', e: 'e' } })).toEqual({
+        a: { b: { c: 'c', d: 'D', e: 'e' } }
+      })
+      expect(give({ 'a.b': { d: 'D', e: 'e' }, a: { b: { c: 'c', d: 'd' } } })).toEqual({
+        a: { b: { c: 'c', d: 'd', e: 'e' } }
+      })
+    })
+
+    test('arrays, `null` and empty objects', () => {
+      expect(give({ 'list.0.b': 'b', list: [{ a: 'a', 'c.d': 'd' }] })).toEqual({
+        list: [{ a: 'a', b: 'b', c: { d: 'd' } }]
+      })
+      expect(give({ a: { b: { c: 'c' } }, 'a.b': ['x'] })).toEqual({
+        a: { b: ['x'] },
+        'a.b.c': 'c'
+      })
+      expect(give({ a: { b: { c: 'c' } }, 'a.b': null })).toEqual({ a: { b: null } })
+      expect(give({ a: { b: 'b' }, 'a.b': {}, 'c.d': {} })).toEqual({ a: { b: 'b' }, c: { d: {} } })
+    })
+
+    test('the order of the source is kept in the objects', () => {
+      const messages = give({ s: { title: 'title', items: ['a'], 'sub.x': 'x', last: 'last' } })
+      expect(Object.keys(messages.s)).toEqual(['title', 'items', 'sub', 'last'])
+    })
+
+    test('unsafe keys', () => {
+      const en = { a: 'a', 'b.c': 'c', 'b.__proto__.x': 'x' }
+      const snapshot = JSON.stringify(en)
+      expect(() => give(en)).toThrow('unsafe key')
+      expect(JSON.stringify(en)).toEqual(snapshot)
+      const messages = give({ 'a.b': { c: 'c' }, 'a.b.__proto__': { polluted: 'x' } })
+      expect(messages).toEqual({ a: { b: { c: 'c' } } })
+      expect(messages.a.b.polluted).toBeUndefined()
+      expect(({} as any).polluted).toBeUndefined()
+    })
+
+    test('messages that are given again are the same', () => {
+      const messages = give({ menu: { file: { open: 'Open' } }, 'menu.file': 'File' })
+      const expected = { menu: { file: 'File' }, 'menu.file.open': 'Open' }
+      expect(messages).toEqual(expected)
+      expect(give(messages)).toEqual(expected)
+    })
+  })
+
+  test.each([
+    ['object', () => ({ c: 'c' })],
+    ['AST', () => ast('b')]
+  ])('an %s that is shared is not written into', (_, value: () => any) => {
+    const shared = value()
+    const en = { 'a.b': shared, 'x.y': shared, 'x.y.z': 'en' }
+    const ja = { 'a.b': shared, 'a.b.z': 'ja' }
+    const messages: any = getLocaleMessages('en', { messages: { en, ja }, flatJson: true })
+    expect(shared).toEqual(value())
+    expect(['a.b.z', 'x.y.z'].map(key => text(messages.en, key))).toEqual([null, 'en'])
+    expect(['a.b.z', 'x.y.z'].map(key => text(messages.ja, key))).toEqual(['ja', null])
+    // the same object under itself
+    const self = { 'a.b': shared, 'a.b.z': shared }
+    const composer = createComposer({ locale: 'en', flatJson: true, messages: { en: self as any } })
+    composer.mergeLocaleMessage('en', { d: 'd' })
+    expect(JSON.stringify(composer.getLocaleMessage('en'))).toContain('"d"')
+    expect(shared).toEqual(value())
+  })
+
+  test('the objects passed in are not written into', () => {
+    const en = { menu: { file: { open: 'Open' } }, 'menu.file': 'File' }
+    const snapshot = JSON.stringify(en)
+    ways.forEach(([, give]) => expect(give(en)).not.toBe(en))
+    expect(JSON.stringify(en)).toEqual(snapshot)
   })
 })
 

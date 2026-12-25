@@ -62,11 +62,11 @@ import {
   TranslateVNodeSymbol
 } from './symbols'
 import {
+  convertFlatJson,
   copyMerge,
   copyResources,
   createTextNode,
   getLocaleMessages,
-  handleFlatJson,
   isUnsafeLocale,
   mergeFlatJson
 } from './utils'
@@ -2598,8 +2598,8 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       message = resolveLocaleMessage(message, locale)
     }
     if (flatJson && isPlainObject(message)) {
-      // `handleFlatJson()` rewrites the object in place, so transform a copy of the caller's object
-      message = handleFlatJson(copyMerge(message)) as LocaleMessage<Message>
+      // `convertFlatJson()` uses the objects of its source, so pass a copy of the caller's object
+      message = convertFlatJson(copyMerge(message)) as LocaleMessage<Message>
       _copiedLocales.add(locale)
     } else {
       // keep the caller's object, and copy it before `mergeLocaleMessage()` writes into it
