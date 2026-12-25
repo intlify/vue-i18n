@@ -120,8 +120,16 @@ export function deepCopy(src: any, des: any): void {
           Object.getOwnPropertyDescriptors(desValue)
         )
         const nested = overrideMessage(value, message)
-        des[key] = message
-        stack.push(nested, des[key])
+        if (Reflect.set(des, key, message)) {
+          // a sync watcher can replace or delete it, and the nested messages do not belong in another value
+          const current = des[key]
+          if (isObject(current) && isMessageAST(current)) {
+            stack.push(nested, current)
+          }
+        } else {
+          // `des` can't be changed, such as a frozen object or a module namespace. They are not reactive, so merge in place
+          stack.push(overrideMessage(value, desValue), desValue)
+        }
       }
     }
   }

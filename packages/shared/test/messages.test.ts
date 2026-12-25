@@ -280,6 +280,22 @@ describe('message AST', () => {
     expect(destination.hello.deep).toBe(hello.deep)
   })
 
+  test.each([
+    ['a frozen object', (parent: object) => Object.freeze(parent)],
+    // the module namespaces of bundlers
+    [
+      'an object with a getter',
+      (parent: any) =>
+        Object.defineProperty({}, 'hello', { enumerable: true, get: () => parent.hello })
+    ]
+  ])('merges a message over nested messages in %s', (_, create) => {
+    const destination: any = create({ hello: { kept: 'Kept', sub: 'Sub' } })
+
+    deepCopy({ hello: { ...short.named(), sub: 'New' } }, destination)
+
+    expect(destination.hello).toEqual({ ...short.named(), kept: 'Kept', sub: 'New' })
+  })
+
   test('walks deep chains of messages over nested messages iteratively', () => {
     const chain = (props: object) => {
       let node: Record<string, any> = {}
