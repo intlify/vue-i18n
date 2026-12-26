@@ -176,6 +176,7 @@ interface Neutralized {
   closed?: boolean
   encoding?: boolean
   selfClosing?: boolean
+  pageAttribute?: boolean
 }
 
 function escapeLessThan(text: string): string {
@@ -235,6 +236,8 @@ interface OpenElement {
   integration: boolean
   // the index of the start tag in the result
   part: number
+  // whether the element, or an element that it is in, is named `form` (whatever its namespace is)
+  inForm: boolean
 }
 
 // Elements that have no end tag, and elements that the HTML parser does not open in the body
@@ -248,6 +251,11 @@ const paragraphClosingElementPattern =
   /^(?:address|article|aside|blockquote|center|details|dialog|dir|div|dl|fieldset|figcaption|figure|footer|header|hgroup|main|menu|nav|ol|p|search|section|summary|ul|h[1-6]|pre|listing|form|li|dd|dt|plaintext|table|hr|xmp)$/
 const buttonScopeElementPattern =
   /^(?:applet|caption|html|table|td|th|marquee|object|template|button)$/
+// The start tags of `<html>` and `<body>` make no element in a page: browsers add their attributes to the `<html>`
+// and `<body>` of the page instead. Their attributes are never written, in SVG and MathML content either: `<body>`
+// ends that content, and `<html>` is an SVG or MathML element only where browsers and the sanitizer agree on the
+// namespace
+const pageElementPattern = /^(?:html|body)$/i
 const svgIntegrationPattern = /^(?:foreignobject|desc|title)$/
 // The names of SVG and MathML integration points (except `title`, whose content is text in HTML). Read with the
 // HTML rules, they are unknown HTML elements, and their start tags become text: if the browser closed such an
@@ -320,6 +328,25 @@ function closeForeign(stack: OpenElement[], parts: string[]): string {
   return closeDownTo(stack, length, parts)
 }
 
+// Put an element on the stack of open elements
+function pushElement(
+  stack: OpenElement[],
+  name: string,
+  namespace: number,
+  integration: boolean,
+  part: number
+): void {
+  const top = stack[stack.length - 1]
+  // the elements under an element stay open as long as it does, so this is read from the top alone
+  stack.push({
+    name,
+    namespace,
+    integration,
+    part,
+    inForm: name === 'form' || (!!top && top.inForm)
+  })
+}
+
 /**
  * Open an element for a start tag, as the tree builder does
  *
@@ -339,6 +366,14 @@ function openElement(
   const part = parts.length + 1
   let endTags = ''
   const top = stack[stack.length - 1]
+  // A `<form>` in a `<form>` becomes text: browsers ignore its start tag, and its `</form>` ends the outer form
+  // for them. Behind an `<object>`, a table, a `<select>` or an integration point, that `</form>` does not even
+  // close the outer form, which stays open whatever follows, and takes in the fields of the page (SSR).
+  // Only the names are compared: browsers may read a `<form>` that is an SVG or MathML element here as an
+  // HTML form (in a MathML element of the page, or where `<select>` is read with the old rules)
+  if (name === 'form' && top && top.inForm) {
+    return
+  }
   if (isForeignContext(top, name)) {
     if (!isBreakout(name, attributes)) {
       // the encoding as browsers read it in the result, where the value is written escaped
@@ -359,16 +394,16 @@ function openElement(
         return
       }
       if (!selfClosing) {
-        stack.push({
+        pushElement(
+          stack,
           name,
-          namespace: top!.namespace,
-          integration:
-            top!.namespace === SVG
-              ? svgIntegrationPattern.test(name)
-              : mathmlIntegrationPattern.test(name) ||
+          top!.namespace,
+          top!.namespace === SVG
+            ? svgIntegrationPattern.test(name)
+            : mathmlIntegrationPattern.test(name) ||
                 htmlEncodingPattern.test(encoding),
           part
-        })
+        )
       }
       return endTags
     }
@@ -395,16 +430,11 @@ function openElement(
   }
   if (name === 'svg' || name === 'math') {
     if (!selfClosing) {
-      stack.push({
-        name,
-        namespace: name === 'svg' ? SVG : MATHML,
-        integration: false,
-        part
-      })
+      pushElement(stack, name, name === 'svg' ? SVG : MATHML, false, part)
     }
   } else if (!notOpenedElementPattern.test(name)) {
     // HTML elements ignore `/>`
-    stack.push({ name, namespace: HTML, integration: false, part })
+    pushElement(stack, name, HTML, false, part)
   }
   return endTags
 }
@@ -455,7 +485,8 @@ function closeElement(
 
 /**
  * Read a tag with the rules of the HTML tokenizer.
- * A start tag is written again with its attributes sanitized, and an end tag is kept as it is
+ * A start tag is written again with its attributes sanitized (`<html>` and `<body>` without attributes),
+ * and an end tag is kept as it is
  *
  * @param html - The HTML
  * @param start - The index of `<`
@@ -487,6 +518,8 @@ function readTag(
   let tag = tagStart[0]
   const attributes = new Map<string, string>()
   let step: RegExpExecArray | null
+  // whether an attribute of `<html>` or `<body>` is left out
+  let omitted = false
   tagStepPattern.lastIndex = tagStartPattern.lastIndex
   while ((step = tagStepPattern.exec(html))) {
     const [
@@ -501,6 +534,10 @@ function readTag(
     ] = step
     if (close) {
       const end = tagStepPattern.lastIndex
+      if (omitted) {
+        // only for a tag that is closed: the others become text, with their attributes
+        neutralized.pageAttribute = true
+      }
       // browsers ignore the attributes of end tags
       return [
         slash ? html.slice(start, end) : tag + raw,
@@ -513,7 +550,10 @@ function readTag(
     if (quote && !closingQuote) {
       break
     }
-    if (!slash) {
+    if (!slash && pageElementPattern.test(tagName)) {
+      // the attribute is not written
+      omitted = true
+    } else if (!slash) {
       const value = quote ? quotedValue : unquotedValue
       const name = asciiLowercase(attrName)
       if (!attributes.has(name)) {
@@ -565,13 +605,17 @@ function findTextContentEnd(
  * including SVG and MathML: an end tag that closes no element of the translation is removed, the elements
  * in the element that an end tag closes are closed before it, and the elements still open at the end are
  * closed. A `<form>` that the translation does not close becomes text, because browsers ignore it in a form
- * of the page, and `</form>` would close that form.
+ * of the page, and `</form>` would close that form. A `<form>` in a `<form>` becomes text too: browsers
+ * ignore it, and its `</form>` would end the outer form, or leave it open for good behind an `<object>`,
+ * a table or an integration point.
  * An element whose content is text is never written as self-closing, so that browsers read it in
  * the same way with the HTML rules and with the rules of SVG and MathML, even where the sanitizer
  * does not follow the tree builder (in a table, or when the translation is rendered in an SVG or
  * MathML element of the page). Neither is an SVG or MathML element: it is written with its end tag
  * (`<path/>` becomes `<path></path>`), so that it is closed with the HTML rules too, and a `<form/>`
- * there becomes text, as a `<form>` that the translation does not close
+ * there becomes text, as a `<form>` that the translation does not close.
+ * The start tags of `<html>` and `<body>` are written without their attributes, because browsers add those
+ * to the `<html>` and `<body>` of the page
  *
  * @param html - The translated HTML
  * @returns The sanitized HTML
@@ -741,6 +785,12 @@ export function sanitizeTranslatedHtml(html: string): string {
         'A self-closing element whose content is text (such as <style/> or <textarea/>) ' +
           'detected in translation. ' +
           'Consider writing its start tag without "/" in your translation messages.'
+      )
+    }
+    if (neutralized.pageAttribute) {
+      warn(
+        'Attributes of <html> or <body> detected in translation. ' +
+          'Consider removing <html> and <body> from your translation messages.'
       )
     }
   }
