@@ -118,7 +118,7 @@
     "mitata": "^1.0.34",
     "oxc-minify": "^0.164.0",
     "oxc-parser": "^0.164.0",
-    "oxc-transform": "^0.163.0",
+    "oxc-transform": "^0.164.0",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.49.0",
     "oxlint-tsgolint": "^7.0.0",
