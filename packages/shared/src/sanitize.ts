@@ -230,6 +230,8 @@ interface OpenElement {
   integration: boolean
   // the index of the start tag in the result
   part: number
+  // whether the element, or an element that it is in, is named `form` (whatever its namespace is)
+  inForm: boolean
 }
 
 // Elements that have no end tag, and elements that the HTML parser does not open in the body
@@ -308,6 +310,25 @@ function closeForeign(stack: OpenElement[], parts: string[]): string {
   return closeDownTo(stack, length, parts)
 }
 
+// Put an element on the stack of open elements
+function pushElement(
+  stack: OpenElement[],
+  name: string,
+  namespace: number,
+  integration: boolean,
+  part: number
+): void {
+  const top = stack[stack.length - 1]
+  // the elements under an element stay open as long as it does, so this is read from the top alone
+  stack.push({
+    name,
+    namespace,
+    integration,
+    part,
+    inForm: name === 'form' || (!!top && top.inForm)
+  })
+}
+
 /**
  * Open an element for a start tag, as the tree builder does
  *
@@ -332,7 +353,7 @@ function openElement(
   // close the outer form, which stays open whatever follows, and takes in the fields of the page (SSR).
   // Only the names are compared: browsers may read a `<form>` that is an SVG or MathML element here as an
   // HTML form (in a MathML element of the page, or where `<select>` is read with the old rules)
-  if (name === 'form' && stack.some(element => element.name === 'form')) {
+  if (name === 'form' && top && top.inForm) {
     return
   }
   if (isForeignContext(top, name)) {
@@ -352,15 +373,15 @@ function openElement(
         return
       }
       if (!selfClosing) {
-        stack.push({
+        pushElement(
+          stack,
           name,
-          namespace: top!.namespace,
-          integration:
-            top!.namespace === SVG
-              ? svgIntegrationPattern.test(name)
-              : mathmlIntegrationPattern.test(name) || htmlEncodingPattern.test(encoding),
+          top!.namespace,
+          top!.namespace === SVG
+            ? svgIntegrationPattern.test(name)
+            : mathmlIntegrationPattern.test(name) || htmlEncodingPattern.test(encoding),
           part
-        })
+        )
       }
       return endTags
     }
@@ -387,11 +408,11 @@ function openElement(
   }
   if (name === 'svg' || name === 'math') {
     if (!selfClosing) {
-      stack.push({ name, namespace: name === 'svg' ? SVG : MATHML, integration: false, part })
+      pushElement(stack, name, name === 'svg' ? SVG : MATHML, false, part)
     }
   } else if (!notOpenedElementPattern.test(name)) {
     // HTML elements ignore `/>`
-    stack.push({ name, namespace: HTML, integration: false, part })
+    pushElement(stack, name, HTML, false, part)
   }
   return endTags
 }
