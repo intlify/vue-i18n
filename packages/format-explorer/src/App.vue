@@ -71,9 +71,8 @@ async function compile(
     const evalCode = code
     lastSuccessCode =
       evalCode.toString() + `\n\n// Check the console for the AST`
-    lastSuccessfulMap =
-      // eslint-disable-next-line @typescript-eslint/await-thenable
-      options.sourceMap && map ? await new SourceMapConsumer(map) : null
+    // eslint-disable-next-line @typescript-eslint/await-thenable
+    lastSuccessfulMap = map ? await new SourceMapConsumer(map) : null
     lastSuccessfulMap?.computeColumnSpans()
   } catch (e: unknown) {
     lastSuccessCode = `/* ERROR: ${
@@ -128,7 +127,8 @@ const onReadyInput = (editor: monaco.editor.IStandaloneCodeEditor) => {
         const pos = lastSuccessfulMap.generatedPositionFor({
           source: 'message.intl',
           line: e.position.lineNumber,
-          column: e.position.column
+          // the columns of the editor start at 1, and the ones of the source map at 0
+          column: e.position.column - 1
         })
         if (pos.line != null && pos.column != null) {
           prevOutputDecos = outputEditor!.deltaDecorations(prevOutputDecos, [
@@ -165,17 +165,10 @@ const onReadyOutput = (editor: monaco.editor.IStandaloneCodeEditor) => {
       if (lastSuccessfulMap) {
         const pos = lastSuccessfulMap.originalPositionFor({
           line: e.position.lineNumber,
-          column: e.position.column
+          column: e.position.column - 1
         })
         console.log('onReadyOutput', e.position, pos)
-        if (
-          pos.line != null &&
-          pos.column != null &&
-          !(
-            // ignore mock location
-            (pos.line === 1 && pos.column === 0)
-          )
-        ) {
+        if (pos.line != null && pos.column != null) {
           const translatedPos = {
             column: pos.column + 1,
             lineNumber: pos.line
