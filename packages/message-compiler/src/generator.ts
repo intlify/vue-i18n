@@ -291,13 +291,14 @@ export const generate = (
     ? options.filename
     : 'message.intl'
   const sourceMap = !!options.sourceMap
+  const needIndent =
+    options.needIndent != null ? options.needIndent : mode !== 'arrow'
   // prettier-ignore
   const breakLineCode = options.breakLineCode != null
     ? options.breakLineCode
-    : mode === 'arrow'
-      ? ';'
-      : '\n'
-  const needIndent = options.needIndent ? options.needIndent : mode !== 'arrow'
+    : needIndent
+      ? '\n'
+      : ';'
   const helpers = ast.helpers || []
   const generator = createCodeGenerator(ast, {
     mode,
