@@ -1295,6 +1295,160 @@ describe('sanitizeTranslatedHtml: a form in a form', () => {
   })
 })
 
+describe('sanitizeTranslatedHtml: attributes of html and body', () => {
+  // [name, translation, result]
+  const WITH_ATTRIBUTES: [string, string, string][] = [
+    ['body', 'Hello<body class="x" hidden>', 'Hello<body>'],
+    ['html', 'Hello<html lang="xx" dir=rtl>', 'Hello<html>'],
+    [
+      'upper case, handler, self-closing',
+      'Hello<BODY onload="a()" style="display:none"/>',
+      'Hello<BODY/>'
+    ],
+    [
+      'whitespace between attributes',
+      'Hello<body\nclass="x"\thidden>',
+      'Hello<body>'
+    ],
+    // `<body>` ends SVG and MathML content, here and before
+    [
+      'body in SVG',
+      '<svg><body hidden><circle r="1"/></svg>',
+      '<svg></svg><body><circle r="1"/></circle>'
+    ],
+    [
+      'html in an SVG foreignObject',
+      '<svg><foreignObject><html lang="xx"></foreignObject></svg>',
+      '<svg><foreignObject><html></foreignObject></svg>'
+    ],
+    [
+      'body in a MathML mi',
+      '<math><mi><body hidden></mi></math>',
+      '<math><mi><body></mi></math>'
+    ],
+    [
+      'body in a table',
+      '<table><body hidden><tr><td>x</td></tr></table>',
+      '<table><body><tr><td>x</td></tr></table>'
+    ],
+    [
+      'body in a paragraph',
+      '<p>Hello<body hidden>x</p>',
+      '<p>Hello<body>x</p>'
+    ],
+    ['body with its end tag', 'Hello<body hidden></body>', 'Hello<body>'],
+    [
+      'a whole document',
+      '<html><head><title>T</title></head><body style="margin:0"><h1>Hi</h1></body></html>',
+      '<html><head><title>T</title><body><h1>Hi</h1>'
+    ]
+  ]
+
+  test.each(WITH_ATTRIBUTES)(
+    'write the start tag without its attributes: %s',
+    (_, html, expected) => {
+      const result = sanitizeTranslatedHtml(html)
+      expect(result).toBe(expected)
+      // on the client, browsers ignore these start tags, so the DOM is the same as before
+      expect(render(result)).toBe(render(html))
+      expect(sanitizeTranslatedHtml(result)).toBe(result)
+    }
+  )
+
+  test('write html in SVG without its attributes too', () => {
+    // it is an SVG element there, but where browsers ignore the `<svg>` (in a `<select>` that is read
+    // with the old rules), they read it with the HTML rules
+    expect(sanitizeTranslatedHtml('<svg><html lang="xx"/>x</svg>')).toBe(
+      '<svg><html></html>x</svg>'
+    )
+  })
+
+  test.each([
+    [
+      'body written as a word',
+      'must not be present on the document <body> element',
+      'must not be present on the document <body> element'
+    ],
+    [
+      'html written as a word',
+      '<html> element must have a lang attribute',
+      '<html> element must have a lang attribute'
+    ],
+    ['body without attributes', 'Hello<body>', 'Hello<body>'],
+    ['self-closing body without attributes', 'Hello<BODY/>', 'Hello<BODY/>'],
+    ['head', 'Hello<head lang="xx">', 'Hello<head lang="xx">'],
+    ['end tags with attributes', 'Hello</body class="x"></html>', 'Hello'],
+    [
+      'a tag that is not closed',
+      'Hello<body class="x"',
+      'Hello&lt;body class="x"'
+    ],
+    [
+      'a name that only starts with body',
+      '<bodyx class="a">',
+      '<bodyx class="a"></bodyx>'
+    ]
+  ])('keep the other tags as before: %s', (_, html, expected) => {
+    expect(sanitizeTranslatedHtml(html)).toBe(expected)
+  })
+
+  // On the server (SSR), browsers add the attributes of these start tags to the `<html>` and `<body>` of
+  // the page: with `hidden` or `style`, the page is not shown
+  const PAGES: [string, string][] = [
+    [
+      '<!doctype html><html><head><title>t</title></head><body><div>',
+      '</div></body></html>'
+    ],
+    [
+      '<!doctype html><html lang="en"><head><title>t</title></head><body class="app"><div>',
+      '</div></body></html>'
+    ]
+  ]
+  const attributesOf = (element: Element): string[] =>
+    [...element.attributes].map(
+      attribute => `${attribute.name}="${attribute.value}"`
+    )
+
+  test.each(WITH_ATTRIBUTES)(
+    'keep the html and body of the page as they are: %s',
+    (_, html) => {
+      for (const [start, end] of PAGES) {
+        const page = pageParser.parseFromString(
+          `${start}${sanitizeTranslatedHtml(html)}${end}`,
+          'text/html'
+        )
+        const pageWithText = pageParser.parseFromString(
+          `${start}Hello${end}`,
+          'text/html'
+        )
+        expect(attributesOf(page.documentElement)).toEqual(
+          attributesOf(pageWithText.documentElement)
+        )
+        expect(attributesOf(page.body)).toEqual(attributesOf(pageWithText.body))
+      }
+    }
+  )
+
+  test('warn in development when html or body has attributes', () => {
+    vi.mocked(warn).mockClear()
+    sanitizeTranslatedHtml('Hello<body class="x">')
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('Attributes of <html> or <body>')
+    )
+
+    vi.mocked(warn).mockClear()
+    sanitizeTranslatedHtml('<html><body>Hello')
+    expect(warn).not.toHaveBeenCalled()
+
+    // browsers ignore the attributes of end tags
+    vi.mocked(warn).mockClear()
+    sanitizeTranslatedHtml('Hello</body class="x">')
+    expect(warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('Attributes of <html> or <body>')
+    )
+  })
+})
+
 describe('sanitizeTranslatedHtml: compare with the HTML parser', () => {
   // Pieces that change where the HTML tokenizer starts and ends tags, attributes and comments
   const PIECES = [

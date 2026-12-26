@@ -176,6 +176,7 @@ interface Neutralized {
   closed?: boolean
   encoding?: boolean
   selfClosing?: boolean
+  pageAttribute?: boolean
 }
 
 function escapeLessThan(text: string): string {
@@ -248,6 +249,11 @@ const paragraphClosingElementPattern =
   /^(?:address|article|aside|blockquote|center|details|dialog|dir|div|dl|fieldset|figcaption|figure|footer|header|hgroup|main|menu|nav|ol|p|search|section|summary|ul|h[1-6]|pre|listing|form|li|dd|dt|plaintext|table|hr|xmp)$/
 const buttonScopeElementPattern =
   /^(?:applet|caption|html|table|td|th|marquee|object|template|button)$/
+// The start tags of `<html>` and `<body>` make no element in a page: browsers add their attributes to the `<html>`
+// and `<body>` of the page instead. Their attributes are never written, in SVG and MathML content either: `<body>`
+// ends that content, and `<html>` is an SVG or MathML element only where browsers and the sanitizer agree on the
+// namespace
+const pageElementPattern = /^(?:html|body)$/i
 const svgIntegrationPattern = /^(?:foreignobject|desc|title)$/
 // The names of SVG and MathML integration points (except `title`, whose content is text in HTML). Read with the
 // HTML rules, they are unknown HTML elements, and their start tags become text: if the browser closed such an
@@ -463,7 +469,8 @@ function closeElement(
 
 /**
  * Read a tag with the rules of the HTML tokenizer.
- * A start tag is written again with its attributes sanitized, and an end tag is kept as it is
+ * A start tag is written again with its attributes sanitized (`<html>` and `<body>` without attributes),
+ * and an end tag is kept as it is
  *
  * @param html - The HTML
  * @param start - The index of `<`
@@ -521,7 +528,10 @@ function readTag(
     if (quote && !closingQuote) {
       break
     }
-    if (!slash) {
+    if (!slash && pageElementPattern.test(tagName)) {
+      // the attribute is not written
+      neutralized.pageAttribute = true
+    } else if (!slash) {
       const value = quote ? quotedValue : unquotedValue
       const name = asciiLowercase(attrName)
       if (!attributes.has(name)) {
@@ -581,7 +591,9 @@ function findTextContentEnd(
  * does not follow the tree builder (in a table, or when the translation is rendered in an SVG or
  * MathML element of the page). Neither is an SVG or MathML element: it is written with its end tag
  * (`<path/>` becomes `<path></path>`), so that it is closed with the HTML rules too, and a `<form/>`
- * there becomes text, as a `<form>` that the translation does not close
+ * there becomes text, as a `<form>` that the translation does not close.
+ * The start tags of `<html>` and `<body>` are written without their attributes, because browsers add those
+ * to the `<html>` and `<body>` of the page
  *
  * @param html - The translated HTML
  * @returns The sanitized HTML
@@ -751,6 +763,12 @@ export function sanitizeTranslatedHtml(html: string): string {
         'A self-closing element whose content is text (such as <style/> or <textarea/>) ' +
           'detected in translation. ' +
           'Consider writing its start tag without "/" in your translation messages.'
+      )
+    }
+    if (neutralized.pageAttribute) {
+      warn(
+        'Attributes of <html> or <body> detected in translation. ' +
+          'Consider removing <html> and <body> from your translation messages.'
       )
     }
   }
