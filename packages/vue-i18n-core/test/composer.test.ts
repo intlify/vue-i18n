@@ -2520,6 +2520,30 @@ describe('getLocaleMessage / setLocaleMessage / mergeLocaleMessage', () => {
         'Final'
       ])
     })
+
+    test('a sync watcher can merge it into another locale', () => {
+      composer.setLocaleMessage('ja', { hello: { sub: 'Sub' } })
+      const seen: string[] = []
+      const stops = [
+        watch(
+          () => composer.t('last'),
+          () => {
+            stops[0]()
+            composer.mergeLocaleMessage('ja', { hello: message })
+            // a watcher of the messages that are there now
+            const sub = () => composer.getLocaleMessage('ja').hello.sub
+            stops.push(watch(sub, text => seen.push(text), { flush: 'sync' }))
+          },
+          { flush: 'sync' }
+        )
+      ]
+
+      composer.mergeLocaleMessage('en', { last: 'Last' })
+      composer.mergeLocaleMessage('ja', { hello: { sub: 'New' } })
+      stops.forEach(stop => stop())
+
+      expect(seen).toEqual(['New'])
+    })
   })
 
   test('a precompiled message over other messages of a frozen locale', () => {
