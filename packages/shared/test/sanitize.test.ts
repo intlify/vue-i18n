@@ -1119,6 +1119,182 @@ describe('sanitizeTranslatedHtml: elements left open', () => {
   })
 })
 
+describe('sanitizeTranslatedHtml: a form in a form', () => {
+  const FORM = '<form action="/a">'
+
+  test.each([
+    [
+      'behind an object',
+      `${FORM}<object><form></form></form>`,
+      `${FORM}<object>&lt;form></object></form>`
+    ],
+    [
+      'every element closed in order',
+      `${FORM}<object><form></form></object></form>`,
+      `${FORM}<object>&lt;form></object></form>`
+    ],
+    [
+      'in a table cell',
+      `${FORM}<table><tr><td><form></form></td></tr></table></form>`,
+      `${FORM}<table><tr><td>&lt;form></td></tr></table></form>`
+    ],
+    [
+      'in a select',
+      `${FORM}<select><form></form></select></form>`,
+      `${FORM}<select>&lt;form></select></form>`
+    ],
+    [
+      'in an SVG foreignObject',
+      `${FORM}<svg><foreignObject><form></form></foreignObject></svg></form>`,
+      `${FORM}<svg><foreignObject>&lt;form></foreignobject></svg></form>`
+    ],
+    [
+      'in a MathML mi',
+      `${FORM}<math><mi><form></form></mi></math></form>`,
+      `${FORM}<math><mi>&lt;form></mi></math></form>`
+    ],
+    [
+      'both in an SVG foreignObject',
+      `<svg><foreignObject>${FORM}<object><form></form></form></foreignObject></svg>`,
+      `<svg><foreignObject>${FORM}<object>&lt;form></object></form></foreignObject></svg>`
+    ],
+    [
+      'with fields',
+      `${FORM}<input name="x"><form><input name="y"></form><input name="z"></form>`,
+      `${FORM}<input name="x">&lt;form><input name="y"></form><input name="z">`
+    ],
+    // browsers do not close `<p>` for a `<form>` that they ignore
+    [
+      'in a paragraph',
+      `${FORM}<p>a<form>b</form>c</p></form>`,
+      `${FORM}<p>a&lt;form>b</p></form>c</p>`
+    ],
+    [
+      'three forms',
+      `${FORM}<form><form></form></form></form>`,
+      `${FORM}&lt;form>&lt;form></form>`
+    ],
+    [
+      'upper case',
+      '<FORM><object><Form></FORM></form>',
+      '<FORM><object>&lt;Form></object></FORM>'
+    ],
+    // where browsers and the sanitizer disagree on the namespace, browsers read them as HTML forms
+    [
+      'SVG elements named form',
+      '<svg><form><form></form></form></svg>',
+      '<svg><form>&lt;form></form></svg>'
+    ],
+    [
+      'in a template',
+      `${FORM}<template><form></form></template></form>`,
+      `${FORM}<template>&lt;form></template></form>`
+    ]
+  ])('turn a form in a form into text: %s', (_, html, expected) => {
+    // browsers ignore the start tag of the form in a form, and its `</form>` ends the outer form for them
+    const result = sanitizeTranslatedHtml(html)
+    expect(result).toBe(expected)
+    expect(sanitizeTranslatedHtml(result)).toBe(result)
+  })
+
+  test.each([
+    [
+      'two forms, one after the other',
+      `${FORM}</form><form action="/b"></form>`,
+      `${FORM}</form><form action="/b"></form>`
+    ],
+    [
+      'a form in another element',
+      `<div>${FORM}<input name="q"></form></div>`,
+      `<div>${FORM}<input name="q"></form></div>`
+    ],
+    [
+      'a tag name written as a word, twice',
+      'A <form> must not contain another <form>',
+      'A &lt;form> must not contain another &lt;form>'
+    ],
+    [
+      'forms that the translation does not close',
+      `<div>${FORM}<object><form></div>`,
+      '<div>&lt;form action="/a"><object>&lt;form></object></div>'
+    ]
+  ])('keep the other forms as before: %s', (_, html, expected) => {
+    expect(sanitizeTranslatedHtml(html)).toBe(expected)
+  })
+
+  // On the server (SSR), the page follows the translation in the same HTML: here, a field and a button in the
+  // same block, and a form of the page. Behind these elements, `</form>` does not close the outer form for
+  // browsers, and no later `</form>` does either, so the outer form took in the field and the button.
+  // (`<select>` does the same in browsers, but jsdom still reads it with the old rules)
+  test.each([
+    ['behind an object', `${FORM}<object><form></form></form>`],
+    [
+      'every element closed in order',
+      `${FORM}<object><form></form></object></form>`
+    ],
+    ['behind an applet', `${FORM}<applet><form></form></applet></form>`],
+    ['behind a marquee', `${FORM}<marquee><form></form></marquee></form>`],
+    ['in a table', `${FORM}<table><form></form></table></form>`],
+    [
+      'in a table cell',
+      `${FORM}<table><tr><td><form></form></td></tr></table></form>`
+    ],
+    [
+      'in a caption',
+      `${FORM}<table><caption><form></form></caption></table></form>`
+    ],
+    [
+      'in an SVG foreignObject',
+      `${FORM}<svg><foreignObject><form></form></foreignObject></svg></form>`
+    ],
+    ['in an SVG desc', `${FORM}<svg><desc><form></form></desc></svg></form>`],
+    ['in a MathML mi', `${FORM}<math><mi><form></form></mi></math></form>`],
+    [
+      'in a MathML annotation-xml',
+      `${FORM}<math><annotation-xml encoding="text/html"><form></form></annotation-xml></math></form>`
+    ],
+    [
+      'both in an SVG foreignObject',
+      `<svg><foreignObject>${FORM}<object><form></form></form></foreignObject></svg>`
+    ],
+    [
+      'both in a MathML mi',
+      `<math><mi>${FORM}<object><form></form></form></mi></math>`
+    ],
+    [
+      'with fields',
+      `${FORM}<object><form><input name="a"></form></object><input name="b"></form>`
+    ]
+  ])(
+    'keep the fields of the page out of a form with a form in it: %s',
+    (_, html) => {
+      const page = pageParser.parseFromString(
+        `<!doctype html><body><main><div><label><span>${sanitizeTranslatedHtml(html)}</span> ` +
+          '<input id="field"></label> <button id="save">Save</button></div>' +
+          '<form id="page-form"><input id="page-field"></form></main></body>',
+        'text/html'
+      )
+      expect((page.getElementById('field') as HTMLInputElement).form).toBeNull()
+      expect((page.getElementById('save') as HTMLButtonElement).form).toBeNull()
+      expect((page.getElementById('page-field') as HTMLInputElement).form).toBe(
+        page.getElementById('page-form')
+      )
+    }
+  )
+
+  test('warn in development for a form in a form', () => {
+    vi.mocked(warn).mockClear()
+    sanitizeTranslatedHtml(`${FORM}<object><form></form></object></form>`)
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('Unclosed or misnested elements')
+    )
+
+    vi.mocked(warn).mockClear()
+    sanitizeTranslatedHtml(`${FORM}</form><form action="/b"></form>`)
+    expect(warn).not.toHaveBeenCalled()
+  })
+})
+
 describe('sanitizeTranslatedHtml: compare with the HTML parser', () => {
   // Pieces that change where the HTML tokenizer starts and ends tags, attributes and comments
   const PIECES = [
