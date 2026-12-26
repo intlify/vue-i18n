@@ -71,9 +71,8 @@ async function compile(
     const evalCode = code
     lastSuccessCode =
       evalCode.toString() + `\n\n// Check the console for the AST`
-    lastSuccessfulMap =
-      // eslint-disable-next-line @typescript-eslint/await-thenable
-      options.sourceMap && map ? await new SourceMapConsumer(map) : null
+    // eslint-disable-next-line @typescript-eslint/await-thenable
+    lastSuccessfulMap = map ? await new SourceMapConsumer(map) : null
     lastSuccessfulMap?.computeColumnSpans()
   } catch (e: unknown) {
     lastSuccessCode = `/* ERROR: ${
