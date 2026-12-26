@@ -154,6 +154,9 @@ test('override format options with number function options', () => {
 })
 
 test('override numbering system with number function options', () => {
+  const mockAvailabilities = Availabilities
+  mockAvailabilities.numberFormat = true
+
   const ctx = context({
     locale: 'ar-EG',
     numberFormats: { 'ar-EG': { decimal: { style: 'decimal' } } }
