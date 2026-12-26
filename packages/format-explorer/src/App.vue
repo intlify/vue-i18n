@@ -65,7 +65,7 @@ async function compile(message: string, options: CompileOptions = {}): Promise<s
     // const evalCode = new Function(`return ${code}`)()
     const evalCode = code
     lastSuccessCode = evalCode.toString() + `\n\n// Check the console for the AST`
-    lastSuccessfulMap = options.sourceMap && map ? await new SourceMapConsumer(map) : null
+    lastSuccessfulMap = map ? await new SourceMapConsumer(map) : null
     lastSuccessfulMap?.computeColumnSpans()
   } catch (e: unknown) {
     lastSuccessCode = `/* ERROR: ${(e as Error).message} (see console for more info) */`
