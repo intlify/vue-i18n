@@ -322,9 +322,12 @@ describe('message AST', () => {
     expect(next.hello).not.toBe(old[1])
   })
 
-  test('merges a message into the same object if it is not reactive', () => {
+  test.each([
+    ['it is not reactive', {}],
+    ['a message has the name of the flag of Vue', { __v_isReactive: 'Message' }]
+  ])('merges a message into the same object if %s', (_, more) => {
     const hello = { kept: 'Kept' }
-    const destination = { hello }
+    const destination = { hello, ...more }
 
     deepCopy({ hello: short.named() }, destination)
 
