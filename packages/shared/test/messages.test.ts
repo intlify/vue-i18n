@@ -1,3 +1,4 @@
+import { reactive, toRaw } from 'vue'
 import { deepCopy } from '../src/index'
 
 test('deepCopy merges without mutating src argument', () => {
@@ -269,7 +270,10 @@ describe('message AST', () => {
     const hello: Record<string, any> = { kept: short.plain(), deep: { a: 'A' }, sub }
     const destination: Record<string, any> = { hello }
 
-    deepCopy({ hello: { ...short.named(), deep: { b: 'B' }, sub: short.named() } }, destination)
+    deepCopy(
+      { hello: { ...short.named(), deep: { b: 'B' }, sub: short.named() } },
+      reactive(destination)
+    )
 
     expect(destination).toEqual({
       hello: {
@@ -297,7 +301,7 @@ describe('message AST', () => {
   ])('merges a message over nested messages in %s', (_, create) => {
     const destination: any = create({ hello: { kept: 'Kept', sub: 'Sub' } })
 
-    deepCopy({ hello: { ...short.named(), sub: 'New' } }, destination)
+    deepCopy({ hello: { ...short.named(), sub: 'New' } }, reactive(destination))
 
     expect(destination.hello).toEqual({ ...short.named(), kept: 'Kept', sub: 'New' })
   })
@@ -308,14 +312,56 @@ describe('message AST', () => {
     const destination = { hello: old[0], frozen: Object.freeze({ sub: 'Sub' }) }
     const next = { hello: old[1] }
 
-    expect(() => deepCopy(source, destination)).toThrow(TypeError)
+    expect(() => deepCopy(source, reactive(destination))).toThrow(TypeError)
 
     expect(destination.hello).not.toBe(old[0])
     expect(destination.hello).toEqual({ ...short.named(), sub: 'Sub' })
 
     // the next merge is not a part of the one with the error
-    deepCopy(source, next)
+    deepCopy(source, reactive(next))
     expect(next.hello).not.toBe(old[1])
+  })
+
+  test('merges a message into the same object if it is not reactive', () => {
+    const hello = { kept: 'Kept' }
+    const destination = { hello }
+
+    deepCopy({ hello: short.named() }, destination)
+
+    expect(destination.hello).toBe(hello)
+    expect(hello).toEqual({ ...short.named(), kept: 'Kept' })
+  })
+
+  test('keeps a frozen object that a message can not be merged into', () => {
+    const hello = Object.freeze({ deep: { a: 'A' } })
+    const destination = reactive({ hello })
+
+    expect(() => deepCopy({ hello: short.named() }, destination)).toThrow(TypeError)
+
+    expect(toRaw(destination).hello).toBe(hello)
+    expect(destination.hello.deep.a).toBe('A')
+  })
+
+  test.each([
+    ['setting one of them throws', {}, 'one of them'],
+    // the first error is thrown
+    ['the merge throws too', { frozen: { sub: 'New' } }, 'read only']
+  ])('sets the other new objects if %s', (_, more, message) => {
+    const old = { a: { sub: 'Sub' }, b: { sub: 'Sub' }, c: { sub: 'Sub' } }
+    const destination = { ...old, frozen: Object.freeze({ sub: 'Sub' }) }
+    Object.defineProperty(destination, 'b', {
+      enumerable: true,
+      get: () => old.b,
+      set() {
+        throw new Error('one of them')
+      }
+    })
+    const source = { a: short.named(), b: short.named(), c: short.named(), ...more }
+
+    expect(() => deepCopy(source, reactive(destination))).toThrow(message)
+
+    expect(destination.a).not.toBe(old.a)
+    expect(destination.c).not.toBe(old.c)
   })
 
   test('walks deep chains of messages over nested messages iteratively', () => {
@@ -328,7 +374,7 @@ describe('message AST', () => {
     }
     const destination = { hello: chain({ kept: 'Kept' }) }
 
-    deepCopy({ hello: chain(short.plain()) }, destination)
+    deepCopy({ hello: chain(short.plain()) }, reactive(destination))
 
     let merged = 0
     for (let node = destination.hello; node.child; node = node.child) {
