@@ -175,7 +175,7 @@ export function generateCodeFrame(
   for (let i = 0; i < lines.length; i++) {
     const nl = source[count + lines[i].length] === '\r' ? 2 : 1
     count += lines[i].length + nl
-    if (count >= start) {
+    if (count > start) {
       for (let j = i - RANGE; j <= i + RANGE || end > count; j++) {
         if (j < 0 || j >= lines.length) continue
         const line = j + 1
@@ -184,7 +184,7 @@ export function generateCodeFrame(
         if (j === i) {
           // push underline
           const pad = start - (count - nl - lineLength)
-          const length = Math.max(1, end > count ? lineLength - pad : end - start)
+          const length = Math.max(1, Math.min(end - start, lineLength - pad))
           res.push(`   |  ` + ' '.repeat(pad) + '^'.repeat(length))
         } else if (j > i) {
           if (end > count) {
