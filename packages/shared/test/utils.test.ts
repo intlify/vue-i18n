@@ -51,6 +51,27 @@ test('generateCodeFrame', () => {
   expect(generateCodeFrame(source, keyStart, keyEnd)).toMatchSnapshot()
 })
 
+test('generateCodeFrame with CRLF line endings', () => {
+  const source = "hi,\r\n{ 'kazupon' }"
+  const keyStart = source.indexOf(`'kazupon'`)
+  const keyEnd = keyStart + `'kazupon'`.length
+  expect(generateCodeFrame(source, keyStart, keyEnd)).toBe(
+    `1  |  hi,\n2  |  { 'kazupon' }\n   |    ^^^^^^^^^`
+  )
+})
+
+test('generateCodeFrame selects the next line when start is at line start after CRLF', () => {
+  const source = 'abc\r\n}'
+  expect(generateCodeFrame(source, 5, 6)).toBe('1  |  abc\n2  |  }\n   |  ^')
+})
+
+test('generateCodeFrame limits underline to line text when range spans CRLF', () => {
+  const source = 'abc\r\ndef'
+  expect(generateCodeFrame(source, 1, 5)).toBe(
+    '1  |  abc\n   |   ^^\n2  |  def'
+  )
+})
+
 test('makeSymbol', () => {
   expect(makeSymbol('foo')).not.toEqual(makeSymbol('foo'))
   expect(makeSymbol('bar', true)).toEqual(makeSymbol('bar', true))
