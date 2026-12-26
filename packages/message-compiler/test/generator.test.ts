@@ -8,6 +8,7 @@ import { transform } from '../src/transformer'
 
 import type { RawSourceMap } from 'source-map-js'
 import type { ResourceNode } from '../src/nodes'
+import type { CodeGenOptions } from '../src/options'
 
 interface Pos {
   line: number
@@ -520,6 +521,98 @@ describe('arrow mode', () => {
     consumer.eachMapping(mapping => {
       expect(mapping).toMatchSnapshot(`${mapping.name} mapping`)
     })
+  })
+
+  test('needIndent: true', async () => {
+    const parser = createParser()
+    const msg = 'hi {name} !'
+    const ast = parser.parse(msg)
+    transform(ast)
+    const { code, map } = generate(ast, {
+      sourceMap: true,
+      mode: 'arrow',
+      needIndent: true
+    })
+
+    expect(code).toMatchSnapshot(msg)
+    expect(code).toMatch(`(ctx) => {\n`)
+    expect(code).toMatch(`return _normalize([\n`)
+
+    expect(map!.sourcesContent).toEqual([msg])
+    // oxlint-disable-next-line @typescript-eslint/await-thenable -- ignore
+    const consumer = await new SourceMapConsumer(map as RawSourceMap)
+    consumer.eachMapping(mapping => {
+      expect(mapping.generatedLine).toEqual(4)
+      expect(mapping).toMatchSnapshot(`${mapping.name} mapping`)
+    })
+  })
+})
+
+describe('needIndent', () => {
+  const messages = [
+    'hello world',
+    'hi {name}!',
+    `hi @.upper:{'name'} !`,
+    'no apple | {0} apple | {n} apples'
+  ]
+
+  function compile(message: string, options: CodeGenOptions): string {
+    const ast = createParser().parse(message)
+    transform(ast)
+    return generate(ast, options).code
+  }
+
+  // run the generated function, with helpers that write the source of the message back
+  function run(code: string): string {
+    // oxlint-disable-next-line @typescript-eslint/no-implied-eval -- ignore
+    return new Function(`return ${code}`)()({
+      normalize: (values: string[]) => values.join(''),
+      plural: (cases: string[]) => cases.join(' | '),
+      interpolate: (value: string | number) => `{${value}}`,
+      list: (index: number) => index,
+      named: (key: string) => key,
+      linked: (key: string, modifier: string) => `@.${modifier}:{'${key}'}`
+    })
+  }
+
+  test.each(messages)('arrow mode, true: %s', message => {
+    const code = compile(message, { mode: 'arrow', needIndent: true })
+    const normal = compile(message, { mode: 'normal' })
+    expect(code).toEqual(normal.replace('function __msg__ (ctx) {', '(ctx) => {'))
+    expect(run(code)).toEqual(message)
+  })
+
+  test.each(messages)('normal mode, false: %s', message => {
+    const code = compile(message, { mode: 'normal', needIndent: false })
+    const arrow = compile(message, { mode: 'arrow' })
+    expect(code).toEqual(arrow.replace('(ctx) => {', 'function __msg__ (ctx) {'))
+    expect(code).not.toContain('\n')
+    expect(run(code)).toEqual(message)
+  })
+
+  test.each(messages)('the same as the default of the mode: %s', message => {
+    const normal = compile(message, { mode: 'normal' })
+    expect(compile(message, { mode: 'normal', needIndent: true })).toEqual(normal)
+    expect(run(normal)).toEqual(message)
+
+    const arrow = compile(message, { mode: 'arrow' })
+    expect(compile(message, { mode: 'arrow', needIndent: false })).toEqual(arrow)
+    expect(run(arrow)).toEqual(message)
+  })
+
+  test.each(messages)('with breakLineCode: %s', message => {
+    for (const mode of ['normal', 'arrow'] as const) {
+      const indented = compile(message, { mode, needIndent: true })
+      expect(compile(message, { mode, needIndent: true, breakLineCode: '\n' })).toEqual(indented)
+
+      const oneLine = compile(message, { mode, needIndent: false })
+      expect(compile(message, { mode, needIndent: false, breakLineCode: ';' })).toEqual(oneLine)
+
+      // only the statements are on their own lines
+      const statements = compile(message, { mode, needIndent: false, breakLineCode: '\n' })
+      expect(statements).toEqual(oneLine.replace('} = ctx;return ', '} = ctx\nreturn '))
+      expect(run(statements)).toEqual(message)
+    }
   })
 })
 
