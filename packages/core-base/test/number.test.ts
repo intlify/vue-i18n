@@ -153,6 +153,17 @@ test('override format options with number function options', () => {
   ).toEqual('+$123,456.79')
 })
 
+test('override numbering system with number function options', () => {
+  const ctx = context({
+    locale: 'ar-EG',
+    numberFormats: { 'ar-EG': { decimal: { style: 'decimal' } } }
+  })
+
+  expect(number(ctx, 1234)).toEqual('١٬٢٣٤')
+  expect(number(ctx, 1234, { numberingSystem: 'latn' })).toEqual('1,234')
+  expect(number(ctx, 1234, { key: 'decimal', numberingSystem: 'latn' })).toEqual('1,234')
+})
+
 test('fallback', () => {
   const mockWarn = vi.spyOn(shared, 'warn')
   mockWarn.mockImplementation(() => {})
