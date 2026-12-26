@@ -47,7 +47,7 @@ allowBuilds:
   unrs-resolver: true
 overrides:
   vite: ^8.3.4
-  vue: 3.6.0-rc.20
+  vue: 3.6.0-rc.21
 publicHoistPattern:
   - '@vue/*'
 strictPeerDependencies: false
