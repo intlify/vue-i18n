@@ -400,6 +400,18 @@ test('strict composer with direct options', () => {
     strictDirectComposer.n(1, { key: 'currency', locale: 'en', part: true })
   ).toEqualTypeOf<Intl.NumberFormatPart[]>()
 
+  // bigint
+  expectTypeOf(strictDirectComposer.n(1n)).toEqualTypeOf<string>()
+  expectTypeOf(strictDirectComposer.n(1n, 'currency')).toEqualTypeOf<string>()
+  expectTypeOf(
+    strictDirectComposer.n(1n, 'currency', 'zh')
+  ).toEqualTypeOf<string>()
+  expectTypeOf(
+    strictDirectComposer.n(1n, { key: 'currency', locale: 'en', part: true })
+  ).toEqualTypeOf<Intl.NumberFormatPart[]>()
+  // @ts-expect-error -- a numeric string is not supported
+  strictDirectComposer.n('1')
+
   // const noOptionsComposer = createComposer({ missingWarn: true })
   const noOptionsComposer = createComposer({ locale: 'en' })
   expectTypeOf(noOptionsComposer.locale.value).toEqualTypeOf<string>()
