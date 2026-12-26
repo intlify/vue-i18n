@@ -701,7 +701,7 @@ Number formatting
 
 **Signature:**
 ```typescript
-$n(value: number): NumberFormatResult | string;
+$n(value: number | bigint): NumberFormatResult | string;
 ```
 
 **Details**
@@ -720,7 +720,7 @@ In [Composition API mode](general#i18nmode), the `$n` is injected by `app.config
 #### Parameters
 | Parameter | Type | Description |
 | --- | --- | --- |
-| value | number | A number value |
+| value | number \| bigint | A number or bigint value |
 
 #### Returns
 
@@ -732,7 +732,7 @@ Number formatting
 
 **Signature:**
 ```typescript
-$n(value: number, key: string): NumberFormatResult | string;
+$n(value: number | bigint, key: string): NumberFormatResult | string;
 ```
 
 **Details**
@@ -742,7 +742,7 @@ Overloaded `$n`. About details, see the [$n](injection#n-value) remarks.
 #### Parameters
 | Parameter | Type | Description |
 | --- | --- | --- |
-| value | number | A number value |
+| value | number \| bigint | A number or bigint value |
 | key | string | A key of number formats |
 
 #### Returns
@@ -755,7 +755,7 @@ Number formatting
 
 **Signature:**
 ```typescript
-$n(value: number, key: string, locale: Locale): NumberFormatResult | string;
+$n(value: number | bigint, key: string, locale: Locale): NumberFormatResult | string;
 ```
 
 **Details**
@@ -765,7 +765,7 @@ Overloaded `$n`. About details, see the [$n](injection#n-value) remarks.
 #### Parameters
 | Parameter | Type | Description |
 | --- | --- | --- |
-| value | number | A number value |
+| value | number \| bigint | A number or bigint value |
 | key | string | A key of number formats |
 | locale | Locale | A locale, override locale that global scope or local scope |
 
@@ -779,7 +779,7 @@ Number formatting
 
 **Signature:**
 ```typescript
-$n(value: number, args: { [key: string]: string | boolean | number }): NumberFormatResult;
+$n(value: number | bigint, args: { [key: string]: string | boolean | number }): NumberFormatResult;
 ```
 
 **Details**
@@ -789,7 +789,7 @@ Overloaded `$n`. About details, see the [$n](injection#n-value) remarks.
 #### Parameters
 | Parameter | Type | Description |
 | --- | --- | --- |
-| value | number | A number value |
+| value | number \| bigint | A number or bigint value |
 | args | { [key: string]: string } | An argument values |
 
 #### Returns
@@ -802,7 +802,7 @@ Number formatting
 
 **Signature:**
 ```typescript
-$n(value: number, key: string, args: { [key: string]: string | boolean | number }): NumberFormatResult
+$n(value: number | bigint, key: string, args: { [key: string]: string | boolean | number }): NumberFormatResult
 ```
 
 **Details**
@@ -812,7 +812,7 @@ Overloaded `$n`. About details, see the [$n](injection#n-value) remarks.
 #### Parameters
 | Parameter | Type | Description |
 | --- | --- | --- |
-| value | number | A number value |
+| value | number \| bigint | A number or bigint value |
 | key | string | A key of number formats |
 | args | { [key: string]: string } | An argument values |
 
@@ -826,7 +826,7 @@ Number formatting
 
 **Signature:**
 ```typescript
-$n(value: number, key: string, locale: Locale, args: { [key: string]: string | boolean | number }): NumberFormatResult
+$n(value: number | bigint, key: string, locale: Locale, args: { [key: string]: string | boolean | number }): NumberFormatResult
 ```
 
 **Details**
@@ -836,7 +836,7 @@ Overloaded `$n`. About details, see the [$n](injection#n-value) remarks.
 #### Parameters
 | Parameter | Type | Description |
 | --- | --- | --- |
-| value | number | A number value |
+| value | number \| bigint | A number or bigint value |
 | key | string | A key of number formats |
 | locale | Locale | A locale, override locale that global scope or local scope |
 | args | { [key: string]: string } | An argument values |
@@ -851,7 +851,7 @@ Number formatting
 
 **Signature:**
 ```typescript
-$n(value: number, options: NumberOptions): string;
+$n(value: number | bigint, options: NumberOptions): string;
 ```
 
 **Details**
@@ -861,7 +861,7 @@ Overloaded `$n`. About details, see the [$n](injection#n-value) remarks.
 #### Parameters
 | Parameter | Type | Description |
 | --- | --- | --- |
-| value | number | A number value |
+| value | number \| bigint | A number or bigint value |
 | options | NumberOptions | An options, see the [NumberOptions](general#numberoptions) |
 
 #### Returns

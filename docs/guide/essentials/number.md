@@ -77,6 +77,19 @@ As result the below:
 <p>12,145,000,000</p>
 ```
 
+### BigInt values
+
+:::tip NOTE
+`BigInt` values are supported from v11.7 onwards.
+:::
+
+`$n` and `n` also accept a [`BigInt`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigInt) value. Use it for integers above `Number.MAX_SAFE_INTEGER`, which lose digits as a `Number`:
+
+```js
+n(12345678901234567890n) // 12,345,678,901,234,567,890
+n(12345678901234567890n, 'currency') // $12,345,678,901,234,567,890.00
+```
+
 ## Custom Formatting
 
 `$n` returns resulting string with fully formatted number, which can only be used as a whole. In situations when you need to style some part of the formatted number (like fraction digits), `$n` is not enough. In such cases NumberFormat component (`i18n-n`) will be of help.
@@ -95,7 +108,7 @@ NumberFormat component has some props.
 
 The `tag` is the property to set the tag.
 
-The `value` is the property to set the numeric value to be formatted.
+The `value` is the property to set the numeric value (`Number` or `BigInt`) to be formatted.
 
 The `format` is the property to which the format defined by the `numberFormats` option of `createI18n` can be set.
 

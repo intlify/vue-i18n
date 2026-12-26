@@ -371,3 +371,75 @@ test('locale named after an Object.prototype property', () => {
     number(context({ locale: 'en-US', numberFormats }), 0.5, 'currency')
   )
 })
+
+describe('bigint', () => {
+  // `Number(value)` is 12345678901234567000 in a string
+  const value = 12345678901234567890n
+
+  beforeEach(() => {
+    const mockAvailabilities = Availabilities
+    mockAvailabilities.numberFormat = true
+  })
+
+  test('value only', () => {
+    const mockWarn = vi.spyOn(shared, 'warn')
+    mockWarn.mockImplementation(() => {})
+    const ctx = context({ locale: 'en-US', numberFormats })
+
+    expect(number(ctx, value)).toEqual('12,345,678,901,234,567,890')
+    expect(number(ctx, -value)).toEqual('-12,345,678,901,234,567,890')
+    expect(number(ctx, 0n)).toEqual('0')
+    expect(mockWarn).not.toHaveBeenCalled()
+  })
+
+  test('named format, locale and overrides', () => {
+    const ctx = context({ locale: 'en-US', numberFormats })
+
+    expect(number(ctx, value, 'currency')).toEqual(
+      '$12,345,678,901,234,567,890.00'
+    )
+    expect(number(ctx, value, 'currency', 'ja-JP')).toEqual(
+      '￥12,345,678,901,234,567,890'
+    )
+    expect(number(ctx, value, 'currency', { useGrouping: false })).toEqual(
+      '$12345678901234567890.00'
+    )
+    expect(
+      number(ctx, value, 'currency', 'ja-JP', { useGrouping: false })
+    ).toEqual('￥12345678901234567890')
+    expect(number(ctx, value, { useGrouping: false })).toEqual(
+      '12345678901234567890'
+    )
+  })
+
+  test('part', () => {
+    const ctx = context({ locale: 'en-US', numberFormats })
+
+    expect(number(ctx, value, { part: true, useGrouping: false })).toEqual([
+      { type: 'integer', value: '12345678901234567890' }
+    ])
+    expect(
+      number(ctx, value, { key: 'currency', part: true, useGrouping: false })
+    ).toEqual([
+      { type: 'currency', value: '$' },
+      { type: 'integer', value: '12345678901234567890' },
+      { type: 'decimal', value: '.' },
+      { type: 'fraction', value: '00' }
+    ])
+  })
+
+  test('strings, NaN and Infinity are still invalid', () => {
+    const mockWarn = vi.spyOn(shared, 'warn')
+    mockWarn.mockImplementation(() => {})
+    const ctx = context({ locale: 'en-US', numberFormats })
+
+    for (const invalid of ['12345678901234567890', NaN, Infinity, -Infinity]) {
+      mockWarn.mockClear()
+      expect(number(ctx, invalid as any)).toBe('')
+      expect(mockWarn).toHaveBeenCalledTimes(1)
+      expect(mockWarn.mock.calls[0][0]).toEqual(
+        `Invalid argument for number formatting: expected a number or bigint but received '${invalid}'.`
+      )
+    }
+  })
+})
