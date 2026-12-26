@@ -1282,6 +1282,22 @@ describe('sanitizeTranslatedHtml: a form in a form', () => {
     }
   )
 
+  test('find a form in a form without looking through all the open elements', () => {
+    // every `<form>` start tag looked through the elements that are open: with many of both, that took time
+    // of the square of their number (more than 5 seconds here, and about 0.1 seconds now)
+    const count = 40_000
+    const forms = '<form></form>'.repeat(count)
+    const inButton = `${'<span>'.repeat(count)}<button>${forms}</button>${'</span>'.repeat(count)}`
+    const inSvg = `<svg>${'<g><form></form>'.repeat(count)}</svg>`
+    const start = performance.now()
+    expect(sanitizeTranslatedHtml(inButton)).toBe(inButton)
+    expect(sanitizeTranslatedHtml(inSvg)).toBe(
+      `<svg>${'<g><form></form>'.repeat(count)}${'</g>'.repeat(count)}</svg>`
+    )
+    // the time is checked here, because not every version of Vitest fails a test that only runs too long
+    expect(performance.now() - start).toBeLessThan(5_000)
+  })
+
   test('warn in development for a form in a form', () => {
     vi.mocked(warn).mockClear()
     sanitizeTranslatedHtml(`${FORM}<object><form></form></object></form>`)
