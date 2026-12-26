@@ -321,6 +321,14 @@ function openElement(
   const part = parts.length + 1
   let endTags = ''
   const top = stack[stack.length - 1]
+  // A `<form>` in a `<form>` becomes text: browsers ignore its start tag, and its `</form>` ends the outer form
+  // for them. Behind an `<object>`, a table, a `<select>` or an integration point, that `</form>` does not even
+  // close the outer form, which stays open whatever follows, and takes in the fields of the page (SSR).
+  // Only the names are compared: browsers may read a `<form>` that is an SVG or MathML element here as an
+  // HTML form (in a MathML element of the page, or where `<select>` is read with the old rules)
+  if (name === 'form' && stack.some(element => element.name === 'form')) {
+    return
+  }
   if (isForeignContext(top, name)) {
     if (!isBreakout(name, attributes)) {
       // the encoding as browsers read it in the result, where the value is written escaped
@@ -508,7 +516,9 @@ function findTextContentEnd(html: string, from: number, tagName: string): number
  * including SVG and MathML: an end tag that closes no element of the translation is removed, the elements
  * in the element that an end tag closes are closed before it, and the elements still open at the end are
  * closed. A `<form>` that the translation does not close becomes text, because browsers ignore it in a form
- * of the page, and `</form>` would close that form.
+ * of the page, and `</form>` would close that form. A `<form>` in a `<form>` becomes text too: browsers
+ * ignore it, and its `</form>` would end the outer form, or leave it open for good behind an `<object>`,
+ * a table or an integration point.
  * An element whose content is text is never written as self-closing, so that browsers read it in
  * the same way with the HTML rules and with the rules of SVG and MathML, even where the sanitizer
  * does not follow the tree builder (in a table, or when the translation is rendered in an SVG or
