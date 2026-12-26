@@ -616,18 +616,18 @@ export interface ComponentCustomProperties {
    * In {@link I18nMode | Composition API mode}, the `$n` is injected by `app.config.globalProperties`.
    * the input / output is the same as for Composer instance,  and it work on **global scope**. About that details, see {@link Composer#n | `Composer.n` }.
    *
-   * @param value - A number value
+   * @param value - A number or bigint value
    *
    * @returns formatted value
    */
-  $n(value: number): string
+  $n(value: number | bigint): string
   /**
    * Number formatting
    *
    * @remarks
    * Overloaded `$n`. About details, see the {@link $n} remarks.
    *
-   * @param value - A number value
+   * @param value - A number or bigint value
    * @param key - A key of number formats
    *
    * @returns formatted value
@@ -643,7 +643,7 @@ export interface ComponentCustomProperties {
       : never,
     ResourceKeys extends Keys = IsNever<Keys> extends false ? Keys : never
   >(
-    value: number,
+    value: number | bigint,
     key: Key | ResourceKeys
   ): string
   /**
@@ -652,7 +652,7 @@ export interface ComponentCustomProperties {
    * @remarks
    * Overloaded `$n`. About details, see the {@link $n} remarks.
    *
-   * @param value - A number value
+   * @param value - A number or bigint value
    * @param options - An options, see the {@link NumberOptions}
    *
    * @returns formatted value
@@ -669,7 +669,7 @@ export interface ComponentCustomProperties {
     ResourceKeys extends Keys = IsNever<Keys> extends false ? Keys : never,
     OptionsType = NumberOptions<Key | ResourceKeys>
   >(
-    value: number,
+    value: number | bigint,
     options: OptionsType
   ): IsPart<OptionsType> extends true ? Intl.NumberFormatPart[] : string
   /**
@@ -678,7 +678,7 @@ export interface ComponentCustomProperties {
    * @remarks
    * Overloaded `$n`. About details, see the {@link $n} remarks.
    *
-   * @param value - A number value
+   * @param value - A number or bigint value
    * @param key - A key of number formats
    * @param locale - A locale, optional, override locale that global scope or local scope
    *
@@ -695,7 +695,7 @@ export interface ComponentCustomProperties {
       : never,
     ResourceKeys extends Keys = IsNever<Keys> extends false ? Keys : never
   >(
-    value: number,
+    value: number | bigint,
     key: Key | ResourceKeys,
     locale: Locale
   ): string
@@ -705,7 +705,7 @@ export interface ComponentCustomProperties {
    * @remarks
    * Overloaded `$n`. About details, see the {@link $n} remarks.
    *
-   * @param value - A number value
+   * @param value - A number or bigint value
    * @param options - An options, see the {@link NumberOptions}
    * @param locale - A locale, optional, override locale that global scope or local scope
    *
@@ -723,7 +723,7 @@ export interface ComponentCustomProperties {
     ResourceKeys extends Keys = IsNever<Keys> extends false ? Keys : never,
     OptionsType = NumberOptions<Key | ResourceKeys>
   >(
-    value: number,
+    value: number | bigint,
     options: OptionsType,
     locale: Locale
   ): IsPart<OptionsType> extends true ? Intl.NumberFormatPart[] : string

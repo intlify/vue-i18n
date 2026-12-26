@@ -292,6 +292,33 @@ describe('inheritLocale', () => {
   })
 })
 
+describe('n() with a bigint', () => {
+  const value = 12345678901234567890n
+  const currency = { style: 'currency', currency: 'USD' } as const
+
+  test('keeps all the digits', () => {
+    const { n } = createComposer({ locale: 'en-US', numberFormats: { 'en-US': { currency } } })
+
+    expect(n(value)).toEqual('12,345,678,901,234,567,890')
+    expect(n(value, 'currency')).toEqual('$12,345,678,901,234,567,890.00')
+    expect(n(value, { part: true, useGrouping: false })).toEqual([
+      { type: 'integer', value: '12345678901234567890' }
+    ])
+  })
+
+  test('falls back to the format of the root', () => {
+    const root = createComposer({ locale: 'en-US', numberFormats: { 'en-US': { currency } } })
+    const child = createComposer({
+      locale: 'en-US',
+      missingWarn: false,
+      fallbackWarn: false,
+      __root: root
+    })
+
+    expect(child.n(value, 'currency')).toEqual('$12,345,678,901,234,567,890.00')
+  })
+})
+
 describe('availableLocales', () => {
   test('not initialize messages at composer creating', () => {
     const { availableLocales } = createComposer({})

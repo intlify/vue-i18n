@@ -169,3 +169,56 @@ test('fall back to the global formats from a local scope', async () => {
 
   expect(wrapper.html()).toEqual(`<p>$100.00</p><p>99%</p>`)
 })
+
+describe('bigint', () => {
+  test('keeps all the digits without a prop type warning', async () => {
+    const i18n = createI18n({
+      locale: 'en-US',
+      numberFormats
+    })
+
+    const App = defineComponent({
+      data: () => ({ value: 12345678901234567890n }),
+      template: `
+<i18n-n tag="p" :value="value"></i18n-n>
+<i18n-n tag="p" :value="value" format="currency"></i18n-n>
+<i18n-n tag="p" :value="value" :format="{ key: 'currency', currency: 'EUR' }"></i18n-n>
+<i18n-n tag="p" :value="value" format="currency" locale="ja-JP"></i18n-n>
+<p>{{ $n(value, 'currency') }}</p>
+`
+    })
+    const wrapper = await mount(App, i18n)
+
+    expect(wrapper.html()).toEqual(
+      `<p>12,345,678,901,234,567,890</p><p>$12,345,678,901,234,567,890.00</p><p>€12,345,678,901,234,567,890.00</p><p>￥12,345,678,901,234,567,890</p><p>$12,345,678,901,234,567,890.00</p>`
+    )
+    expect(spy.mock.calls.flat()).not.toContainEqual(expect.stringContaining('Invalid prop'))
+  })
+
+  test('a string is still an invalid value', async () => {
+    const i18n = createI18n({
+      locale: 'en-US',
+      numberFormats
+    })
+
+    const App = defineComponent({
+      template: `<i18n-n tag="p" value="100"></i18n-n>`
+    })
+    const wrapper = await mount(App, i18n)
+
+    expect(wrapper.html()).toEqual(`<p></p>`)
+    expect(spy.mock.calls.flat()).toContainEqual(expect.stringContaining('Invalid prop'))
+  })
+
+  test('the component module loads on an engine without BigInt', async () => {
+    vi.resetModules()
+    vi.stubGlobal('BigInt', undefined)
+    try {
+      const { NumberFormatImpl } = await import('../../src/components/NumberFormat')
+      expect((NumberFormatImpl.props as any).value.type).toBe(Number)
+    } finally {
+      vi.unstubAllGlobals()
+      vi.resetModules()
+    }
+  })
+})

@@ -41,7 +41,7 @@
   },
   "i18n-n/value": {
     "description": "[required]\nThe value specified for the target component",
-    "type": "number"
+    "type": "number|bigint"
   },
   "i18n-n/format": {
     "description": "[optional]\nThe format to use in the target component",
