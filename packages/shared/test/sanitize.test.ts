@@ -1456,6 +1456,13 @@ describe('sanitizeTranslatedHtml: attributes of html and body', () => {
     sanitizeTranslatedHtml('<html><body>Hello')
     expect(warn).not.toHaveBeenCalled()
 
+    // a tag that is not closed becomes text, with its attributes
+    vi.mocked(warn).mockClear()
+    sanitizeTranslatedHtml('Hello<body class="x"')
+    expect(warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('Attributes of <html> or <body>')
+    )
+
     // browsers ignore the attributes of end tags
     vi.mocked(warn).mockClear()
     sanitizeTranslatedHtml('Hello</body class="x">')

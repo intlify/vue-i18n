@@ -518,6 +518,8 @@ function readTag(
   let tag = tagStart[0]
   const attributes = new Map<string, string>()
   let step: RegExpExecArray | null
+  // whether an attribute of `<html>` or `<body>` is left out
+  let omitted = false
   tagStepPattern.lastIndex = tagStartPattern.lastIndex
   while ((step = tagStepPattern.exec(html))) {
     const [
@@ -532,6 +534,10 @@ function readTag(
     ] = step
     if (close) {
       const end = tagStepPattern.lastIndex
+      if (omitted) {
+        // only for a tag that is closed: the others become text, with their attributes
+        neutralized.pageAttribute = true
+      }
       // browsers ignore the attributes of end tags
       return [
         slash ? html.slice(start, end) : tag + raw,
@@ -546,7 +552,7 @@ function readTag(
     }
     if (!slash && pageElementPattern.test(tagName)) {
       // the attribute is not written
-      neutralized.pageAttribute = true
+      omitted = true
     } else if (!slash) {
       const value = quote ? quotedValue : unquotedValue
       const name = asciiLowercase(attrName)
