@@ -147,7 +147,7 @@ function merge(src: any, des: any): void {
           stack.push({ src: value, des: desValue })
         } else {
           // nothing shows what is in an object that is not reactive, such as a copy that is not set yet
-          if (des.__v_isReactive && !isMessageAST(desValue)) {
+          if (des.__v_isReactive === true && !isMessageAST(desValue)) {
             messages.push({ des, key, desValue })
           }
           // a message AST is one message, so it is not merged into the old one
@@ -169,8 +169,8 @@ function replaceMessages(errors: unknown[]): void {
   const replaced = messages.splice(0).reverse()
   replaced.forEach(({ des, key, desValue }) => {
     try {
-      // a sync watcher can have replaced it already, and it is not a message if the merge failed
-      if (des[key] === desValue && isMessageAST(desValue)) {
+      // it is not a message if the merge failed, and a sync watcher can have replaced it already
+      if (isMessageAST(desValue) && des[key] === desValue) {
         // does not throw if `des` can't be changed, such as an object with a getter. The descriptors have the raw values,
         // and not the proxies of Vue
         Reflect.set(
