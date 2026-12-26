@@ -68,6 +68,48 @@ exports[`arrow mode > complex > 　apples mapping 1`] = `
 }
 `;
 
+exports[`arrow mode > needIndent: true >  ! mapping 1`] = `
+{
+  "generatedColumn": 41,
+  "generatedLine": 4,
+  "name": " !",
+  "originalColumn": 9,
+  "originalLine": 1,
+  "source": "message.intl",
+}
+`;
+
+exports[`arrow mode > needIndent: true > hi  mapping 1`] = `
+{
+  "generatedColumn": 4,
+  "generatedLine": 4,
+  "name": "hi ",
+  "originalColumn": 0,
+  "originalLine": 1,
+  "source": "message.intl",
+}
+`;
+
+exports[`arrow mode > needIndent: true > hi {name} ! 1`] = `
+"(ctx) => {
+  const { normalize: _normalize, interpolate: _interpolate, named: _named } = ctx
+  return _normalize([
+    "hi ", _interpolate(_named("name")), " !"
+  ])
+}"
+`;
+
+exports[`arrow mode > needIndent: true > name mapping 1`] = `
+{
+  "generatedColumn": 11,
+  "generatedLine": 4,
+  "name": "name",
+  "originalColumn": 3,
+  "originalLine": 1,
+  "source": "message.intl",
+}
+`;
+
 exports[`linked > key >  ! mapping 1`] = `
 {
   "generatedColumn": 46,

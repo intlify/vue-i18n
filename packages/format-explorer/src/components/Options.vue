@@ -6,8 +6,8 @@ import { reactive, watch } from 'vue'
 /*
   location?: boolean
   mode?: 'normal' | 'arrow' // default normal
-  breakLineCode?: '\n' | ';' // default newline
-  needIndent?: boolean // default true
+  breakLineCode?: '\n' | ';' // default newline, `;` if `needIndent` is `false`
+  needIndent?: boolean // default true, `false` if `mode` is `arrow`
   onError?: CompileErrorHandler
   // Generate source map?
   // - Default: false
