@@ -79,6 +79,10 @@ As result the below:
 
 ### BigInt values
 
+:::tip NOTE
+`BigInt` values are supported from v11.7 onwards.
+:::
+
 `$n` and `n` also accept a [`BigInt`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigInt) value. Use it for integers above `Number.MAX_SAFE_INTEGER`, which lose digits as a `Number`:
 
 ```js
