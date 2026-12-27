@@ -82,8 +82,9 @@ export function createCompileError<T extends number>(
   options: CompileErrorOptions = {}
 ): CompileError {
   const { domain, messages, args } = options
-  const msg = __DEV__ ? format((messages || errorMessages)[code] || '', ...(args || [])) : code
-  const error = new SyntaxError(String(msg)) as CompileError
+  // the code, when there is no text for it, since an empty message tells nothing
+  const text = __DEV__ && (messages || errorMessages)[code]
+  const error = new SyntaxError(text ? format(text, ...(args || [])) : String(code)) as CompileError
   error.code = code
   if (loc) {
     error.location = loc

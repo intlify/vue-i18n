@@ -252,6 +252,10 @@ function sidebarGuide() {
           link: '/guide/extra/dist'
         },
         {
+          text: 'Error Reference',
+          link: '/guide/extra/errors'
+        },
+        {
           text: 'Migration from Vue 2',
           link: '/guide/migration/vue2'
         }

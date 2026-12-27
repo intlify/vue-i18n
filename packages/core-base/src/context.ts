@@ -152,6 +152,18 @@ export type MessageCompilerContext = Pick<CompileOptions, 'onError' | 'onCacheKe
 }
 
 /**
+ * The context that `translate()` passes to the message compiler
+ *
+ * @internal
+ */
+export type InternalMessageCompilerContext = MessageCompilerContext & {
+  /**
+   * The locale whose messages have the key. It is not set for another text, such as a default message
+   */
+  __found?: Locale
+}
+
+/**
  * The message compiler
  *
  * @param message - A resolved message that ususally will be passed the string. if you can transform to it with bundler, will be passed the AST.

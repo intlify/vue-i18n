@@ -17,6 +17,8 @@
 // - the global builds are strict: the function of their IIFE starts with `'use strict'`
 // - `compile()` of @intlify/core-base compiles a message without `warnHtmlMessage` on Node.js,
 //   and warns of HTML messages in development only
+// - the errors of vue-i18n and petite-vue-i18n have a text in development, and a link to the page that
+//   explains them in production
 //
 
 import { spawnSync } from 'node:child_process'
@@ -628,6 +630,117 @@ function checkNodeCompiles(): { count: number; errors: string[] } {
   return { count, errors }
 }
 
+// the Node.js builds, and the bundler builds that applications for browsers have
+const ERROR_BUILDS: [target: string, specifier: string][] = [
+  ['vue-i18n', 'vue-i18n'],
+  ['vue-i18n', 'vue-i18n/dist/vue-i18n.esm-bundler.js'],
+  ['petite-vue-i18n', 'petite-vue-i18n'],
+  ['petite-vue-i18n', 'petite-vue-i18n/dist/petite-vue-i18n.esm-bundler.js']
+]
+
+const BROKEN_MESSAGE = 'SyntaxError: Message compilation error: Invalid linked format'
+
+// calls that throw errors of vue-i18n-core, core-base and the message compiler. `#` is the link to the docs
+const ERROR_CALLS: [call: string, development: string, production: string][] = [
+  ['useI18n()', 'SyntaxError: Must be called at the top of a `setup` function', 'SyntaxError: #25'],
+  ['t(undefined)', 'SyntaxError: Invalid arguments', 'SyntaxError: #17'],
+  [`t('mail')`, BROKEN_MESSAGE, 'SyntaxError: #10 (en: mail)'],
+  // the linked message is in the fallback locale
+  [`t('link')`, BROKEN_MESSAGE, 'SyntaxError: #10 (ja: linked)'],
+  // a text that is not in the messages can have data of users, and also its key, so they are not in the error
+  [`t('missing', 'a@b.com')`, BROKEN_MESSAGE, 'SyntaxError: #10'],
+  [`t('a@b.com', {}, { default: true })`, BROKEN_MESSAGE, 'SyntaxError: #10'],
+  [`rt('a@b.com')`, BROKEN_MESSAGE, 'SyntaxError: #10'],
+  [`handled.t('a@b.com')`, BROKEN_MESSAGE, 'SyntaxError: #10'],
+  [`handled.t('value', ['a@b.com'])`, BROKEN_MESSAGE, 'SyntaxError: #10'],
+  // an error of a custom message compiler stays the same object, even if it looks the same as ours
+  [`custom.t('mail')`, 'SyntaxError: Message compilation error: 10', 'the same SyntaxError: 10']
+]
+
+function errorModule(specifier: string, calls: string[]): string {
+  return `
+import { createI18n, useI18n } from '${specifier}'
+
+const options = {
+  locale: 'en',
+  fallbackLocale: 'ja',
+  missingWarn: false,
+  fallbackWarn: false,
+  messages: {
+    en: { mail: 'a@b.com', link: '@:linked', value: '@:{0}' },
+    ja: { linked: 'a@b.com' }
+  }
+}
+const { t, rt } = createI18n(options).global
+const handled = createI18n({ ...options, missing: (locale, key) => '?' + key }).global
+const customError = Object.assign(new SyntaxError('10', { cause: 'custom' }), { code: 10, domain: 'parser' })
+const custom = createI18n({
+  ...options,
+  messageCompiler: (message, { onError }) => onError(customError)
+}).global
+
+const errors = [${calls.map(call => `() => ${call}`).join(', ')}].map(run => {
+  try {
+    return 'no error: ' + run()
+  } catch (error) {
+    // without the code frame of the message
+    const same = error === customError && error.cause === 'custom'
+    return (same ? 'the same ' : '') + String(error).split('\\n')[0]
+  }
+})
+console.log(JSON.stringify(errors))
+`
+}
+
+async function checkErrorMessages(): Promise<{ count: number; errors: string[] }> {
+  const { version } = JSON.parse(await fs.readFile(path.resolve(rootDir, 'package.json'), 'utf8'))
+  // `ERROR_REFERENCE` in `core-base/src/errors.ts`
+  const reference = `https://vue-i18n.intlify.dev/guide/extra/errors#v${version.split('.')[0]}-`
+
+  const errors: string[] = []
+  let count = 0
+  for (const [target, specifier] of ERROR_BUILDS) {
+    // petite-vue-i18n has no `rt()`
+    const calls = ERROR_CALLS.filter(([call]) => target === 'vue-i18n' || !call.startsWith('rt('))
+    for (const env of ['development', 'production']) {
+      // the package imports itself by its name
+      const { status, stdout, stderr } = spawnSync(
+        process.execPath,
+        [
+          '--input-type=module',
+          '--eval',
+          errorModule(
+            specifier,
+            calls.map(([call]) => call)
+          )
+        ],
+        {
+          cwd: path.resolve(packagesDir, target),
+          env: { ...process.env, NODE_ENV: env },
+          encoding: 'utf8'
+        }
+      )
+      if (status !== 0) {
+        errors.push(
+          `${specifier}: the errors cannot be checked with NODE_ENV=${env}\n${stderr.trim()}`
+        )
+        continue
+      }
+      const actual: string[] = JSON.parse(stdout)
+      calls.forEach(([call, development, production], i) => {
+        count++
+        const expected = env === 'production' ? production.replace('#', reference) : development
+        if (actual[i] !== expected) {
+          errors.push(
+            `${specifier}: ${call} with NODE_ENV=${env} throws \`${actual[i]}\`, not \`${expected}\``
+          )
+        }
+      })
+    }
+  }
+  return { count, errors }
+}
+
 async function main() {
   const targets = await allTargets()
   const unbuilt = targets.filter(target => !existsSync(path.resolve(packagesDir, target, 'dist')))
@@ -677,7 +790,8 @@ async function main() {
   }
   const renders = checkNodeRenders()
   const compiles = checkNodeCompiles()
-  errors.push(...renders.errors, ...compiles.errors)
+  const messages = await checkErrorMessages()
+  errors.push(...renders.errors, ...compiles.errors, ...messages.errors)
 
   if (errors.length) {
     // an error in a shared declaration, such as the one of @intlify/shared, shows up for each package
@@ -698,7 +812,8 @@ async function main() {
       `${runtimeCount} runtime production builds have no error codes of the message compiler, ` +
       `${globalCount} global builds are strict, ` +
       `${renders.count} renders with the Node.js and bundler builds succeed on Node.js, ` +
-      `and ${compiles.count} compiles with @intlify/core-base warn of HTML messages in development only`
+      `${compiles.count} compiles with @intlify/core-base warn of HTML messages in development only, ` +
+      `and ${messages.count} errors have a text in development and a link to the docs in production`
   )
 }
 
