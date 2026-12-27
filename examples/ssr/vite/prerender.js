@@ -30,7 +30,7 @@ async function main() {
   }
 
   // done, delete ssr manifest
-  fs.unlinkSync(toAbsolute('dist/static/ssr-manifest.json'))
+  fs.unlinkSync(toAbsolute('dist/static/.vite/ssr-manifest.json'))
 }
 
 await main()
