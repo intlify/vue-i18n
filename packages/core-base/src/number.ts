@@ -265,7 +265,8 @@ export const NUMBER_FORMAT_OPTIONS_KEYS = [
   'roundingMode',
   'roundingPriority',
   'roundingIncrement',
-  'trailingZeroDisplay'
+  'trailingZeroDisplay',
+  'numberingSystem'
 ]
 
 /** @internal */

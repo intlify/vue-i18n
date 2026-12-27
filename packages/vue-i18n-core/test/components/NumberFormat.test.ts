@@ -80,6 +80,20 @@ test('basic usage', async () => {
   expect(wrapper.html()).toEqual(`<p>100</p><p>$100.00</p><p>￥100</p>`)
 })
 
+test('numbering system in format', async () => {
+  const i18n = createI18n({
+    locale: 'ar-EG',
+    numberFormats
+  })
+
+  const App = defineComponent({
+    template: `<i18n-n tag="p" :value="1234" :format="{ numberingSystem: 'latn' }"></i18n-n>`
+  })
+  const wrapper = await mount(App, i18n)
+
+  expect(wrapper.html()).toEqual(`<p>1,234</p>`)
+})
+
 test('slots', async () => {
   const i18n = createI18n({
     locale: 'en-US',
