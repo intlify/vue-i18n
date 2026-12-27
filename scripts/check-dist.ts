@@ -17,6 +17,8 @@
 // - the global builds are strict: the function of their IIFE starts with `'use strict'`
 // - `compile()` of @intlify/core-base compiles a message without `warnHtmlMessage` on Node.js,
 //   and warns of HTML messages in development only
+// - the errors of vue-i18n and petite-vue-i18n have a text in development, and a link to the page that
+//   explains them in production
 //
 
 import { spawnSync } from 'node:child_process'
@@ -628,6 +630,73 @@ function checkNodeCompiles(): { count: number; errors: string[] } {
   return { count, errors }
 }
 
+// the Node.js builds, and the bundler builds that applications for browsers have
+const ERROR_BUILDS: [target: string, specifier: string][] = [
+  ['vue-i18n', 'vue-i18n'],
+  ['vue-i18n', 'vue-i18n/dist/vue-i18n.esm-bundler.js'],
+  ['petite-vue-i18n', 'petite-vue-i18n'],
+  ['petite-vue-i18n', 'petite-vue-i18n/dist/petite-vue-i18n.esm-bundler.js']
+]
+
+// prints the messages of the errors of vue-i18n-core, core-base and the message compiler
+function errorModule(specifier: string): string {
+  return `
+import { createI18n, useI18n } from '${specifier}'
+
+const i18n = createI18n({ locale: 'en', messages: { en: { mail: 'a@b.com' } } })
+const runs = [() => useI18n(), () => i18n.global.t(undefined), () => i18n.global.t('mail')]
+const messages = runs.map(run => {
+  try {
+    return run()
+  } catch (error) {
+    // without the code frame of the message
+    return error.message.split('\\n')[0]
+  }
+})
+console.log(JSON.stringify(messages, null, 2))
+`
+}
+
+async function checkErrorMessages(): Promise<{ count: number; errors: string[] }> {
+  const { version } = JSON.parse(await fs.readFile(path.resolve(rootDir, 'package.json'), 'utf8'))
+  // `ERROR_REFERENCE` in `core-base/src/errors.ts`
+  const reference = `https://vue-i18n.intlify.dev/guide/extra/errors#v${version.split('.')[0]}-`
+  const expected = {
+    development: [
+      'Must be called at the top of a `setup` function',
+      'Invalid arguments',
+      'Message compilation error: Invalid linked format'
+    ],
+    production: [`${reference}25`, `${reference}17`, `${reference}10 (en: mail)`]
+  }
+
+  const errors: string[] = []
+  let count = 0
+  for (const [target, specifier] of ERROR_BUILDS) {
+    for (const [env, messages] of Object.entries(expected)) {
+      count++
+      // the package imports itself by its name
+      const { stdout, stderr } = spawnSync(
+        process.execPath,
+        ['--input-type=module', '--eval', errorModule(specifier)],
+        {
+          cwd: path.resolve(packagesDir, target),
+          env: { ...process.env, NODE_ENV: env },
+          encoding: 'utf8'
+        }
+      )
+      const output = stdout.trim()
+      if (output !== JSON.stringify(messages, null, 2)) {
+        errors.push(
+          `${specifier}: the errors with NODE_ENV=${env} have the messages ${output || stderr.trim()}, ` +
+            `not ${JSON.stringify(messages, null, 2)}`
+        )
+      }
+    }
+  }
+  return { count, errors }
+}
+
 async function main() {
   const targets = await allTargets()
   const unbuilt = targets.filter(target => !existsSync(path.resolve(packagesDir, target, 'dist')))
@@ -677,7 +746,8 @@ async function main() {
   }
   const renders = checkNodeRenders()
   const compiles = checkNodeCompiles()
-  errors.push(...renders.errors, ...compiles.errors)
+  const messages = await checkErrorMessages()
+  errors.push(...renders.errors, ...compiles.errors, ...messages.errors)
 
   if (errors.length) {
     // an error in a shared declaration, such as the one of @intlify/shared, shows up for each package
@@ -698,7 +768,8 @@ async function main() {
       `${runtimeCount} runtime production builds have no error codes of the message compiler, ` +
       `${globalCount} global builds are strict, ` +
       `${renders.count} renders with the Node.js and bundler builds succeed on Node.js, ` +
-      `and ${compiles.count} compiles with @intlify/core-base warn of HTML messages in development only`
+      `${compiles.count} compiles with @intlify/core-base warn of HTML messages in development only, ` +
+      `and the errors of ${messages.count} runs have a text in development and a link in production`
   )
 }
 
