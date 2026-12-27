@@ -83,11 +83,18 @@ As result the below:
 `BigInt` values are supported from v11.7 onwards.
 :::
 
-`$n` and `n` also accept a [`BigInt`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigInt) value. Use it for integers above `Number.MAX_SAFE_INTEGER`, which lose digits as a `Number`:
+`$n`, and `n` of the [Composition API](../advanced/composition#number-formatting), also accept a [`BigInt`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigInt) value. Use it for integers above `Number.MAX_SAFE_INTEGER`, which lose digits as a `Number`:
 
-```js
-n(12345678901234567890n) // 12,345,678,901,234,567,890
-n(12345678901234567890n, 'currency') // $12,345,678,901,234,567,890.00
+```html
+<p>{{ $n(12345678901234567890n) }}</p>
+<p>{{ $n(12345678901234567890n, 'currency') }}</p>
+```
+
+As result the below:
+
+```html
+<p>12,345,678,901,234,567,890</p>
+<p>$12,345,678,901,234,567,890.00</p>
 ```
 
 ## Custom Formatting
