@@ -11,7 +11,7 @@ https://vue-i18n.intlify.dev/guide/extra/errors#v11-10 (en: mail)
 ```
 
 - `v11-10` is the major version and the code of the error. The error also has the code in its `code` property.
-- `(en: mail)` is the locale and the key of the locale message that cannot be compiled. Only the errors of locale messages have it.
+- `(en: mail)` is the locale and the key of the locale message that cannot be compiled. Only the errors of locale messages have it. The errors of `rt` have only the locale, such as `(en)`, since `rt` has no key.
 
 In development, the errors have a text, and the errors of locale messages also show the position in the message.
 
@@ -169,7 +169,7 @@ In a custom element, provide the instance with `I18nInjectionKey` instead. See [
 - `t` and `rt` need a key or a message. The first argument is often `undefined` before the data of the component is loaded. The third argument of `rt` must be an object.
 - `d` needs a valid `Date`, a number, or a string in the ISO 8601 format, such as `2026-12-27` or `2026-12-27T09:00:00Z`.
 - The `locale` option must be a string, or a function that returns a string. The function cannot be async.
-- Message functions and `postTranslation` must return a string.
+- For `t` and `rt`, message functions and `postTranslation` must return a string. For `<i18n-t>`, they must return an array.
 - `v-t` needs a key, or an object with `path`.
 
 <a id="v11-1"></a><a id="v11-15"></a><a id="v11-16"></a><a id="v11-20"></a><a id="v11-30"></a><a id="v11-32"></a><a id="v11-33"></a>

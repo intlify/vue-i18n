@@ -38,8 +38,36 @@ const ERROR_BUILDS: [
   [target, 'commonjs', target]
 ])
 
-// prints the messages of the errors of vue-i18n-core, core-base and the message compiler
-function errorModule(type: 'module' | 'commonjs', specifier: string): string {
+const BROKEN_MESSAGE =
+  'SyntaxError: Message compilation error: Invalid linked format'
+
+// calls that throw errors of vue-i18n-core, core-base and the message compiler. `#` is the link to the docs
+const ERROR_CALLS: [call: string, development: string, production: string][] = [
+  [
+    'useI18n()',
+    'SyntaxError: Must be called at the top of a `setup` function',
+    'SyntaxError: #26'
+  ],
+  ['t(undefined)', 'SyntaxError: Invalid arguments', 'SyntaxError: #17'],
+  [`t('mail')`, BROKEN_MESSAGE, 'SyntaxError: #10 (en: mail)'],
+  // the linked message is in the fallback locale
+  [`t('link')`, BROKEN_MESSAGE, 'SyntaxError: #10 (ja: linked)'],
+  // the text of the message is not in the error
+  [`t('missing', 'a@b.com')`, BROKEN_MESSAGE, 'SyntaxError: #10 (en: missing)'],
+  [`rt('a@b.com')`, BROKEN_MESSAGE, 'SyntaxError: #10 (en)'],
+  // the errors of a custom message compiler stay as they are
+  [
+    `custom.t('mail')`,
+    'SyntaxError: Message compilation error: custom',
+    'TypeError: custom'
+  ]
+]
+
+function errorModule(
+  type: 'module' | 'commonjs',
+  specifier: string,
+  calls: string[]
+): string {
   return `
 ${
   type === 'module'
@@ -47,17 +75,29 @@ ${
     : `const { createI18n, useI18n } = require('${specifier}')`
 }
 
-const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: { mail: 'a@b.com' } } })
-const runs = [() => useI18n(), () => i18n.global.t(undefined), () => i18n.global.t('mail')]
-const messages = runs.map(run => {
+const options = {
+  legacy: false,
+  locale: 'en',
+  fallbackLocale: 'ja',
+  missingWarn: false,
+  fallbackWarn: false,
+  messages: { en: { mail: 'a@b.com', link: '@:linked' }, ja: { linked: 'a@b.com' } }
+}
+const { t, rt } = createI18n(options).global
+const custom = createI18n({
+  ...options,
+  messageCompiler: (message, { onError }) => onError(new TypeError('custom'))
+}).global
+
+const errors = [${calls.map(call => `() => ${call}`).join(', ')}].map(run => {
   try {
-    return run()
+    return 'no error: ' + run()
   } catch (error) {
     // without the code frame of the message
-    return error.message.split('\\n')[0]
+    return String(error).split('\\n')[0]
   }
 })
-console.log(JSON.stringify(messages, null, 2))
+console.log(JSON.stringify(errors))
 `
 }
 
@@ -70,41 +110,53 @@ async function checkErrorMessages(): Promise<{
   )
   // `ERROR_REFERENCE` in `core-base/src/errors.ts`
   const reference = `https://vue-i18n.intlify.dev/guide/extra/errors#v${version.split('.')[0]}-`
-  const expected = {
-    development: [
-      'Must be called at the top of a `setup` function',
-      'Invalid arguments',
-      'Message compilation error: Invalid linked format'
-    ],
-    production: [
-      `${reference}26`,
-      `${reference}17`,
-      `${reference}10 (en: mail)`
-    ]
-  }
 
   const errors: string[] = []
   let count = 0
   for (const [target, type, specifier] of ERROR_BUILDS) {
-    for (const [env, messages] of Object.entries(expected)) {
-      count++
+    // petite-vue-i18n has no `rt()`
+    const calls = ERROR_CALLS.filter(
+      ([call]) => target === 'vue-i18n' || !call.startsWith('rt(')
+    )
+    for (const env of ['development', 'production']) {
       // the package loads itself by its name
-      const { stdout, stderr } = spawnSync(
+      const { status, stdout, stderr } = spawnSync(
         process.execPath,
-        [`--input-type=${type}`, '--eval', errorModule(type, specifier)],
+        [
+          `--input-type=${type}`,
+          '--eval',
+          errorModule(
+            type,
+            specifier,
+            calls.map(([call]) => call)
+          )
+        ],
         {
           cwd: path.resolve(packagesDir, target),
           env: { ...process.env, NODE_ENV: env },
           encoding: 'utf8'
         }
       )
-      const output = stdout.trim()
-      if (output !== JSON.stringify(messages, null, 2)) {
+      if (status !== 0) {
         errors.push(
-          `${specifier} (${type}): the errors with NODE_ENV=${env} have the messages ` +
-            `${output || stderr.trim()}, not ${JSON.stringify(messages, null, 2)}`
+          `${specifier} (${type}): the errors cannot be checked with NODE_ENV=${env}\n${stderr.trim()}`
         )
+        continue
       }
+      const actual: string[] = JSON.parse(stdout)
+      calls.forEach(([call, development, production], i) => {
+        count++
+        const expected =
+          env === 'production'
+            ? production.replace('#', reference)
+            : development
+        if (actual[i] !== expected) {
+          errors.push(
+            `${specifier} (${type}): ${call} with NODE_ENV=${env} throws ` +
+              `\`${actual[i]}\`, not \`${expected}\``
+          )
+        }
+      })
     }
   }
   return { count, errors }
@@ -147,8 +199,8 @@ async function main(): Promise<void> {
     process.exit(1)
   }
   console.log(
-    `${pc.green('✔')} ${count} production builds have no HMR hook of development, and the errors of ` +
-      `${messages.count} runs have a text in development and a link in production`
+    `${pc.green('✔')} ${count} production builds have no HMR hook of development, and ${messages.count} errors ` +
+      `have a text in development and a link to the docs in production`
   )
 }
 
