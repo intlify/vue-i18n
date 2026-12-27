@@ -28,16 +28,22 @@ const ERROR_REFERENCE = 'https://vue-i18n.intlify.dev/guide/extra/errors#v12-'
  * page that explains the code, and with the locale and the key of the message that cannot be compiled.
  *
  * The message of the original error is not changed, since Chrome writes it into `stack` when the error
- * is created, and since a custom message compiler can report the same error object many times.
+ * is created. The errors of a custom message compiler have their own text, so they stay as they are.
  *
  * The standalone production builds for browsers throw only the codes (see `scripts/rolldown.ts`), so
  * they do not have the link.
  */
-export function describeError(error: CompileError, locale?: Locale, key?: string): CompileError {
-  if (!__DEV__ && (__ESM_BUNDLER__ || __NODE_JS__)) {
-    // the errors of a custom message compiler have their own text
-    const text = error.message === String(error.code) ? ERROR_REFERENCE + error.code : error.message
-    return assign(new SyntaxError(key != null ? `${text} (${locale}: ${key})` : text), error)
+export function describeError(
+  error: CompileError,
+  locale?: Locale,
+  key?: string | null
+): CompileError {
+  if (!__DEV__ && (__ESM_BUNDLER__ || __NODE_JS__) && error.message === String(error.code)) {
+    let message = ERROR_REFERENCE + error.code
+    if (locale) {
+      message += key == null ? ` (${locale})` : ` (${locale}: ${key})`
+    }
+    return assign(new SyntaxError(message), error)
   }
   return error
 }

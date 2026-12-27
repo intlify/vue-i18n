@@ -21,17 +21,27 @@ test('docs/guide/extra/errors.md explains all the errors', () => {
   const page = readFileSync(path.resolve(__dirname, '../../../docs/guide/extra/errors.md'), 'utf8')
   const major = `v${version.split('.')[0]}`
 
-  // the rows of the tables: `| v11 | v12 | Error |`
+  // a section has the anchors of its errors, a heading, and a table: `| v11 | v12 | Error |`
   const documented: Record<string, string> = {}
-  let column = -1
-  for (const line of page.split('\n')) {
-    const cells = line.split('|').map(cell => cell.replace(/<[^>]*>/g, '').trim())
-    if (cells.includes(major)) {
-      column = cells.indexOf(major)
-    } else if (/^\d+$/.test(cells[column])) {
-      documented[cells[column]] = cells[3]
+  const allAnchors: string[] = []
+  for (const section of page.split(/\n\n(?=<a id=)/).slice(1)) {
+    const anchors = [...section.matchAll(/<a id="([^"]+)">/g)].map(([, id]) => id)
+    const codes: string[] = []
+    for (const line of section.split('\n')) {
+      const [, v11, v12, error] = line.split('|').map(cell => cell.replace(/<[^>]*>/g, '').trim())
+      for (const [key, code] of Object.entries({ v11, v12 })) {
+        if (/^\d+$/.test(code)) {
+          codes.push(`${key}-${code}`)
+          if (key === major) {
+            documented[code] = error
+          }
+        }
+      }
     }
+    expect(anchors.sort()).toEqual(codes.sort())
+    allAnchors.push(...anchors)
   }
+  expect(new Set(allAnchors).size).toBe(allAnchors.length)
 
   const errors: Record<string, string> = {}
   for (const messages of [compileErrorMessages, coreErrorMessages, errorMessages]) {
@@ -40,12 +50,4 @@ test('docs/guide/extra/errors.md explains all the errors', () => {
     }
   }
   expect(documented).toEqual(errors)
-
-  const anchors = [...page.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id)
-  expect(new Set(anchors).size).toBe(anchors.length)
-  expect(anchors.filter(id => id.startsWith(`${major}-`)).sort()).toEqual(
-    Object.keys(errors)
-      .map(code => `${major}-${code}`)
-      .sort()
-  )
 })

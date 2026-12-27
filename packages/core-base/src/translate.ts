@@ -651,6 +651,8 @@ export function translate<Context extends CoreContext<Message, {}, {}, {}>, Mess
 
   // if you use default message, set it as message format!
   let cacheBaseKey = key
+  // the locale to name in the errors of the message
+  let messageLocale = targetLocale
   if (!resolvedMessage && !isMessageFormat<Message>(format)) {
     // a boolean `default` option is used in place of the `fallbackFormat` option
     // prettier-ignore
@@ -668,6 +670,7 @@ export function translate<Context extends CoreContext<Message, {}, {}, {}>, Mess
       format = defaultMsgOrKey
       // the default message is passed as its own key (see `compile()`)
       cacheBaseKey = format as Path | MessageFunction<Message>
+      messageLocale = locale
     }
   }
 
@@ -687,8 +690,11 @@ export function translate<Context extends CoreContext<Message, {}, {}, {}>, Mess
 
   // setup compile error detecting
   let occurred = false
-  const onError = () => {
+  const onError = (err: CompileError): CompileError => {
     occurred = true
+    // name the key, not the text of the message, since the text can have data of users, such as an
+    // email address. `rt()` has no key
+    return describeError(err, messageLocale, resolvedMessage ? null : (key as string))
   }
 
   // compile message format
@@ -890,7 +896,7 @@ function compileMessageFormat<Messages, Message>(
   targetLocale: string,
   format: PathValue | ResourceNode | MessageFunction<Message>,
   cacheBaseKey: string,
-  onError: () => void
+  onError: (err: CompileError) => CompileError
 ): MessageFunctionInternal {
   if (isMessageFunction<Message>(format)) {
     const msg = format as MessageFunctionInternal
@@ -1028,14 +1034,14 @@ function getCompileContext<Messages, Message>(
   key: string,
   source: string | ResourceNode,
   warnHtmlMessage: boolean,
-  onError: (err: CompileError) => void
+  onError: (err: CompileError) => CompileError
 ): MessageCompilerContext {
   return {
     locale,
     key,
     warnHtmlMessage,
     onError: (err: CompileError): void => {
-      onError?.(err)
+      const error = onError(err)
       if (__DEV__) {
         const _source = getSourceForCodeFrame(source)
         const codeFrame =
@@ -1055,7 +1061,7 @@ function getCompileContext<Messages, Message>(
         const message = `Message compilation error: ${err.message}`
         throw new SyntaxError(codeFrame ? `${message}\n${codeFrame}` : message)
       }
-      throw describeError(err, locale, key)
+      throw error
     },
     onCacheKey: (source: string): string => generateFormatCacheKey(locale, key, source)
   }
@@ -1122,6 +1128,8 @@ function getMessageContextOptions<Messages, Message = string>(
 
   const resolveMessage = (key: string, useLinked: boolean): MessageFunction<Message> => {
     let val = resolveValue(message, key)
+    // the locale to name in the errors of the message, which is another one when a fallback has it
+    let messageLocale: Locale | undefined = locale
 
     // a context with `fallbackContext`, such as the one of a local composer, resolves a linked
     // key in itself first, with its fallback locales and the keys that contain dots, as a context
@@ -1134,19 +1142,21 @@ function getMessageContextOptions<Messages, Message = string>(
       fallbackContext &&
       findMessageFormat(context, key, locale, fallbackLocale as FallbackLocale, message) != null
     ) {
-      val = resolveMessageFormat(
+      const [format, targetLocale] = resolveMessageFormat(
         context,
         key,
         locale,
         fallbackLocale as FallbackLocale,
         fallbackWarn,
         missingWarn
-      )[0]
+      )
+      val = format
+      messageLocale = targetLocale
     }
 
     // fallback
     if (val == null && (fallbackContext || useLinked)) {
-      const [format, , message] = resolveMessageFormat(
+      const [format, targetLocale, message] = resolveMessageFormat(
         fallbackContext || context, // NOTE: if has fallbackContext, fallback to root, else if use linked, fallback to local context
         key,
         locale,
@@ -1155,12 +1165,14 @@ function getMessageContextOptions<Messages, Message = string>(
         missingWarn
       )
       val = format ?? resolveValue(message, key)
+      messageLocale = targetLocale
     }
 
     if (isString(val) || isMessageAST(val)) {
       let occurred = false
-      const onError = () => {
+      const onError = (err: CompileError): CompileError => {
         occurred = true
+        return describeError(err, messageLocale, key)
       }
       const msg = compileMessageFormat<Messages, Message>(
         context,
