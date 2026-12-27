@@ -52,8 +52,13 @@ const ERROR_CALLS: [call: string, development: string, production: string][] = [
   [`t('mail')`, BROKEN_MESSAGE, 'SyntaxError: #10 (en: mail)'],
   // the linked message is in the fallback locale
   [`t('link')`, BROKEN_MESSAGE, 'SyntaxError: #10 (ja: linked)'],
-  // the text of the message is not in the error, and also not a key that can be a text
-  [`t('missing', 'a@b.com')`, BROKEN_MESSAGE, 'SyntaxError: #10 (en: missing)'],
+  // the text of the message is not in the error, and also not a key or a locale that the messages do not have
+  [`t('missing', 'a@b.com')`, BROKEN_MESSAGE, 'SyntaxError: #10 (en)'],
+  [
+    `t('missing', 'a@b.com', { locale: 'c@d.com' })`,
+    BROKEN_MESSAGE,
+    'SyntaxError: #10'
+  ],
   [
     `t('a@b.com', {}, { default: true })`,
     BROKEN_MESSAGE,
@@ -62,11 +67,11 @@ const ERROR_CALLS: [call: string, development: string, production: string][] = [
   [`rt('a@b.com')`, BROKEN_MESSAGE, 'SyntaxError: #10 (en)'],
   [`handled.t('a@b.com')`, BROKEN_MESSAGE, 'SyntaxError: #10 (en)'],
   [`handled.t('value', ['a@b.com'])`, BROKEN_MESSAGE, 'SyntaxError: #10 (en)'],
-  // an error of a custom message compiler stays as it is, even if it looks the same as ours
+  // an error of a custom message compiler stays the same object, even if it looks the same as ours
   [
     `custom.t('mail')`,
     'SyntaxError: Message compilation error: 10',
-    'SyntaxError: 10'
+    'the same SyntaxError: 10'
   ]
 ]
 
@@ -95,10 +100,10 @@ const options = {
 }
 const { t, rt } = createI18n(options).global
 const handled = createI18n({ ...options, missing: (locale, key) => '?' + key }).global
-const error = Object.assign(new SyntaxError('10'), { code: 10, domain: 'parser' })
+const customError = Object.assign(new SyntaxError('10'), { code: 10, domain: 'parser' })
 const custom = createI18n({
   ...options,
-  messageCompiler: (message, { onError }) => onError(error)
+  messageCompiler: (message, { onError }) => onError(customError)
 }).global
 
 const errors = [${calls.map(call => `() => ${call}`).join(', ')}].map(run => {
@@ -106,7 +111,7 @@ const errors = [${calls.map(call => `() => ${call}`).join(', ')}].map(run => {
     return 'no error: ' + run()
   } catch (error) {
     // without the code frame of the message
-    return String(error).split('\\n')[0]
+    return (error === customError ? 'the same ' : '') + String(error).split('\\n')[0]
   }
 })
 console.log(JSON.stringify(errors))

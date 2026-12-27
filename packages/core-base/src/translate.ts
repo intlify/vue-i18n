@@ -5,6 +5,7 @@ import {
   generateCodeFrame,
   generateFormatCacheKey,
   getOwn,
+  hasOwn,
   inBrowser,
   isArray,
   isBoolean,
@@ -699,10 +700,11 @@ export function translate<
 
   // resolve message format
   // eslint-disable-next-line prefer-const
-  let [formatScope, targetLocale, message]: [
+  let [formatScope, targetLocale, message, found]: [
     PathValue | MessageFunction<Message> | ResourceNode,
     Locale | undefined,
-    LocaleMessageValue<Message>
+    LocaleMessageValue<Message>,
+    Locale?
   ] = !resolvedMessage
     ? resolveMessageFormat(
         context,
@@ -752,26 +754,9 @@ export function translate<
   let occurred = false
   const onError: OnCompileError = (err, own) => {
     occurred = true
-    if (!__DEV__ && (__ESM_BUNDLER__ || __NODE_JS__) && own) {
-      const found =
-        !resolvedMessage &&
-        findMessageLocale(
-          context,
-          key as string,
-          locale,
-          fallbackLocale as FallbackLocale,
-          null,
-          format
-        )
-      // name the key only if the messages have it, or if the call has a default message for it. Any other
-      // key can be a text with data of users, such as an email address
-      const named = found || (format === options.default && format !== key)
-      return describeError(
-        err,
-        named ? `${found || locale}: ${key as string}` : locale
-      )
-    }
-    return err
+    return own
+      ? describeCompileError(context, err, key as string, locale, found)
+      : err
   }
 
   // compile message format
@@ -901,7 +886,7 @@ function resolveMessageFormat<Messages, Message>(
   fallbackLocale: FallbackLocale,
   fallbackWarn: boolean | RegExp,
   missingWarn: boolean | RegExp
-): [PathValue, Locale | undefined, LocaleMessageValue<Message>] {
+): [PathValue, Locale | undefined, LocaleMessageValue<Message>, Locale?] {
   const {
     messages,
     onWarn,
@@ -913,6 +898,8 @@ function resolveMessageFormat<Messages, Message>(
   let message: LocaleMessageValue<Message> = create()
   let targetLocale: Locale | undefined
   let format: PathValue = null
+  // the locale whose messages have the key. It is not set for a message of the missing handler
+  let found: Locale | undefined
   let from: Locale = locale
   let to: Locale | null = null
   const type = 'translate'
@@ -990,6 +977,7 @@ function resolveMessageFormat<Messages, Message>(
     }
 
     if (isMessageFormat(format)) {
+      found = targetLocale
       break
     }
 
@@ -1008,12 +996,33 @@ function resolveMessageFormat<Messages, Message>(
     from = to
   }
 
-  return [format, targetLocale, message]
+  return [format, targetLocale, message, found]
 }
 
 // `own` is set for the errors of `compile()`, and not for the errors of a custom message compiler, which
 // are thrown as they are in production
 type OnCompileError = (err: CompileError, own?: boolean) => CompileError
+
+// in production, name the key only if the messages have it (`found`), and the locale only if the messages
+// have it. Others can be data of users, such as an email address in a key that is used as the message
+function describeCompileError<Messages, Message>(
+  context: CoreContext<Message, Messages>,
+  err: CompileError,
+  key: string,
+  locale: Locale,
+  found?: Locale
+): CompileError {
+  return !__DEV__ && (__ESM_BUNDLER__ || __NODE_JS__)
+    ? describeError(
+        err,
+        found
+          ? `${found}: ${key}`
+          : hasOwn(context.messages, locale)
+            ? locale
+            : ''
+      )
+    : err
+}
 
 function compileMessageFormat<Messages, Message>(
   context: CoreContext<Message, Messages>,
@@ -1251,18 +1260,17 @@ function getSourceForCodeFrame(
   }
 }
 
-// find the locale that has a message under a key in a context, through its fallback locales, as
+// find the message format of a key in a context through its fallback locales, as
 // `resolveMessageFormat()` does, but without the missing handler and the warnings.
 // `resolved` is the message that the caller has already looked up the key in with the message
-// resolver. With `format`, only the locale that has this message is found
-function findMessageLocale<Messages, Message>(
+// resolver
+function findMessageFormat<Messages, Message>(
   context: CoreContext<Message, Messages>,
   key: string,
   locale: Locale,
   fallbackLocale: FallbackLocale,
-  resolved?: LocaleMessageValue<Message> | null,
-  format?: unknown
-): Locale | undefined {
+  resolved: LocaleMessageValue<Message>
+): PathValue {
   const { messages, messageResolver: resolveValue, localeFallbacker } = context
   const locales = localeFallbacker(context as any, fallbackLocale, locale) // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -1271,15 +1279,17 @@ function findMessageLocale<Messages, Message>(
     if (message == null) {
       continue
     }
-    let found = message === resolved ? null : resolveValue(message, key)
-    if (found === null) {
+    let format = message === resolved ? null : resolveValue(message, key)
+    if (format === null) {
       // the key that contains dots, from own properties only
-      found = getOwn(message as object, key)
+      format = getOwn(message as object, key)
     }
-    if (format ? found === format : isMessageFormat(found)) {
-      return locales[i]
+    if (isMessageFormat(format)) {
+      return format
     }
   }
+
+  return null
 }
 
 function getMessageContextOptions<Messages, Message = string>(
@@ -1310,6 +1320,7 @@ function getMessageContextOptions<Messages, Message = string>(
     useLinked: boolean
   ): MessageFunction<Message> => {
     let val = resolveValue(message, key)
+    let found: Locale | undefined = locale
 
     // a context with `fallbackContext`, such as the one of a local composer, resolves a linked
     // key in itself first, with its fallback locales and the keys that contain dots, as a context
@@ -1320,7 +1331,7 @@ function getMessageContextOptions<Messages, Message = string>(
       val == null &&
       useLinked &&
       fallbackContext &&
-      findMessageLocale(
+      findMessageFormat(
         context,
         key,
         locale,
@@ -1328,19 +1339,19 @@ function getMessageContextOptions<Messages, Message = string>(
         message
       ) != null
     ) {
-      val = resolveMessageFormat(
+      ;[val, , , found] = resolveMessageFormat(
         context,
         key,
         locale,
         fallbackLocale as FallbackLocale,
         fallbackWarn,
         missingWarn
-      )[0]
+      )
     }
 
     // fallback
     if (val == null && (fallbackContext || useLinked)) {
-      const [format, , message] = resolveMessageFormat(
+      const [format, , message, source] = resolveMessageFormat(
         fallbackContext || context, // NOTE: if has fallbackContext, fallback to root, else if use linked, fallback to local context
         key,
         locale,
@@ -1349,29 +1360,16 @@ function getMessageContextOptions<Messages, Message = string>(
         missingWarn
       )
       val = format ?? resolveValue(message, key)
+      found = source
     }
 
     if (isString(val) || isMessageAST(val)) {
       let occurred = false
       const onError: OnCompileError = (err, own) => {
         occurred = true
-        if (!__DEV__ && (__ESM_BUNDLER__ || __NODE_JS__) && own) {
-          const find = (target: CoreContext<Message, Messages>) =>
-            findMessageLocale(
-              target,
-              key,
-              locale,
-              fallbackLocale as FallbackLocale,
-              null,
-              val
-            )
-          const found =
-            find(context) ||
-            (fallbackContext && find(fallbackContext as typeof context))
-          // the key can come from a value, so name it only if the messages have it
-          return describeError(err, found ? `${found}: ${key}` : locale)
-        }
-        return err
+        return own
+          ? describeCompileError(context, err, key, locale, found)
+          : err
       }
       const msg = compileMessageFormat<Messages, Message>(
         context,
