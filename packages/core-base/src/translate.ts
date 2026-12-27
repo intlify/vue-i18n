@@ -722,14 +722,20 @@ export function translate<
 
   // if you use default message, set it as message format!
   let cacheBaseKey = key
-  // the locale to name in the errors of the message
+  // the locale and the key to name in the errors of the message. The text of the message is not in the
+  // errors, since it can have data of users, such as an email address. `rt()` has only the text
   let messageLocale = targetLocale
+  let messageKey = resolvedMessage ? null : (key as string)
   if (!resolvedMessage && !isMessageFormat<Message>(format)) {
     if (enableDefaultMsg) {
       format = defaultMsgOrKey
       // the default message is passed as its own key (see `compile()`)
       cacheBaseKey = format as Path | MessageFunction<Message>
       messageLocale = locale
+      if (format === key) {
+        // the key is the text, for example with `fallbackFormat`
+        messageKey = null
+      }
     }
   }
 
@@ -755,13 +761,7 @@ export function translate<
   let occurred = false
   const onError = (err: CompileError): CompileError => {
     occurred = true
-    // name the key, not the text of the message, since the text can have data of users, such as an
-    // email address. `rt()` has no key
-    return describeError(
-      err,
-      messageLocale,
-      resolvedMessage ? null : (key as string)
-    )
+    return describeError(err, messageLocale, messageKey)
   }
 
   // compile message format

@@ -54,12 +54,27 @@ const ERROR_CALLS: [call: string, development: string, production: string][] = [
   [`t('link')`, BROKEN_MESSAGE, 'SyntaxError: #10 (ja: linked)'],
   // the text of the message is not in the error
   [`t('missing', 'a@b.com')`, BROKEN_MESSAGE, 'SyntaxError: #10 (en: missing)'],
-  [`rt('a@b.com')`, BROKEN_MESSAGE, 'SyntaxError: #10 (en)'],
-  // the errors of a custom message compiler stay as they are
   [
-    `custom.t('mail')`,
-    'SyntaxError: Message compilation error: custom',
-    'TypeError: custom'
+    `t('a@b.com', {}, { default: true })`,
+    BROKEN_MESSAGE,
+    'SyntaxError: #10 (en)'
+  ],
+  [`rt('a@b.com')`, BROKEN_MESSAGE, 'SyntaxError: #10 (en)'],
+  // the errors of a custom message compiler stay as they are, even if they are almost like ours
+  [
+    `custom(new TypeError('10'), { code: 10, domain: 'parser' })`,
+    'SyntaxError: Message compilation error: 10',
+    'TypeError: 10'
+  ],
+  [
+    `custom(new SyntaxError('10'), { code: 10 })`,
+    'SyntaxError: Message compilation error: 10',
+    'SyntaxError: 10'
+  ],
+  [
+    `custom(new SyntaxError('text'), { code: 10, domain: 'parser' })`,
+    'SyntaxError: Message compilation error: text',
+    'SyntaxError: text'
   ]
 ]
 
@@ -84,10 +99,11 @@ const options = {
   messages: { en: { mail: 'a@b.com', link: '@:linked' }, ja: { linked: 'a@b.com' } }
 }
 const { t, rt } = createI18n(options).global
-const custom = createI18n({
-  ...options,
-  messageCompiler: (message, { onError }) => onError(new TypeError('custom'))
-}).global
+const custom = (error, props) =>
+  createI18n({
+    ...options,
+    messageCompiler: (message, { onError }) => onError(Object.assign(error, props))
+  }).global.t('mail')
 
 const errors = [${calls.map(call => `() => ${call}`).join(', ')}].map(run => {
   try {
