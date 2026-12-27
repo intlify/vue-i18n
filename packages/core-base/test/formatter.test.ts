@@ -17,6 +17,22 @@ const formatContracts = [
     resource: 'datetimeFormats',
     formatOptions: { year: 'numeric', timeZone: 'UTC' },
     overrides: { month: '2-digit' },
+    undefinedOptions: {
+      format: {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'UTC'
+      },
+      texts: [
+        [{ month: 'long' }, 'January 2, 2020'],
+        [{ month: 'long', year: undefined }, 'January 2'],
+        [{ month: 'long', day: undefined }, 'January 2020'],
+        [{ year: undefined }, 'Jan 2'],
+        [{ day: undefined }, 'Jan 2020'],
+        [{ year: undefined, day: undefined }, 'Jan']
+      ]
+    },
     format: (
       context: any,
       key: string,
@@ -36,6 +52,28 @@ const formatContracts = [
     resource: 'numberFormats',
     formatOptions: { style: 'decimal' },
     overrides: { minimumFractionDigits: 2 },
+    undefinedOptions: {
+      format: {
+        style: 'currency',
+        currency: 'USD',
+        currencyDisplay: 'code',
+        minimumFractionDigits: 0
+      },
+      texts: [
+        [{ useGrouping: false }, 'USD 1000'],
+        [
+          { useGrouping: false, minimumFractionDigits: undefined },
+          'USD 1000.00'
+        ],
+        [{ useGrouping: false, currencyDisplay: undefined }, '$1000'],
+        [{ minimumFractionDigits: undefined }, 'USD 1,000.00'],
+        [{ currencyDisplay: undefined }, '$1,000'],
+        [
+          { minimumFractionDigits: undefined, currencyDisplay: undefined },
+          '$1,000.00'
+        ]
+      ]
+    },
     format: (
       context: any,
       key: string,
@@ -138,4 +176,59 @@ describe.each(formatContracts)('$name formatting pipeline', contract => {
     contract.clear(context, formats['en-US'])
     expect(contract.cache(context).size).toBe(0)
   })
+
+  test('do not share a formatter between options that differ only in undefined', () => {
+    const { format, texts } = contract.undefinedOptions
+    const formatAll = (cases: readonly (readonly [any, string])[]) => {
+      const context = createCoreContext({
+        locale: 'en-US',
+        localeFallbacker: fallbackWithSimple,
+        [contract.resource]: { 'en-US': { target: format } }
+      })
+      return cases.map(([options]) => [
+        options,
+        // `Intl` separates the code of a currency with a no-break space
+        String(contract.format(context, 'target', options)).replace(/\s/g, ' ')
+      ])
+    }
+
+    expect(formatAll(texts)).toEqual(texts)
+    expect(formatAll([...texts].reverse())).toEqual([...texts].reverse())
+  })
+
+  test('reuse and clear cached formatters for options of undefined', () => {
+    const formats = { 'en-US': { target: contract.undefinedOptions.format } }
+    const context = createCoreContext({
+      locale: 'en-US',
+      localeFallbacker: fallbackWithSimple,
+      [contract.resource]: formats
+    })
+    const [options] = contract.undefinedOptions.texts[5]
+
+    contract.format(context, 'target', options)
+    contract.format(context, 'target', { ...options })
+    expect(contract.cache(context).size).toBe(1)
+
+    contract.clear(context, formats['en-US'])
+    expect(contract.cache(context).size).toBe(0)
+  })
+})
+
+test('a required option of undefined is an error after another call too', () => {
+  const context = createCoreContext({
+    locale: 'en-US',
+    localeFallbacker: fallbackWithSimple,
+    numberFormats: {
+      'en-US': {
+        target: { style: 'currency', currency: 'USD', currencyDisplay: 'code' }
+      }
+    }
+  })
+
+  expect(
+    number(context, 1000, { key: 'target', currencyDisplay: undefined })
+  ).toBe('$1,000.00')
+  expect(() =>
+    number(context, 1000, { key: 'target', currency: undefined })
+  ).toThrow(TypeError)
 })

@@ -111,6 +111,32 @@ test('slots', async () => {
   )
 })
 
+test('options of undefined in format', async () => {
+  const i18n = createI18n({
+    locale: 'en-US',
+    numberFormats: {
+      'en-US': {
+        price: {
+          style: 'currency',
+          currency: 'USD',
+          currencyDisplay: 'code',
+          minimumFractionDigits: 0
+        }
+      }
+    }
+  })
+
+  const App = defineComponent({
+    template: `
+<i18n-n tag="p" :value="100" :format="{ key: 'price', minimumFractionDigits: undefined }"></i18n-n>
+<i18n-n tag="p" :value="100" :format="{ key: 'price', currencyDisplay: undefined }"></i18n-n>
+`
+  })
+  const wrapper = await mount(App, i18n)
+
+  expect(wrapper.html()).toEqual(`<p>USD&nbsp;100.00</p><p>$100</p>`)
+})
+
 test('component', async () => {
   const i18n = createI18n({
     locale: 'en-US',

@@ -87,6 +87,13 @@ export function getFormatterCacheKey(
   let id = `${locale}__${key}`
   if (isPlainObject(overrides) && !isEmptyObject(overrides)) {
     id = `${id}__${JSON.stringify(overrides)}`
+    // an option of `undefined` overrides the format too, but `JSON.stringify`
+    // drops it
+    for (const name of Object.keys(overrides)) {
+      if ((overrides as Record<string, unknown>)[name] === undefined) {
+        id += `,${name}`
+      }
+    }
   }
   return id
 }
