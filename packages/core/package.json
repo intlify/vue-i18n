@@ -41,15 +41,8 @@
   "exports": {
     ".": {
       "types": "./dist/core.d.ts",
-      "node": {
-        "import": {
-          "production": "./dist/core.node.js",
-          "development": "./dist/core.node.js",
-          "default": "./dist/core.node.js"
-        }
-      },
-      "import": "./dist/core.js",
-      "browser": "./dist/core.esm-browser.js"
+      "node": "./dist/core.node.js",
+      "default": "./dist/core.js"
     },
     "./dist/*": "./dist/*",
     "./package.json": "./package.json"

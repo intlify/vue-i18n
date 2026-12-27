@@ -2,6 +2,7 @@
 // Checks the built packages, after `pnpm build --all -t`:
 //
 // - `exports`, `main`, `module`, `types`, `unpkg` and `jsdelivr` point to files in the package
+// - `require()` loads the same file as `import` for each entry point, on Node.js and in bundlers
 // - the bundler and Node.js builds keep `process.env.NODE_ENV` for `__DEV__`, for bundlers to replace
 // - the type declarations import only the packages in `dependencies` and `peerDependencies`,
 //   and have no `types` and `path` reference directives
@@ -126,6 +127,72 @@ async function checkEntries(target: string): Promise<{ count: number; errors: st
     }
   }
   return { count: entries.length, errors }
+}
+
+// the conditions of `exports` that Node.js, bundlers for browsers and other bundlers set,
+// in addition to `import` or `require`
+const PLATFORM_CONDITIONS = [['node'], ['browser'], []]
+
+// resolves an entry of `exports` as Node.js and bundlers do: the first condition that matches wins
+function resolveEntry(value: unknown, conditions: string[]): string | null {
+  if (typeof value === 'string') {
+    return value
+  }
+  for (const [condition, v] of Object.entries(value ?? {})) {
+    if (condition === 'default' || conditions.includes(condition)) {
+      const target = resolveEntry(v, conditions)
+      if (target) {
+        return target
+      }
+    }
+  }
+  return null
+}
+
+// loads an entry point with `require()` and `import()`, and prints whether they give the same exports
+function requireModule(specifier: string): string {
+  return `
+const required = require('${specifier}')
+import('${specifier}').then(imported => {
+  console.log(Object.keys(imported).every(key => required[key] === imported[key]))
+})
+`
+}
+
+// the packages have only ES modules, which Node.js and bundlers can load with `require()`.
+// `require()` does not match the `import` condition, so `exports` needs one that matches both
+async function checkRequires(target: string): Promise<{ count: number; errors: string[] }> {
+  const pkgDir = path.resolve(packagesDir, target)
+  const pkg = JSON.parse(await fs.readFile(path.resolve(pkgDir, 'package.json'), 'utf8'))
+  const errors: string[] = []
+
+  const keys = Object.keys(pkg.exports).filter(key => !key.includes('*') && !key.endsWith('.json'))
+  for (const key of keys) {
+    const specifier = path.posix.join(pkg.name, key)
+    for (const conditions of PLATFORM_CONDITIONS) {
+      const imported = resolveEntry(pkg.exports[key], [...conditions, 'import'])
+      const required = resolveEntry(pkg.exports[key], [...conditions, 'require'])
+      if (!required || required !== imported) {
+        errors.push(
+          `${specifier}: require() resolves to ${required}, and import to ${imported}, ` +
+            `with the conditions ${JSON.stringify(conditions)}`
+        )
+      }
+    }
+    // the package loads itself by its name
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      ['--input-type=commonjs', '--eval', requireModule(specifier)],
+      { cwd: pkgDir, encoding: 'utf8' }
+    )
+    if (status !== 0 || stdout.trim() !== 'true') {
+      errors.push(
+        `${specifier}: require() does not load the same module as import() on Node.js` +
+          (stderr.trim() ? `\n${stderr.trim()}` : '')
+      )
+    }
+  }
+  return { count: keys.length, errors }
 }
 
 // `*` matches one or more characters, including `/`
@@ -571,6 +638,7 @@ async function main() {
 
   const errors: string[] = []
   let entryCount = 0
+  let requireCount = 0
   let buildCount = 0
   let declarationCount = 0
   let productionCount = 0
@@ -580,6 +648,7 @@ async function main() {
 
   for (const target of targets) {
     const entries = await checkEntries(target)
+    const requires = await checkRequires(target)
     const builds = await checkDevBranches(target)
     const declarations = await checkDeclarationImports(target)
     const productions = await checkProductionBuilds(target)
@@ -587,6 +656,7 @@ async function main() {
     const runtimes = await checkRuntimeProductionBuilds(target)
     const globals = await checkGlobalBuilds(target)
     entryCount += entries.count
+    requireCount += requires.count
     buildCount += builds.count
     declarationCount += declarations.count
     productionCount += productions.count
@@ -595,6 +665,7 @@ async function main() {
     globalCount += globals.count
     errors.push(
       ...entries.errors,
+      ...requires.errors,
       ...builds.errors,
       ...declarations.errors,
       ...productions.errors,
@@ -618,6 +689,7 @@ async function main() {
 
   console.log(
     `${pc.green('✔')} ${targets.length} packages: ${entryCount} entry points are in the packages, ` +
+      `${requireCount} load with \`require()\` as with \`import\`, ` +
       `${buildCount} bundler and Node.js builds keep \`process.env.NODE_ENV\`, ` +
       `${declarationCount} type declarations import only their dependencies, ` +
       `have no reference directives and have no type errors with \`skipLibCheck: false\`, ` +
