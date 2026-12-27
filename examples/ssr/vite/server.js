@@ -25,8 +25,9 @@ async function createServer(root = process.cwd(), isProd = process.env.NODE_ENV 
     ).createServer({
       root,
       logLevel: isTest ? 'error' : 'info',
+      appType: 'custom',
       server: {
-        middlewareMode: 'ssr',
+        middlewareMode: true,
         watch: {
           // During tests we edit the files too fast and sometimes chokidar
           // misses change events, so enforce polling for consistency
@@ -38,7 +39,7 @@ async function createServer(root = process.cwd(), isProd = process.env.NODE_ENV 
     // use vite's connect instance as middleware
     app.use(vite.middlewares)
   } else {
-    app.use((await import('compression')).default)
+    app.use((await import('compression')).default())
     app.use(
       (await import('serve-static')).default(resolve('dist/client'), {
         index: false
@@ -58,7 +59,7 @@ async function createServer(root = process.cwd(), isProd = process.env.NODE_ENV 
         render = (await vite.ssrLoadModule('/src/entry-server.js')).render
       } else {
         template = indexProd
-        render = await import('./dist/server/entry-server.js').render
+        render = (await import('./dist/server/entry-server.js')).render
       }
 
       const [appHtml, preloadLinks] = await render(url, manifest)
@@ -71,7 +72,8 @@ async function createServer(root = process.cwd(), isProd = process.env.NODE_ENV 
     } catch (e) {
       vite && vite.ssrFixStacktrace(e)
       console.log(e.stack)
-      res.status(500).end(e.stack)
+      // show the stack in the browser in development only
+      res.status(500).end(isProd ? 'Internal Server Error' : e.stack)
     }
   })
 

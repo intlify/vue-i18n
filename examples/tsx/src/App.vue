@@ -15,7 +15,7 @@ export default defineComponent({
     })
     return () => (
       <>
-        <HelloWorld msg="Vue I18n v9 + TSX + Vite" />
+        <HelloWorld msg="Vue I18n + TSX + Vite" />
         <p>{t('hello')}</p>
       </>
     )

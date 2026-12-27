@@ -16,8 +16,8 @@
     "vue-i18n": "workspace:*"
   },
   "devDependencies": {
-    "@intlify/bundle-utils": "^11.0.1",
-    "@intlify/unplugin-vue-i18n": "^11.0.1",
+    "@intlify/bundle-utils": "^12.0.0-alpha.4",
+    "@intlify/unplugin-vue-i18n": "^12.0.0-alpha.4",
     "@types/body-parser": "^1.19.2",
     "@types/express": "^4.17.13",
     "@vitejs/plugin-vue": "^6.0.1",

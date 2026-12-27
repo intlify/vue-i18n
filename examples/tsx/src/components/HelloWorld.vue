@@ -19,9 +19,9 @@ export default defineComponent({
       <>
         <h1>{msg}</h1>
         <p>
-          v-t: <span v-t="hello"></span>
+          t: <span>{t('hello')}</span>
         </p>
-        <i18n-t keypath="term" tag="label" for="tos">
+        <i18n-t keypath="term" tag="label" for="tos" scope="global">
           <a href="https://vue-i18n.intlify.dev" target="_blank">
             {t('tos')}
           </a>

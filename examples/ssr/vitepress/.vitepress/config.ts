@@ -4,6 +4,9 @@ import { defineConfig } from 'vitepress'
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
   vite: {
+    // `vue-i18n` is linked in this repository, and Vite does not pre-bundle linked packages by default.
+    // You do not need this option when you install `vue-i18n` from npm.
+    optimizeDeps: { include: ['vue-i18n'] },
     plugins: [
       vueI18n({
         ssr: true
