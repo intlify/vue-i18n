@@ -5,7 +5,6 @@ import {
   generateCodeFrame,
   generateFormatCacheKey,
   getOwn,
-  hasOwn,
   inBrowser,
   isArray,
   isBoolean,
@@ -30,7 +29,7 @@ import {
   isTranslateFallbackWarn,
   NOT_RESOLVED
 } from './context'
-import { CoreErrorCodes, createCoreError, describeError } from './errors'
+import { CoreErrorCodes, createCoreError } from './errors'
 import { getLocale } from './fallbacker'
 import { createMessageContext } from './runtime'
 import { StaticMessageSymbol } from './symbols'
@@ -43,7 +42,7 @@ import type {
   CoreInternalContext,
   DefineCoreLocaleMessage,
   LocaleMessageValue,
-  MessageCompilerContext
+  InternalMessageCompilerContext
 } from './context'
 import type { LocaleOptions } from './fallbacker'
 import type { StaticMessage } from './symbols'
@@ -689,9 +688,8 @@ export function translate<Context extends CoreContext<Message, {}, {}, {}>, Mess
 
   // setup compile error detecting
   let occurred = false
-  const onError: OnCompileError = (err, own) => {
+  const onError = () => {
     occurred = true
-    return own ? describeCompileError(context, err, key as string, locale, found) : err
   }
 
   // compile message format
@@ -702,7 +700,8 @@ export function translate<Context extends CoreContext<Message, {}, {}, {}>, Mess
         targetLocale!,
         format,
         cacheBaseKey as string,
-        onError
+        onError,
+        found
       )
     : format
 
@@ -890,34 +889,14 @@ function stringifyKey(key: unknown): string {
         : ''
 }
 
-// `own` is set for the errors of `compile()`, and not for the errors of a custom message compiler, which
-// are thrown as they are in production
-type OnCompileError = (err: CompileError, own?: boolean) => CompileError
-
-// in production, name the key only if the messages have it (`found`), and the locale only if the messages
-// have it. Others can be data of users, such as an email address in a key that is used as the message
-function describeCompileError<Messages, Message>(
-  context: CoreContext<Message, Messages>,
-  err: CompileError,
-  key: string,
-  locale: Locale,
-  found?: Locale
-): CompileError {
-  return !__DEV__ && (__ESM_BUNDLER__ || __NODE_JS__)
-    ? describeError(
-        err,
-        found ? `${found}: ${key}` : hasOwn(context.messages, locale) ? locale : ''
-      )
-    : err
-}
-
 function compileMessageFormat<Messages, Message>(
   context: CoreContext<Message, Messages>,
   key: string,
   targetLocale: string,
   format: PathValue | ResourceNode | MessageFunction<Message>,
   cacheBaseKey: string,
-  onError: OnCompileError
+  onError: () => void,
+  found?: Locale
 ): MessageFunctionInternal {
   if (isMessageFunction<Message>(format)) {
     const msg = format as MessageFunctionInternal
@@ -944,7 +923,8 @@ function compileMessageFormat<Messages, Message>(
       cacheBaseKey,
       format as string | ResourceNode,
       context.warnHtmlMessage,
-      onError
+      onError,
+      found
     )
   ) as MessageFunctionInternal
 
@@ -1055,14 +1035,16 @@ function getCompileContext<Messages, Message>(
   key: string,
   source: string | ResourceNode,
   warnHtmlMessage: boolean,
-  onError: OnCompileError
-): MessageCompilerContext {
+  onError: (err: CompileError) => void,
+  found?: Locale
+): InternalMessageCompilerContext {
   return {
     locale,
     key,
+    __found: found,
     warnHtmlMessage,
-    onError: (err: CompileError, own?: boolean): void => {
-      const error = onError(err, own)
+    onError: (err: CompileError): void => {
+      onError?.(err)
       if (__DEV__) {
         const _source = getSourceForCodeFrame(source)
         const codeFrame =
@@ -1082,7 +1064,7 @@ function getCompileContext<Messages, Message>(
         const message = `Message compilation error: ${err.message}`
         throw new SyntaxError(codeFrame ? `${message}\n${codeFrame}` : message)
       }
-      throw error
+      throw err
     },
     onCacheKey: (source: string): string => generateFormatCacheKey(locale, key, source)
   }
@@ -1188,9 +1170,8 @@ function getMessageContextOptions<Messages, Message = string>(
 
     if (isString(val) || isMessageAST(val)) {
       let occurred = false
-      const onError: OnCompileError = (err, own) => {
+      const onError = () => {
         occurred = true
-        return own ? describeCompileError(context, err, key, locale, found) : err
       }
       const msg = compileMessageFormat<Messages, Message>(
         context,
@@ -1198,7 +1179,8 @@ function getMessageContextOptions<Messages, Message = string>(
         locale,
         val,
         key,
-        onError
+        onError,
+        found
       ) as unknown as MessageFunction<Message>
       return !occurred ? msg : (NOOP_MESSAGE_FUNCTION as MessageFunction<Message>)
     } else if (isMessageFunction<Message>(val)) {
