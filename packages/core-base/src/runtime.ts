@@ -308,7 +308,7 @@ function pluralDefault(choice: number, choicesLength: number): number {
   }
 
   // zero (0) | singular (1) | plural (2)
-  return Math.min(choice, 2)
+  return choice === 0 ? 0 : choice === 1 ? 1 : 2
 }
 
 // CLDR plural category order

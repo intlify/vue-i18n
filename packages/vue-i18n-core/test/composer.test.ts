@@ -1316,6 +1316,18 @@ describe('t', () => {
     expect(t('apple', { count: 20 }, 10)).toEqual('20 apples')
   })
 
+  test('plural with fractional counts', () => {
+    const { t } = createComposer({
+      locale: 'en',
+      messages: {
+        en: { hours: 'no hours | one hour | {count} hours' }
+      }
+    })
+    expect(t('hours', 0.5)).toEqual('0.5 hours')
+    expect(t('hours', 1.5)).toEqual('1.5 hours')
+    expect(t('hours', { count: 1.5 })).toEqual('1.5 hours')
+  })
+
   test('missing', () => {
     const missing = (_locale: Locale, key: string) => {
       return key.toUpperCase()
