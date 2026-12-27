@@ -199,12 +199,8 @@ export function defineMixin(
         return
       }
 
-      delete this.$t
-      delete this.$rt
-      delete this.$te
-      delete this.$d
-      delete this.$n
-      delete this.$tm
+      // keep `$i18n`, `$t` and the other methods on the component, since its
+      // async methods can call them after it is unmounted (#990)
 
       if (_vueI18n?.__disposer) {
         _vueI18n.__disposer()
@@ -213,7 +209,6 @@ export function defineMixin(
       }
 
       i18n.__deleteInstance(instance)
-      delete this.$i18n
     }
   }
 }

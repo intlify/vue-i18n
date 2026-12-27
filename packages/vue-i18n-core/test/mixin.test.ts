@@ -19,11 +19,14 @@ import {
   registerMessageResolver,
   resolveValue
 } from '@intlify/core-base'
-import { defineComponent, nextTick } from 'vue'
+import { defineComponent } from 'vue'
 import { errorMessages, I18nErrorCodes } from '../src/errors'
 import { createI18n } from '../src/index'
 import { VueI18n } from '../src/legacy'
 import { mount } from './helper'
+
+import type { ComponentOptions } from 'vue'
+import type { I18nInternal } from '../src/i18n'
 
 beforeAll(() => {
   registerMessageCompiler(compile)
@@ -312,24 +315,78 @@ test('$i18n', async () => {
   expect((vm.$i18n! as VueI18n).t('hello')).toEqual('hello!')
 })
 
-test.skip('beforeDestroy', async () => {
-  const i18n = createI18n({
-    legacy: true,
-    locale: 'en',
-    messages: {
-      en: {
-        hello: 'hello!'
+describe('after unmount (#990)', () => {
+  // unmount `Child` while its `load` method waits, and return what `load` gives
+  async function loadAcrossUnmount(options: ComponentOptions) {
+    const dispose = vi.fn()
+    const i18n = createI18n({
+      legacy: true,
+      locale: 'en',
+      messages: { en: { hello: 'hello!' } }
+    })
+    const { __instances } = i18n as typeof i18n & I18nInternal
+    const { promise, resolve } = Promise.withResolvers<void>()
+    const Child = defineComponent({
+      ...options,
+      template: '<p>{{ $t("hello") }}</p>',
+      methods: {
+        async load() {
+          await promise
+          return {
+            $t: this.$t('hello'),
+            $rt: this.$rt('hi'),
+            $te: this.$te('hello'),
+            $d: this.$d(new Date(Date.UTC(2012, 11, 20)), { year: 'numeric' }),
+            $n: this.$n(0.99, { style: 'percent' }),
+            $tm: this.$tm('hello')
+          }
+        }
       }
-    }
+    })
+    const App = defineComponent({
+      components: { Child },
+      props: { show: { type: Boolean, default: true } },
+      template: '<Child v-if="show" ref="child" />'
+    })
+    const { vm, html, setProps } = await mount(App, i18n, {
+      pluginOptions: { __vueI18nExtend: () => dispose } as any // eslint-disable-line @typescript-eslint/no-explicit-any
+    })
+    const hasChild = () =>
+      [...__instances.keys()].some(instance => instance.type === Child)
+    expect(hasChild()).toBe(true)
+
+    const loading = (vm.$refs.child as InstanceType<typeof Child>).load()
+    await setProps({ show: false })
+    expect(html()).toBe('<!--v-if-->')
+    // the instance is still cleaned up
+    expect(hasChild()).toBe(false)
+
+    resolve()
+    return { result: await loading, dispose }
+  }
+
+  test('global scope', async () => {
+    const { result } = await loadAcrossUnmount({})
+
+    expect(result).toEqual({
+      $t: 'hello!',
+      $rt: 'hi',
+      $te: true,
+      $d: '2012',
+      $n: '99%',
+      $tm: 'hello!'
+    })
   })
 
-  const App = defineComponent({ template: '<br/>' })
-  const { app, vm } = await mount(App, i18n)
+  test('local scope', async () => {
+    const { result, dispose } = await loadAcrossUnmount({
+      i18n: { messages: { en: { hello: 'local hello!' } } }
+    })
 
-  app.unmount()
-  await nextTick()
-
-  expect(vm.$i18n).toBeUndefined()
+    expect(result.$t).toBe('local hello!')
+    expect(result.$tm).toBe('local hello!')
+    expect(dispose).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe.skip('errors', () => {
