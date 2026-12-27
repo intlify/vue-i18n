@@ -22,6 +22,45 @@ This is about the Node.js that you use for development, builds and server-side r
 
 Update Node.js to 24 or later.
 
+## Drop CommonJS builds
+
+**Reason**: Node.js 24, which Vue I18n v12 requires, can load ES modules with `require()`, so the packages do not need separate builds for CommonJS. All packages of v12 are ES modules only.
+
+### What changed
+
+The CommonJS files are gone: `index.js`, and `*.cjs`, `*.cjs.js` and `*.cjs.prod.js` in `dist`.
+
+The ES module files for bundlers and Node.js in `dist` have the extension `.js` instead of `.mjs`:
+
+| v11 | v12 |
+| --- | --- |
+| `vue-i18n.mjs` | `vue-i18n.js` |
+| `vue-i18n.runtime.mjs` | `vue-i18n.runtime.js` |
+| `vue-i18n.node.mjs` | `vue-i18n.node.js` |
+| `vue-i18n.runtime.node.mjs` | `vue-i18n.runtime.node.js` |
+
+The other files in `dist`, such as `vue-i18n.global.js`, `vue-i18n.esm-browser.js` and `vue-i18n.esm-bundler.js`, have the same names as in v11. `petite-vue-i18n` and the `@intlify/*` packages changed in the same way.
+
+### Migration
+
+If you load the packages by their names, you do not need to change your code. `require('vue-i18n')` also works, in Node.js and in bundlers, and gives the same module as `import`.
+
+In the following cases, you need to change your code or settings:
+
+- **Paths to the files in `dist`**, such as an alias in the settings of your bundler: use the new names in the table above.
+- **TypeScript**: if [`module`](https://www.typescriptlang.org/tsconfig/#module) is `node16` or `node18`, TypeScript reports an error for the CommonJS files that load the packages. Set it to `node20` or `nodenext`.
+- **Jest**: Jest cannot load the ES modules in `node_modules` as they are. Let it transform them, as it does with your own code:
+
+<!-- eslint-skip -->
+
+```js
+// jest.config.js
+module.exports = {
+  // ...
+  transformIgnorePatterns: ['/node_modules/(?!(.pnpm|vue-i18n|@intlify)/)']
+}
+```
+
 ## Drop Legacy API mode
 
 **Reason**: Legacy API mode was deprecated in v11 as announced in the [v11 breaking changes](./breaking11.md#deprecate-legacy-api-mode). It was the API mode compatible with Vue I18n v8 for Vue 2, provided to smooth the migration from v8 to v9.

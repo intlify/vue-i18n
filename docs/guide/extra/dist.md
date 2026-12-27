@@ -43,7 +43,7 @@ If you use `vue-i18n.runtime.esm-bundler.js`, you will need to precompile all lo
 
 - **`vue-i18n(.runtime).node.js`**:
   - For ES Modules usage in Node.js
-  - For use in Node.js via `import`
+  - For use in Node.js via `import`, or via `require()`, which loads ES modules in Node.js 24 or later
   - The dev/prod files are pre-built, but the appropriate file is automatically required based on `process.env`<wbr/>`.NODE_ENV`
   - This module is proxy module of `vue-i18n(.runtime).js`
     - **`vue-i18n.runtime.node.js`**: is runtime only.
