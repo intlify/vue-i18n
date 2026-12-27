@@ -2,8 +2,14 @@ import {
   COMPILE_ERROR_CODES_EXTEND_POINT,
   createCompileError
 } from '@intlify/message-compiler'
+import { assign } from '@intlify/shared'
 
+import type {
+  CompileError,
+  CompileErrorOptions
+} from '@intlify/message-compiler'
 import type { BaseError } from '@intlify/shared'
+import type { Locale } from './runtime'
 
 export interface CoreError extends BaseError {}
 
@@ -22,11 +28,55 @@ export const CORE_ERROR_CODES_EXTEND_POINT = 24
 export type CoreErrorCodes =
   (typeof CoreErrorCodes)[keyof typeof CoreErrorCodes]
 
-export function createCoreError(code: CoreErrorCodes): CoreError {
-  return createCompileError(
-    code,
-    null,
-    __DEV__ ? { messages: errorMessages } : undefined
+// `docs/guide/extra/errors.md`, which has an anchor for each code of each major
+// version
+const ERROR_REFERENCE = 'https://vue-i18n.intlify.dev/guide/extra/errors#v11-'
+
+/**
+ * In production, the message of an error is only its code. Create the error
+ * again, with a link to the page that explains the code, and with the locale and
+ * the key of the message that cannot be compiled.
+ *
+ * The message of the original error is not changed, since Chrome writes it into
+ * `stack` when the error is created, and since a custom message compiler can
+ * report the same error object many times.
+ *
+ * The standalone production builds for browsers throw only the codes (see
+ * `scripts/rolldown.ts`), so they do not have the link.
+ */
+export function describeError(
+  error: CompileError,
+  locale?: Locale,
+  key?: string
+): CompileError {
+  if (!__DEV__ && (__ESM_BUNDLER__ || __NODE_JS__)) {
+    // the errors of a custom message compiler have their own text
+    const text =
+      error.message === String(error.code)
+        ? ERROR_REFERENCE + error.code
+        : error.message
+    return assign(
+      new SyntaxError(key != null ? `${text} (${locale}: ${key})` : text),
+      error
+    )
+  }
+  return error
+}
+
+/**
+ * @param options - The texts and the arguments for the codes that core-base
+ * does not have
+ */
+export function createCoreError(
+  code: number,
+  options?: CompileErrorOptions
+): CoreError {
+  return describeError(
+    createCompileError(
+      code,
+      null,
+      __DEV__ ? options || { messages: errorMessages } : undefined
+    )
   )
 }
 

@@ -31,7 +31,7 @@ import {
   NOT_REOSLVED
 } from './context'
 import { translateDevTools } from './devtools'
-import { CoreErrorCodes, createCoreError } from './errors'
+import { CoreErrorCodes, createCoreError, describeError } from './errors'
 import { getLocale } from './fallbacker'
 import { createMessageContext } from './runtime'
 import { StaticMessageSymbol } from './symbols'
@@ -1208,7 +1208,7 @@ function getCompileContext<Messages, Message>(
         const message = `Message compilation error: ${err.message}`
         throw new SyntaxError(codeFrame ? `${message}\n${codeFrame}` : message)
       }
-      throw err
+      throw describeError(err, locale, key)
     },
     onCacheKey: (source: string): string =>
       generateFormatCacheKey(locale, key, source)
