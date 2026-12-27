@@ -2,7 +2,12 @@ import {
   COMPILE_ERROR_CODES_EXTEND_POINT,
   createCompileError
 } from '@intlify/message-compiler'
+import { assign } from '@intlify/shared'
 
+import type {
+  CompileError,
+  CompileErrorOptions
+} from '@intlify/message-compiler'
 import type { BaseError } from '@intlify/shared'
 
 export interface CoreError extends BaseError {}
@@ -22,11 +27,48 @@ export const CORE_ERROR_CODES_EXTEND_POINT = 24
 export type CoreErrorCodes =
   (typeof CoreErrorCodes)[keyof typeof CoreErrorCodes]
 
-export function createCoreError(code: CoreErrorCodes): CoreError {
-  return createCompileError(
-    code,
-    null,
-    __DEV__ ? { messages: errorMessages } : undefined
+// `docs/guide/extra/errors.md`, which has an anchor for each code of each major
+// version
+const ERROR_REFERENCE = 'https://vue-i18n.intlify.dev/guide/extra/errors#v11-'
+
+/**
+ * In production, the message of an error is only its code. Create the error
+ * again, with a link to the page that explains the code, and with the place of
+ * the message that cannot be compiled.
+ *
+ * The message of the original error is not changed, since Chrome writes it into
+ * `stack` when the error is created.
+ *
+ * The standalone production builds for browsers throw only the codes (see
+ * `scripts/rolldown.ts`), so they do not have the link.
+ *
+ * @param place - The locale and the key of the message, such as `en: mail`
+ */
+export function describeError(
+  error: CompileError,
+  place?: string
+): CompileError {
+  if (!__DEV__ && (__ESM_BUNDLER__ || __NODE_JS__)) {
+    const message = ERROR_REFERENCE + error.code + (place ? ` (${place})` : '')
+    return assign(new SyntaxError(message), error)
+  }
+  return error
+}
+
+/**
+ * @param options - The texts and the arguments for the codes that core-base
+ * does not have
+ */
+export function createCoreError(
+  code: number,
+  options?: CompileErrorOptions
+): CoreError {
+  return describeError(
+    createCompileError(
+      code,
+      null,
+      __DEV__ ? options || { messages: errorMessages } : undefined
+    )
   )
 }
 

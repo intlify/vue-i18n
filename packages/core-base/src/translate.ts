@@ -43,7 +43,7 @@ import type {
   CoreInternalContext,
   DefineCoreLocaleMessage,
   LocaleMessageValue,
-  MessageCompilerContext
+  InternalMessageCompilerContext
 } from './context'
 import type { LocaleOptions } from './fallbacker'
 import type { StaticMessage } from './symbols'
@@ -699,10 +699,11 @@ export function translate<
 
   // resolve message format
   // eslint-disable-next-line prefer-const
-  let [formatScope, targetLocale, message]: [
+  let [formatScope, targetLocale, message, found]: [
     PathValue | MessageFunction<Message> | ResourceNode,
     Locale | undefined,
-    LocaleMessageValue<Message>
+    LocaleMessageValue<Message>,
+    Locale?
   ] = !resolvedMessage
     ? resolveMessageFormat(
         context,
@@ -762,7 +763,8 @@ export function translate<
         targetLocale!,
         format,
         cacheBaseKey as string,
-        onError
+        onError,
+        found
       )
     : format
 
@@ -881,7 +883,7 @@ function resolveMessageFormat<Messages, Message>(
   fallbackLocale: FallbackLocale,
   fallbackWarn: boolean | RegExp,
   missingWarn: boolean | RegExp
-): [PathValue, Locale | undefined, LocaleMessageValue<Message>] {
+): [PathValue, Locale | undefined, LocaleMessageValue<Message>, Locale?] {
   const {
     messages,
     onWarn,
@@ -893,6 +895,8 @@ function resolveMessageFormat<Messages, Message>(
   let message: LocaleMessageValue<Message> = create()
   let targetLocale: Locale | undefined
   let format: PathValue = null
+  // the locale whose messages have the key. It is not set for a message of the missing handler
+  let found: Locale | undefined
   let from: Locale = locale
   let to: Locale | null = null
   const type = 'translate'
@@ -970,6 +974,7 @@ function resolveMessageFormat<Messages, Message>(
     }
 
     if (isMessageFormat(format)) {
+      found = targetLocale
       break
     }
 
@@ -988,7 +993,7 @@ function resolveMessageFormat<Messages, Message>(
     from = to
   }
 
-  return [format, targetLocale, message]
+  return [format, targetLocale, message, found]
 }
 
 function compileMessageFormat<Messages, Message>(
@@ -997,7 +1002,8 @@ function compileMessageFormat<Messages, Message>(
   targetLocale: string,
   format: PathValue | ResourceNode | MessageFunction<Message>,
   cacheBaseKey: string,
-  onError: () => void
+  onError: () => void,
+  found?: Locale
 ): MessageFunctionInternal {
   const { messageCompiler, warnHtmlMessage } = context
 
@@ -1037,7 +1043,8 @@ function compileMessageFormat<Messages, Message>(
       cacheBaseKey,
       format as string | ResourceNode,
       warnHtmlMessage,
-      onError
+      onError,
+      found
     )
   ) as MessageFunctionInternal
 
@@ -1177,11 +1184,13 @@ function getCompileContext<Messages, Message>(
   key: string,
   source: string | ResourceNode,
   warnHtmlMessage: boolean,
-  onError: (err: CompileError) => void
-): MessageCompilerContext {
+  onError: (err: CompileError) => void,
+  found?: Locale
+): InternalMessageCompilerContext {
   return {
     locale,
     key,
+    __found: found,
     warnHtmlMessage,
     onError: (err: CompileError): void => {
       onError && onError(err)
@@ -1287,6 +1296,7 @@ function getMessageContextOptions<Messages, Message = string>(
     useLinked: boolean
   ): MessageFunction<Message> => {
     let val = resolveValue(message, key)
+    let found: Locale | undefined = locale
 
     // a context with `fallbackContext`, such as the one of a local composer, resolves a linked
     // key in itself first, with its fallback locales and the keys that contain dots, as a context
@@ -1305,19 +1315,19 @@ function getMessageContextOptions<Messages, Message = string>(
         message
       ) != null
     ) {
-      val = resolveMessageFormat(
+      ;[val, , , found] = resolveMessageFormat(
         context,
         key,
         locale,
         fallbackLocale as FallbackLocale,
         fallbackWarn,
         missingWarn
-      )[0]
+      )
     }
 
     // fallback
     if (val == null && (fallbackContext || useLinked)) {
-      const [format, , message] = resolveMessageFormat(
+      const [format, , message, source] = resolveMessageFormat(
         fallbackContext || context, // NOTE: if has fallbackContext, fallback to root, else if use linked, fallback to local context
         key,
         locale,
@@ -1326,6 +1336,7 @@ function getMessageContextOptions<Messages, Message = string>(
         missingWarn
       )
       val = format ?? resolveValue(message, key)
+      found = source
     }
 
     if (isString(val) || isMessageAST(val)) {
@@ -1339,7 +1350,8 @@ function getMessageContextOptions<Messages, Message = string>(
         locale,
         val,
         key,
-        onError
+        onError,
+        found
       ) as unknown as MessageFunction<Message>
       return !occurred
         ? msg

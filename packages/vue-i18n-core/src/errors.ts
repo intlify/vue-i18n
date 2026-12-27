@@ -1,6 +1,6 @@
 import {
   CORE_ERROR_CODES_EXTEND_POINT,
-  createCompileError
+  createCoreError
 } from '@intlify/core-base'
 
 import type { BaseError } from '@intlify/shared'
@@ -35,10 +35,12 @@ export function createI18nError(
   code: I18nErrorCodes,
   ...args: unknown[]
 ): I18nError {
-  return createCompileError(
+  // `__DEV__` is always `false` in the CommonJS builds of vue-i18n and
+  // petite-vue-i18n (see `scripts/rolldown.ts`), so pass the texts in the Node.js
+  // builds too. core-base uses them only in development
+  return createCoreError(
     code,
-    null,
-    __DEV__ ? { messages: errorMessages, args } : undefined
+    __DEV__ || __NODE_JS__ ? { messages: errorMessages, args } : undefined
   )
 }
 
