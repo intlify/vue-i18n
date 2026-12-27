@@ -19,6 +19,14 @@ type FormatType = Extract<CoreMissingType, 'datetime format' | 'number format'>
 
 export type FormatResources<Format> = Record<string, Record<string, Format>>
 
+/**
+ * The cached formatters by the locale, the name of the format, and the overrides
+ *
+ * @remarks
+ * These are not joined into one string, because a locale and a name can be any string
+ */
+export type FormatterCache<Formatter> = Map<Locale, Map<string, Map<string, Formatter>>>
+
 // the options of `datetime()` and `number()` that `formatValue()` reads
 type FormatOptions = LocaleOptions<any> & {
   missingWarn?: boolean
@@ -145,7 +153,7 @@ export function formatValue<Value, Part, Options>(
   context: CoreContext<any>,
   [key, value, options, overrides]: [string, Value, FormatOptions, Options],
   IntlFormatter: new (locale: Locale, options?: Options) => IntlFormatter<Value, Part>,
-  formatters: Map<string, IntlFormatter<Value, Part>>,
+  formatters: FormatterCache<IntlFormatter<Value, Part>>,
   formats: FormatResources<Options>,
   type: FormatType
 ): string | number | Part[] {
@@ -179,40 +187,57 @@ export function formatValue<Value, Part, Options>(
   }
   const format = formats[targetLocale][key]
 
-  const id = getFormatterCacheKey(targetLocale, key, overrides)
-  let formatter = formatters.get(id)
-  if (!formatter) {
-    formatter = createFormatter(
-      context,
-      IntlFormatter,
-      targetLocale,
-      assign({}, format, overrides),
-      type
-    )
-    formatters.set(id, formatter)
-  }
+  const formatter = getCachedFormatter(formatters, targetLocale, key, overrides, () =>
+    createFormatter(context, IntlFormatter, targetLocale, assign({}, format, overrides), type)
+  )
   return !part ? formatter.format(value) : formatter.formatToParts(value)
 }
 
-function getFormatterCacheKey(locale: Locale, key: string, overrides: unknown): string {
-  let id = `${locale}__${key}`
+/**
+ * Get the formatter of a format with the overrides from the cache, or create it
+ */
+function getCachedFormatter<Formatter>(
+  formatters: FormatterCache<Formatter>,
+  locale: Locale,
+  key: string,
+  overrides: unknown,
+  create: () => Formatter
+): Formatter {
+  const id = getOverridesKey(overrides)
+  let formatter = formatters.get(locale)?.get(key)?.get(id)
+  if (!formatter) {
+    formatter = create()
+    // read the cache again, because `create()` can run code of the app that clears it
+    const formats = formatters.get(locale) || new Map<string, Map<string, Formatter>>()
+    const cached = formats.get(key) || new Map<string, Formatter>()
+    formatters.set(locale, formats.set(key, cached.set(id, formatter)))
+  }
+  return formatter
+}
+
+function getOverridesKey(overrides: unknown): string {
+  let id = ''
   if (isPlainObject(overrides) && !isKeylessObject(overrides)) {
-    id = `${id}__${JSON.stringify(overrides)}`
+    id = JSON.stringify(overrides)
+    // an option of `undefined` overrides the format too, but `JSON.stringify` drops it
+    for (const name of Object.keys(overrides)) {
+      if ((overrides as Record<string, unknown>)[name] === undefined) {
+        id += `,${JSON.stringify(name)}`
+      }
+    }
   }
   return id
 }
 
 export function clearFormatCache<Formatter>(
-  formatters: Map<string, Formatter>,
+  formatters: FormatterCache<Formatter>,
   locale: Locale,
   format: Record<string, unknown>
 ): void {
-  for (const key in format) {
-    const prefix = `${locale}__${key}`
-    for (const id of formatters.keys()) {
-      if (id === prefix || id.startsWith(`${prefix}__`)) {
-        formatters.delete(id)
-      }
+  const formats = formatters.get(locale)
+  if (formats) {
+    for (const key in format) {
+      formats.delete(key)
     }
   }
 }
