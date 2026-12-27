@@ -203,12 +203,13 @@ function getCachedFormatter<Formatter>(
   overrides: unknown,
   create: () => Formatter
 ): Formatter {
-  const formats = formatters.get(locale) || new Map<string, Map<string, Formatter>>()
-  const cached = formats.get(key) || new Map<string, Formatter>()
   const id = getOverridesKey(overrides)
-  let formatter = cached.get(id)
+  let formatter = formatters.get(locale)?.get(key)?.get(id)
   if (!formatter) {
     formatter = create()
+    // read the cache again, because `create()` can run code of the app that clears it
+    const formats = formatters.get(locale) || new Map<string, Map<string, Formatter>>()
+    const cached = formats.get(key) || new Map<string, Formatter>()
     formatters.set(locale, formats.set(key, cached.set(id, formatter)))
   }
   return formatter
@@ -221,7 +222,7 @@ function getOverridesKey(overrides: unknown): string {
     // an option of `undefined` overrides the format too, but `JSON.stringify` drops it
     for (const name of Object.keys(overrides)) {
       if ((overrides as Record<string, unknown>)[name] === undefined) {
-        id += `,${name}`
+        id += `,${JSON.stringify(name)}`
       }
     }
   }
