@@ -4,7 +4,7 @@ import { CoreErrorCodes, createCoreError } from './errors'
 import { getLocale } from './fallbacker'
 import {
   clearFormatCache,
-  getFormatterCacheKey,
+  getCachedFormatter,
   parseFormatArgs,
   resolveFormatLocale
 } from './formatter'
@@ -231,16 +231,13 @@ export function number<
     numberFormats as unknown as FormatResources<NumberFormatOptions>
   )[targetLocale][key]
 
-  const id = getFormatterCacheKey(targetLocale, key, overrides)
-
-  let formatter = __numberFormatters.get(id)
-  if (!formatter) {
-    formatter = new Intl.NumberFormat(
-      targetLocale,
-      assign({}, format, overrides)
-    )
-    __numberFormatters.set(id, formatter)
-  }
+  const formatter = getCachedFormatter(
+    __numberFormatters,
+    targetLocale,
+    key,
+    overrides,
+    () => new Intl.NumberFormat(targetLocale, assign({}, format, overrides))
+  )
   return !part ? formatter.format(value) : formatter.formatToParts(value)
 }
 

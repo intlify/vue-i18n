@@ -22,6 +22,7 @@ import { CoreWarnCodes, getWarnMessage } from './warnings'
 import type { VueDevToolsEmitter } from '@intlify/devtools-types'
 import type { CompileOptions, ResourceNode } from '@intlify/message-compiler'
 import type { LocaleFallbacker } from './fallbacker'
+import type { FormatterCache } from './formatter'
 import type { MessageResolver, Path } from './resolver'
 import type {
   CoreMissingType,
@@ -248,8 +249,8 @@ export interface CoreOptions<
 }
 
 export interface CoreInternalOptions {
-  __datetimeFormatters?: Map<string, Intl.DateTimeFormat>
-  __numberFormatters?: Map<string, Intl.NumberFormat>
+  __datetimeFormatters?: FormatterCache<Intl.DateTimeFormat>
+  __numberFormatters?: FormatterCache<Intl.NumberFormat>
   __v_emitter?: VueDevToolsEmitter
   __meta?: MetaInfo
 }
@@ -322,8 +323,8 @@ export type CoreContext<
   }
 
 export interface CoreInternalContext {
-  __datetimeFormatters: Map<string, Intl.DateTimeFormat>
-  __numberFormatters: Map<string, Intl.NumberFormat>
+  __datetimeFormatters: FormatterCache<Intl.DateTimeFormat>
+  __numberFormatters: FormatterCache<Intl.NumberFormat>
   /** locale chains for a primitive `fallbackLocale`; bounded by the locale count */
   __localeChainCache?: Map<Locale | false | undefined, Map<Locale, Locale[]>>
   /** locale chains for an object / array `fallbackLocale`; released with the fallback */
@@ -570,16 +571,16 @@ export function createCoreContext<Message = string>(options: any = {}): any {
 
   // setup internal options
   const internalOptions = options as CoreInternalOptions
-  const __datetimeFormatters = !__LITE__
+  const __datetimeFormatters: FormatterCache<Intl.DateTimeFormat> = !__LITE__
     ? isObject(internalOptions.__datetimeFormatters)
       ? internalOptions.__datetimeFormatters
-      : new Map<string, Intl.DateTimeFormat>()
-    : /* #__PURE__*/ new Map<string, Intl.DateTimeFormat>()
-  const __numberFormatters = !__LITE__
+      : new Map()
+    : /* #__PURE__*/ new Map()
+  const __numberFormatters: FormatterCache<Intl.NumberFormat> = !__LITE__
     ? isObject(internalOptions.__numberFormatters)
       ? internalOptions.__numberFormatters
-      : new Map<string, Intl.NumberFormat>()
-    : /* #__PURE__*/ new Map<string, Intl.NumberFormat>()
+      : new Map()
+    : /* #__PURE__*/ new Map()
   const __meta = isObject(internalOptions.__meta) ? internalOptions.__meta : {}
 
   _cid++

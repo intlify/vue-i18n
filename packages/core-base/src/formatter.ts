@@ -15,6 +15,19 @@ type FormatType = Extract<CoreMissingType, 'datetime format' | 'number format'>
 
 export type FormatResources<Format> = Record<string, Record<string, Format>>
 
+/**
+ * The cached formatters by the locale, the name of the format, and the
+ * overrides
+ *
+ * @remarks
+ * These are not joined into one string, because a locale and a name can be any
+ * string
+ */
+export type FormatterCache<Formatter> = Map<
+  Locale,
+  Map<string, Map<string, Formatter>>
+>
+
 export function resolveFormatLocale<Format, Message = string>(
   context: CoreContext<Message>,
   key: string,
@@ -79,39 +92,52 @@ export function resolveFormatLocale<Format, Message = string>(
   return null
 }
 
-export function getFormatterCacheKey(
+/**
+ * Get the formatter of a format with the overrides from the cache, or create it
+ */
+export function getCachedFormatter<Formatter>(
+  formatters: FormatterCache<Formatter>,
   locale: Locale,
   key: string,
-  overrides: unknown
-): string {
-  let id = `${locale}__${key}`
+  overrides: unknown,
+  create: () => Formatter
+): Formatter {
+  const formats =
+    formatters.get(locale) || new Map<string, Map<string, Formatter>>()
+  const cached = formats.get(key) || new Map<string, Formatter>()
+  const id = getOverridesKey(overrides)
+  let formatter = cached.get(id)
+  if (!formatter) {
+    formatter = create()
+    formatters.set(locale, formats.set(key, cached.set(id, formatter)))
+  }
+  return formatter
+}
+
+function getOverridesKey(overrides: unknown): string {
+  let id = ''
   if (isPlainObject(overrides) && !isEmptyObject(overrides)) {
-    let options = JSON.stringify(overrides)
+    id = JSON.stringify(overrides)
     // an option of `undefined` overrides the format too, but `JSON.stringify`
     // drops it
     for (const name of Object.keys(overrides)) {
       if ((overrides as Record<string, unknown>)[name] === undefined) {
-        options += `,${name}`
+        id += `,${name}`
       }
     }
-    // the options come first, so that a format with a name such as `foo__{}` is
-    // not taken for the format `foo` with options
-    id = `${options}__${id}`
   }
   return id
 }
 
 export function clearFormatCache<Formatter>(
-  formatters: Map<string, Formatter>,
+  formatters: FormatterCache<Formatter>,
   locale: Locale,
   format: Record<string, unknown>
 ): void {
-  for (const key in format) {
-    const target = `${locale}__${key}`
-    for (const id of formatters.keys()) {
-      if (id === target || id.endsWith(`__${target}`)) {
-        formatters.delete(id)
-      }
+  const formats = formatters.get(locale)
+  if (formats) {
+    for (const key in format) {
+      formats.delete(key)
     }
   }
 }

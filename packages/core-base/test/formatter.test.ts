@@ -10,6 +10,10 @@ import type { CoreInternalContext } from '../src/context'
 
 const date = new Date(Date.UTC(2020, 0, 2))
 
+// the formatters in the cache, whatever its form is
+const listFormatters = (cache: unknown): unknown[] =>
+  cache instanceof Map ? [...cache.values()].flatMap(listFormatters) : [cache]
+
 const formatContracts = [
   {
     name: 'datetime',
@@ -17,6 +21,7 @@ const formatContracts = [
     resource: 'datetimeFormats',
     formatOptions: { year: 'numeric', timeZone: 'UTC' },
     overrides: { month: '2-digit' },
+    otherOverrides: { month: 'long' },
     undefinedOptions: {
       format: {
         year: 'numeric',
@@ -41,8 +46,8 @@ const formatContracts = [
       overrides
         ? datetime(context, date, key, overrides)
         : datetime(context, date, key),
-    cache: (context: any) =>
-      (context as CoreInternalContext).__datetimeFormatters,
+    formatters: (context: any) =>
+      listFormatters((context as CoreInternalContext).__datetimeFormatters),
     clear: (context: any, formats: any) =>
       clearDateTimeFormat(context, 'en-US', formats)
   },
@@ -52,6 +57,7 @@ const formatContracts = [
     resource: 'numberFormats',
     formatOptions: { style: 'decimal' },
     overrides: { minimumFractionDigits: 2 },
+    otherOverrides: { minimumFractionDigits: 1 },
     undefinedOptions: {
       format: {
         style: 'currency',
@@ -82,8 +88,8 @@ const formatContracts = [
       overrides
         ? number(context, 1000, key, overrides)
         : number(context, 1000, key),
-    cache: (context: any) =>
-      (context as CoreInternalContext).__numberFormatters,
+    formatters: (context: any) =>
+      listFormatters((context as CoreInternalContext).__numberFormatters),
     clear: (context: any, formats: any) =>
       clearNumberFormat(context, 'en-US', formats)
   }
@@ -146,17 +152,18 @@ describe.each(formatContracts)('$name formatting pipeline', contract => {
     })
 
     contract.format(context, 'target')
-    const cache = contract.cache(context)
-    const cached = cache.get('en-US__target')
+    const cached = contract.formatters(context)
+    expect(cached).toHaveLength(1)
 
     contract.format(context, 'target')
-    expect(cache.get('en-US__target')).toBe(cached)
+    expect(contract.formatters(context)).toHaveLength(1)
+    expect(contract.formatters(context)[0]).toBe(cached[0])
 
     contract.format(context, 'target', contract.overrides)
-    expect(cache.size).toBe(2)
-    expect(
-      cache.has(`${JSON.stringify(contract.overrides)}__en-US__target`)
-    ).toBe(true)
+    expect(contract.formatters(context)).toHaveLength(2)
+
+    contract.format(context, 'target', contract.otherOverrides)
+    expect(contract.formatters(context)).toHaveLength(3)
   })
 
   test('clear cached formatters for replaced resources', () => {
@@ -171,10 +178,31 @@ describe.each(formatContracts)('$name formatting pipeline', contract => {
 
     contract.format(context, 'target')
     contract.format(context, 'target', contract.overrides)
-    expect(contract.cache(context).size).toBe(2)
+    expect(contract.formatters(context)).toHaveLength(2)
 
     contract.clear(context, formats['en-US'])
-    expect(contract.cache(context).size).toBe(0)
+    expect(contract.formatters(context)).toHaveLength(0)
+  })
+
+  test('keep the cached formatters of formats with similar names', () => {
+    const names = ['target', 'target__other', 'other__en-US__target']
+    const context = createCoreContext({
+      locale: 'en-US',
+      localeFallbacker: fallbackWithSimple,
+      [contract.resource]: {
+        'en-US': Object.fromEntries(
+          names.map(name => [name, contract.formatOptions])
+        )
+      }
+    })
+    for (const name of names) {
+      contract.format(context, name)
+      contract.format(context, name, contract.overrides)
+    }
+    expect(contract.formatters(context)).toHaveLength(6)
+
+    contract.clear(context, { target: contract.formatOptions })
+    expect(contract.formatters(context)).toHaveLength(4)
   })
 
   test('do not share a formatter between options that differ only in undefined', () => {
@@ -207,10 +235,10 @@ describe.each(formatContracts)('$name formatting pipeline', contract => {
 
     contract.format(context, 'target', options)
     contract.format(context, 'target', { ...options })
-    expect(contract.cache(context).size).toBe(1)
+    expect(contract.formatters(context)).toHaveLength(1)
 
     contract.clear(context, formats['en-US'])
-    expect(contract.cache(context).size).toBe(0)
+    expect(contract.formatters(context)).toHaveLength(0)
   })
 })
 
