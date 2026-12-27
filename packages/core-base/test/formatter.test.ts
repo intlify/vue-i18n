@@ -155,7 +155,7 @@ describe.each(formatContracts)('$name formatting pipeline', contract => {
     contract.format(context, 'target', contract.overrides)
     expect(cache.size).toBe(2)
     expect(
-      cache.has(`en-US__target__${JSON.stringify(contract.overrides)}`)
+      cache.has(`${JSON.stringify(contract.overrides)}__en-US__target`)
     ).toBe(true)
   })
 
@@ -232,3 +232,26 @@ test('a required option of undefined is an error after another call too', () => 
     number(context, 1000, { key: 'target', currency: undefined })
   ).toThrow(TypeError)
 })
+
+test.each([
+  ['target__{"currencyDisplay":"code"}', { currencyDisplay: 'code' }],
+  ['target__{}', { currencyDisplay: undefined }],
+  ['target__{},currencyDisplay', { currencyDisplay: undefined }]
+])(
+  'do not take the format %s for another format with overrides',
+  (name, overrides) => {
+    const context = createCoreContext({
+      locale: 'en-US',
+      localeFallbacker: fallbackWithSimple,
+      numberFormats: {
+        'en-US': {
+          target: { style: 'currency', currency: 'USD' },
+          [name]: { style: 'percent' }
+        }
+      }
+    })
+
+    number(context, 0.5, 'target', overrides as Intl.NumberFormatOptions)
+    expect(number(context, 0.5, name)).toBe('50%')
+  }
+)

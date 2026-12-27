@@ -86,14 +86,17 @@ export function getFormatterCacheKey(
 ): string {
   let id = `${locale}__${key}`
   if (isPlainObject(overrides) && !isEmptyObject(overrides)) {
-    id = `${id}__${JSON.stringify(overrides)}`
+    let options = JSON.stringify(overrides)
     // an option of `undefined` overrides the format too, but `JSON.stringify`
     // drops it
     for (const name of Object.keys(overrides)) {
       if ((overrides as Record<string, unknown>)[name] === undefined) {
-        id += `,${name}`
+        options += `,${name}`
       }
     }
+    // the options come first, so that a format with a name such as `foo__{}` is
+    // not taken for the format `foo` with options
+    id = `${options}__${id}`
   }
   return id
 }
@@ -104,9 +107,9 @@ export function clearFormatCache<Formatter>(
   format: Record<string, unknown>
 ): void {
   for (const key in format) {
-    const prefix = `${locale}__${key}`
+    const target = `${locale}__${key}`
     for (const id of formatters.keys()) {
-      if (id === prefix || id.startsWith(`${prefix}__`)) {
+      if (id === target || id.endsWith(`__${target}`)) {
         formatters.delete(id)
       }
     }
