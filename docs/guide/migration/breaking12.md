@@ -63,7 +63,10 @@ module.exports = {
 }
 ```
 
-The transformer also needs to handle `.js` files and turn ES modules into CommonJS. `babel-jest`, which Jest uses by default, does so with `@babel/preset-env`. The default preset of `ts-jest` transforms only TypeScript files, so use its preset `ts-jest/presets/js-with-ts` instead (`ts-jest` 29.3.2 or later).
+The transformer also needs to handle `.js` files and turn ES modules into CommonJS:
+
+- `babel-jest`, which Jest uses by default, does so with `@babel/preset-env`. Set the preset in `babel.config.js`, because [`.babelrc` does not apply to the files in `node_modules`](https://babeljs.io/docs/config-files#file-relative-configuration).
+- The default preset of `ts-jest` transforms only TypeScript files. Use its preset `ts-jest/presets/js-with-ts` instead (`ts-jest` 29.3.2 or later).
 
 ## Drop Legacy API mode
 
