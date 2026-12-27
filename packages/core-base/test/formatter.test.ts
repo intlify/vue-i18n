@@ -35,7 +35,8 @@ const formatContracts = [
         [{ month: 'long', day: undefined }, 'January 2020'],
         [{ year: undefined }, 'Jan 2'],
         [{ day: undefined }, 'Jan 2020'],
-        [{ year: undefined, day: undefined }, 'Jan']
+        [{ year: undefined, day: undefined }, 'Jan'],
+        [{ 'year,day': undefined }, 'Jan 2, 2020']
       ]
     },
     format: (
@@ -77,7 +78,8 @@ const formatContracts = [
         [
           { minimumFractionDigits: undefined, currencyDisplay: undefined },
           '$1,000.00'
-        ]
+        ],
+        [{ 'minimumFractionDigits,currencyDisplay': undefined }, 'USD 1,000']
       ]
     },
     format: (
@@ -199,10 +201,36 @@ describe.each(formatContracts)('$name formatting pipeline', contract => {
       contract.format(context, name)
       contract.format(context, name, contract.overrides)
     }
-    expect(contract.formatters(context)).toHaveLength(6)
+    const cached = contract.formatters(context)
+    expect(cached).toHaveLength(6)
 
     contract.clear(context, { target: contract.formatOptions })
-    expect(contract.formatters(context)).toHaveLength(4)
+    const rest = contract.formatters(context)
+    expect(rest).toHaveLength(4)
+    // the first two were the ones of `target`
+    expect(rest.every((formatter, i) => formatter === cached[i + 2])).toBe(true)
+  })
+
+  test('do not bring back the formatters that are cleared while another one is created', () => {
+    const format = {
+      ...contract.formatOptions,
+      // an option that clears the cache when it is read to create a formatter
+      get localeMatcher() {
+        contract.clear(context, { target: contract.formatOptions })
+        return 'lookup'
+      }
+    }
+    const context = createCoreContext({
+      locale: 'en-US',
+      localeFallbacker: fallbackWithSimple,
+      [contract.resource]: { 'en-US': { target: format } }
+    })
+
+    contract.format(context, 'target')
+    expect(contract.formatters(context)).toHaveLength(1)
+
+    contract.format(context, 'target', contract.overrides)
+    expect(contract.formatters(context)).toHaveLength(1)
   })
 
   test('do not share a formatter between options that differ only in undefined', () => {
