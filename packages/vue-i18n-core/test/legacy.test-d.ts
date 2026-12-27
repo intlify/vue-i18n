@@ -223,6 +223,16 @@ test('strict legacy', () => {
     dio: 'The world!'
   })
 
+  expectTypeOf(strictVueI18n.n(1)).toEqualTypeOf<string>()
+  expectTypeOf(strictVueI18n.n(1n)).toEqualTypeOf<string>()
+  expectTypeOf(strictVueI18n.n(1n, 'currency')).toEqualTypeOf<string>()
+  expectTypeOf(strictVueI18n.n(1n, 'currency', 'en')).toEqualTypeOf<string>()
+  expectTypeOf(
+    strictVueI18n.n(1n, { key: 'currency', useGrouping: false })
+  ).toEqualTypeOf<string>()
+  // @ts-expect-error -- a numeric string is not supported
+  strictVueI18n.n('1')
+
   const nullVueI18n = createVueI18n({})
   expectTypeOf(nullVueI18n.locale).toEqualTypeOf<Locale>()
   nullVueI18n.locale = 'en'

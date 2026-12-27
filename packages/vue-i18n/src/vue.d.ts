@@ -700,18 +700,18 @@ declare module 'vue' {
      * In {@link I18nMode | Composition API mode}, the `$n` is injected by `app.config.globalProperties`.
      * the input / output is the same as for Composer instance,  and it work on **global scope**. About that details, see {@link Composer#n | `Composer.n` }.
      *
-     * @param value - A number value
+     * @param value - A number or bigint value
      *
      * @returns formatted value
      */
-    $n(value: number): NumberFormatResult
+    $n(value: number | bigint): NumberFormatResult
     /**
      * Number formatting
      *
      * @remarks
      * Overloaded `$n`. About details, see the {@link $n} remarks.
      *
-     * @param value - A number value
+     * @param value - A number or bigint value
      * @param key - A key of number formats
      *
      * @returns formatted value
@@ -727,7 +727,7 @@ declare module 'vue' {
         : never,
       ResourceKeys extends Keys = IsNever<Keys> extends false ? Keys : never
     >(
-      value: number,
+      value: number | bigint,
       key: Key | ResourceKeys
     ): NumberFormatResult
     /**
@@ -736,7 +736,7 @@ declare module 'vue' {
      * @remarks
      * Overloaded `$n`. About details, see the {@link $n} remarks.
      *
-     * @param value - A number value
+     * @param value - A number or bigint value
      * @param key - A key of number formats
      * @param locale - A locale, optional, override locale that global scope or local scope
      *
@@ -753,7 +753,7 @@ declare module 'vue' {
         : never,
       ResourceKeys extends Keys = IsNever<Keys> extends false ? Keys : never
     >(
-      value: number,
+      value: number | bigint,
       key: Key | ResourceKeys,
       locale: Locale
     ): NumberFormatResult
@@ -763,13 +763,13 @@ declare module 'vue' {
      * @remarks
      * Overloaded `$n`. About details, see the {@link $n} remarks.
      *
-     * @param value - A number value
+     * @param value - A number or bigint value
      * @param args - An argument values
      *
      * @returns formatted value
      */
     $n(
-      value: number,
+      value: number | bigint,
       args: { [key: string]: string | boolean | number }
     ): NumberFormatResult
     /**
@@ -778,14 +778,14 @@ declare module 'vue' {
      * @remarks
      * Overloaded `$n`. About details, see the {@link $n} remarks.
      *
-     * @param value - A number value
+     * @param value - A number or bigint value
      * @param key - A key of number formats
      * @param args - An argument values
      *
      * @returns formatted value
      */
     $n(
-      value: number,
+      value: number | bigint,
       key: string,
       args: { [key: string]: string | boolean | number }
     ): NumberFormatResult
@@ -795,7 +795,7 @@ declare module 'vue' {
      * @remarks
      * Overloaded `$n`. About details, see the {@link $n} remarks.
      *
-     * @param value - A number value
+     * @param value - A number or bigint value
      * @param key - A key of number formats
      * @param locale - A locale, optional, override locale that global scope or local scope
      * @param args - An argument values
@@ -803,7 +803,7 @@ declare module 'vue' {
      * @returns formatted value
      */
     $n(
-      value: number,
+      value: number | bigint,
       key: string,
       locale: Locale,
       args: { [key: string]: string | boolean | number }
@@ -814,18 +814,18 @@ declare module 'vue' {
      * @remarks
      * Overloaded `$n`. About details, see the {@link $n} remarks.
      *
-     * @param value - A number value
+     * @param value - A number or bigint value
      *
      * @returns formatted value
      */
-    $n(value: number): string
+    $n(value: number | bigint): string
     /**
      * Number formatting
      *
      * @remarks
      * Overloaded `$n`. About details, see the {@link $n} remarks.
      *
-     * @param value - A number value
+     * @param value - A number or bigint value
      * @param key - A key of number formats
      *
      * @returns formatted value
@@ -841,7 +841,7 @@ declare module 'vue' {
         : never,
       ResourceKeys extends Keys = IsNever<Keys> extends false ? Keys : never
     >(
-      value: number,
+      value: number | bigint,
       key: Key | ResourceKeys
     ): string
     /**
@@ -850,7 +850,7 @@ declare module 'vue' {
      * @remarks
      * Overloaded `$n`. About details, see the {@link $n} remarks.
      *
-     * @param value - A number value
+     * @param value - A number or bigint value
      * @param key - A key of number formats
      * @param locale - A locale, optional, override locale that global scope or local scope
      *
@@ -867,7 +867,7 @@ declare module 'vue' {
         : never,
       ResourceKeys extends Keys = IsNever<Keys> extends false ? Keys : never
     >(
-      value: number,
+      value: number | bigint,
       key: Key | ResourceKeys,
       locale: Locale
     ): string
@@ -877,7 +877,7 @@ declare module 'vue' {
      * @remarks
      * Overloaded `$n`. About details, see the {@link $n} remarks.
      *
-     * @param value - A number value
+     * @param value - A number or bigint value
      * @param options - An options, see the {@link NumberOptions}
      *
      * @returns formatted value
@@ -894,7 +894,7 @@ declare module 'vue' {
       ResourceKeys extends Keys = IsNever<Keys> extends false ? Keys : never,
       OptionsType = NumberOptions<Key | ResourceKeys>
     >(
-      value: number,
+      value: number | bigint,
       options: OptionsType
     ): IsPart<OptionsType> extends true ? Intl.NumberFormatPart[] : string
     /**

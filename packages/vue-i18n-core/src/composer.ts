@@ -1283,22 +1283,22 @@ export interface ComposerNumberFormatting<
    *
    * If not, then it’s formatted with global scope number formats.
    *
-   * @param value - A number value
+   * @param value - A number or bigint value
    *
    * @returns Formatted value
    *
    * @VueI18nSee [Number formatting](../guide/essentials/number)
    */
-  (value: number): string
+  (value: number | bigint): string
   /**
    * Number Formatting
    *
    * @remarks
-   * Overloaded `n`. About details, see the [call signature](composition#value-number-string) details.
+   * Overloaded `n`. About details, see the [call signature](composition#value-number-bigint-string) details.
    *
    * In this overloaded `n`, format in number format for a key registered in number formats.
    *
-   * @param value - A number value
+   * @param value - A number or bigint value
    * @param keyOrOptions - A key of number formats, or additional {@link NumberOptions | options} for number formatting
    *
    * @returns Formatted value
@@ -1313,18 +1313,18 @@ export interface ComposerNumberFormatting<
       | ResourceKeys
       | NumberOptions<Key | ResourceKeys, Locales>
   >(
-    value: number,
+    value: number | bigint,
     keyOrOptions: OptionsType
   ): IsPart<OptionsType> extends true ? Intl.NumberFormatPart[] : string
   /**
    * Number Formatting
    *
    * @remarks
-   * Overloaded `n`. About details, see the [call signature](composition#value-number-string) details.
+   * Overloaded `n`. About details, see the [call signature](composition#value-number-bigint-string) details.
    *
    * In this overloaded `n`, format in number format for a key registered in number formats at target locale.
    *
-   * @param value - A number value
+   * @param value - A number or bigint value
    * @param keyOrOptions - A key of number formats, or additional {@link NumberOptions | options} for number formatting
    * @param locale - A locale, it will be used over than global scope or local scope.
    *
@@ -1340,7 +1340,7 @@ export interface ComposerNumberFormatting<
       | ResourceKeys
       | NumberOptions<Key | ResourceKeys, Locales>
   >(
-    value: number,
+    value: number | bigint,
     keyOrOptions: OptionsType,
     locale: Locales
   ): IsPart<OptionsType> extends true ? Intl.NumberFormatPart[] : string

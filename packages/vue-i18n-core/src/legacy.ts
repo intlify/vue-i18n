@@ -925,42 +925,42 @@ export interface VueI18nNumberFormatting<
    *
    * If [i18n component options](injection#i18n) isn't specified, it’s formatted with global scope number formats.
    *
-   * @param value - A number value
+   * @param value - A number or bigint value
    *
    * @returns Formatted value
    *
    * @VueI18nSee [Number formatting](../guide/essentials/number)
    */
-  (value: number): NumberFormatResult
+  (value: number | bigint): NumberFormatResult
   /**
    * Number formatting
    *
    * @remarks
-   * Overloaded `n`. About details, see the [call signature](legacy#value-number-numberformatresult) details.
+   * Overloaded `n`. About details, see the [call signature](legacy#value-number-bigint-numberformatresult) details.
    *
-   * @param value - A number value
+   * @param value - A number or bigint value
    * @param key - A key of number formats
    *
    * @returns Formatted value
    */
   <Key extends string = string>(
-    value: number,
+    value: number | bigint,
     key: Key | ResourceKeys
   ): NumberFormatResult
   /**
    * Number formatting
    *
    * @remarks
-   * Overloaded `n`. About details, see the [call signature](legacy#value-number-numberformatresult) details.
+   * Overloaded `n`. About details, see the [call signature](legacy#value-number-bigint-numberformatresult) details.
    *
-   * @param value - A number value
+   * @param value - A number or bigint value
    * @param key - A key of number formats
    * @param locale - A locale, it will be used over than global scope or local scope.
    *
    * @returns Formatted value
    */
   <Key extends string = string>(
-    value: number,
+    value: number | bigint,
     key: Key | ResourceKeys,
     locale: Locales
   ): NumberFormatResult
@@ -968,15 +968,15 @@ export interface VueI18nNumberFormatting<
    * Number formatting
    *
    * @remarks
-   * Overloaded `n`. About details, see the [call signature](legacy#value-number-numberformatresult) details.
+   * Overloaded `n`. About details, see the [call signature](legacy#value-number-bigint-numberformatresult) details.
    *
-   * @param value - A number value
+   * @param value - A number or bigint value
    * @param args - An argument values
    *
    * @returns Formatted value
    */
   (
-    value: number,
+    value: number | bigint,
     args: { [key: string]: string | boolean | number }
   ): NumberFormatResult
 }

@@ -7,7 +7,7 @@ import { baseFormatProps } from './base'
 import { renderFormatter } from './formatRenderer'
 
 import type { NumberOptions } from '@intlify/core-base'
-import type { VNodeProps } from 'vue'
+import type { PropType, VNodeProps } from 'vue'
 import type { Composer, ComposerInternal } from '../composer'
 import type { BaseFormatProps } from './base'
 import type { FormattableProps } from './formatRenderer'
@@ -18,7 +18,7 @@ import type { FormattableProps } from './formatRenderer'
  * @VueI18nComponent
  */
 export type NumberFormatProps = FormattableProps<
-  number,
+  number | bigint,
   Intl.NumberFormatOptions
 >
 
@@ -28,7 +28,12 @@ export const NumberFormatImpl = /*#__PURE__*/ defineComponent({
   props: assign(
     {
       value: {
-        type: Number,
+        // `BigInt` is not defined on the engines without its support.
+        // For the cast, see https://github.com/vuejs/core/issues/5652
+        type:
+          typeof BigInt === 'undefined'
+            ? Number
+            : ([Number, BigInt] as PropType<number | bigint>),
         required: true
       },
       format: {
@@ -48,8 +53,8 @@ export const NumberFormatImpl = /*#__PURE__*/ defineComponent({
       }) as unknown as Composer & ComposerInternal)
 
     return renderFormatter<
-      FormattableProps<number, Intl.NumberFormatOptions>,
-      number,
+      FormattableProps<number | bigint, Intl.NumberFormatOptions>,
+      number | bigint,
       Intl.NumberFormatOptions,
       NumberOptions,
       Intl.NumberFormatPart

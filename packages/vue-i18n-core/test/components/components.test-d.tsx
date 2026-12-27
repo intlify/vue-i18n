@@ -14,6 +14,9 @@ test('components type check', () => {
     <NumberFormat format={'foo.bar'} value={1000} />
   ).toEqualTypeOf<JSX.Element>()
   expectTypeOf(
+    <NumberFormat format={'foo.bar'} value={1000n} />
+  ).toEqualTypeOf<JSX.Element>()
+  expectTypeOf(
     <DatetimeFormat format={'foo.bar'} value={new Date().getTime()} />
   ).toEqualTypeOf<JSX.Element>()
 })

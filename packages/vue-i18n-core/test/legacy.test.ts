@@ -446,6 +446,26 @@ test('n', () => {
   expect(i18n.n(0.99, 'percent', 'ja-JP')).toEqual('99%')
 })
 
+test('n with a bigint', () => {
+  const i18n = createVueI18n({
+    locale: 'en-US',
+    numberFormats: {
+      'en-US': { currency: { style: 'currency', currency: 'USD' } },
+      'ja-JP': { currency: { style: 'currency', currency: 'JPY' } }
+    }
+  })
+  const value = 12345678901234567890n
+
+  expect(i18n.n(value)).toEqual('12,345,678,901,234,567,890')
+  expect(i18n.n(value, 'currency')).toEqual('$12,345,678,901,234,567,890.00')
+  expect(i18n.n(value, 'currency', 'ja-JP')).toEqual(
+    '￥12,345,678,901,234,567,890'
+  )
+  expect(i18n.n(value, { key: 'currency', currency: 'EUR' })).toEqual(
+    '€12,345,678,901,234,567,890.00'
+  )
+})
+
 test('getDateTimeFormat / setDateTimeFormat / mergeDateTimeFormat', () => {
   const i18n = createVueI18n({
     datetimeFormats: {
