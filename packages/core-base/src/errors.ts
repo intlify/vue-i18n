@@ -1,5 +1,5 @@
 import { COMPILE_ERROR_CODES_EXTEND_POINT, createCompileError } from '@intlify/message-compiler'
-import { assign } from '@intlify/shared'
+import { assign, hasOwn } from '@intlify/shared'
 
 import type { CompileError, CompileErrorOptions } from '@intlify/message-compiler'
 import type { BaseError } from '@intlify/shared'
@@ -28,7 +28,8 @@ const ERROR_REFERENCE = 'https://vue-i18n.intlify.dev/guide/extra/errors#v12-'
  * page that explains the code, and with the locale and the key of the message that cannot be compiled.
  *
  * The message of the original error is not changed, since Chrome writes it into `stack` when the error
- * is created. The errors of a custom message compiler have their own text, so they stay as they are.
+ * is created. The errors of a custom message compiler stay as they are: only `createCompileError`
+ * creates a plain `SyntaxError` that has `domain`, and the code as its message.
  *
  * The standalone production builds for browsers throw only the codes (see `scripts/rolldown.ts`), so
  * they do not have the link.
@@ -38,7 +39,13 @@ export function describeError(
   locale?: Locale,
   key?: string | null
 ): CompileError {
-  if (!__DEV__ && (__ESM_BUNDLER__ || __NODE_JS__) && error.message === String(error.code)) {
+  if (
+    !__DEV__ &&
+    (__ESM_BUNDLER__ || __NODE_JS__) &&
+    error.constructor === SyntaxError &&
+    hasOwn(error, 'domain') &&
+    error.message === String(error.code)
+  ) {
     let message = ERROR_REFERENCE + error.code
     if (locale) {
       message += key == null ? ` (${locale})` : ` (${locale}: ${key})`
