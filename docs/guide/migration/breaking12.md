@@ -57,9 +57,13 @@ In the following cases, you need to change your code or settings:
 // jest.config.js
 module.exports = {
   // ...
-  transformIgnorePatterns: ['/node_modules/(?!(.pnpm|vue-i18n|@intlify)/)']
+  transformIgnorePatterns: [
+    '/node_modules/(?!(.pnpm|vue-i18n|petite-vue-i18n|@intlify)/)'
+  ]
 }
 ```
+
+The transformer also needs to handle `.js` files and turn ES modules into CommonJS. `babel-jest`, which Jest uses by default, does so with `@babel/preset-env`. The default preset of `ts-jest` transforms only TypeScript files, so use its preset `ts-jest/presets/js-with-ts` instead (`ts-jest` 29.3.2 or later).
 
 ## Drop Legacy API mode
 
