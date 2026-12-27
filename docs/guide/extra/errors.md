@@ -12,7 +12,7 @@ https://vue-i18n.intlify.dev/guide/extra/errors#v11-10 (en: mail)
 
 - `v11-10` is the major version and the code of the error. The error also has the code in its `code` property.
 - `(en: mail)` is the locale and the key of the locale message that cannot be compiled. Only the errors of locale messages have it.
-- `(en)`, without a key, is for a text that is not in your locale messages: the argument of `rt`, a default message of `t`, a key that is used as the message with [fallback interpolation](../essentials/fallback#fallback-interpolation), or a text that a `missing` handler returns. The error does not show the text, or a key and a locale that your locale messages do not have, since they can have data of your users.
+- If an error of a message does not have them, the text is not in your locale messages. It can be the argument of `rt`, a default message of `t`, a key that is used as the message with [fallback interpolation](../essentials/fallback#fallback-interpolation), or a text that a `missing` handler returns. The error does not show the text and its key, since they can have data of your users.
 
 In development, the errors have a text, and the errors of locale messages also show the position in the message.
 

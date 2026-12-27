@@ -12,6 +12,7 @@ import {
   resolveStatic,
   resolveType
 } from './ast'
+import { describeError } from './errors'
 import { format as formatMessage } from './format'
 import { StaticMessageSymbol } from './symbols'
 
@@ -22,7 +23,10 @@ import type {
   MessageNode,
   ResourceNode
 } from '@intlify/message-compiler'
-import type { MessageCompilerContext } from './context'
+import type {
+  InternalMessageCompilerContext,
+  MessageCompilerContext
+} from './context'
 import type { MessageFunction, MessageFunctions } from './runtime'
 import type { StaticMessage } from './symbols'
 
@@ -78,16 +82,21 @@ function markStaticMessage<Message>(
 
 function baseCompile(
   message: string,
-  options: CompileOptions = {}
+  options: CompileOptions & Partial<InternalMessageCompilerContext> = {}
 ): CompilerResult & { detectError: boolean } {
   // error detecting on compile
   let detectError = false
-  // the second argument tells `translate()` that the error is not of a custom message compiler
-  const onError: (err: CompileError, own: true) => void =
-    options.onError || defaultOnError
+  const onError = options.onError || defaultOnError
   options.onError = (err: CompileError): void => {
     detectError = true
-    onError(err, true)
+    // name the key only if the messages have it. Another text, such as a default message, is not in the messages,
+    // and its key can have data of users, such as an email address
+    onError(
+      describeError(
+        err,
+        options.__found && `${options.__found}: ${options.key}`
+      )
+    )
   }
 
   // compile with mesasge-compiler
