@@ -38,13 +38,7 @@
   "exports": {
     ".": {
       "types": "./dist/devtools-types.d.ts",
-      "node": {
-        "import": {
-          "development": "./dist/devtools-types.js",
-          "default": "./dist/devtools-types.js"
-        }
-      },
-      "import": "./dist/devtools-types.js"
+      "default": "./dist/devtools-types.js"
     },
     "./dist/*": "./dist/*",
     "./package.json": "./package.json"

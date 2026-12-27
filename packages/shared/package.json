@@ -38,14 +38,7 @@
   "exports": {
     ".": {
       "types": "./dist/shared.d.ts",
-      "node": {
-        "import": {
-          "development": "./dist/shared.js",
-          "default": "./dist/shared.js"
-        }
-      },
-      "import": "./dist/shared.js",
-      "browser": "./dist/shared.esm-browser.js"
+      "default": "./dist/shared.js"
     },
     "./dist/*": "./dist/*",
     "./package.json": "./package.json"

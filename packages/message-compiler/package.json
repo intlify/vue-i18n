@@ -41,15 +41,8 @@
   "exports": {
     ".": {
       "types": "./dist/message-compiler.d.ts",
-      "node": {
-        "import": {
-          "production": "./dist/message-compiler.node.js",
-          "development": "./dist/message-compiler.node.js",
-          "default": "./dist/message-compiler.node.js"
-        }
-      },
-      "import": "./dist/message-compiler.js",
-      "browser": "./dist/message-compiler.esm-browser.js"
+      "node": "./dist/message-compiler.node.js",
+      "default": "./dist/message-compiler.js"
     },
     "./dist/*": "./dist/*",
     "./package.json": "./package.json"
