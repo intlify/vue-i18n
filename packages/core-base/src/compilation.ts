@@ -71,10 +71,11 @@ function baseCompile(
 ): CompilerResult & { detectError: boolean } {
   // error detecting on compile
   let detectError = false
-  const onError = options.onError || defaultOnError
+  // the second argument tells `translate()` that the error is not of a custom message compiler
+  const onError: (err: CompileError, own: true) => void = options.onError || defaultOnError
   options.onError = (err: CompileError): void => {
     detectError = true
-    onError(err)
+    onError(err, true)
   }
 
   // parse source codes

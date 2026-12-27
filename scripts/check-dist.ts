@@ -647,26 +647,14 @@ const ERROR_CALLS: [call: string, development: string, production: string][] = [
   [`t('mail')`, BROKEN_MESSAGE, 'SyntaxError: #10 (en: mail)'],
   // the linked message is in the fallback locale
   [`t('link')`, BROKEN_MESSAGE, 'SyntaxError: #10 (ja: linked)'],
-  // the text of the message is not in the error
+  // the text of the message is not in the error, and also not a key that can be a text
   [`t('missing', 'a@b.com')`, BROKEN_MESSAGE, 'SyntaxError: #10 (en: missing)'],
   [`t('a@b.com', {}, { default: true })`, BROKEN_MESSAGE, 'SyntaxError: #10 (en)'],
   [`rt('a@b.com')`, BROKEN_MESSAGE, 'SyntaxError: #10 (en)'],
-  // the errors of a custom message compiler stay as they are, even if they are almost like ours
-  [
-    `custom(new TypeError('10'), { code: 10, domain: 'parser' })`,
-    'SyntaxError: Message compilation error: 10',
-    'TypeError: 10'
-  ],
-  [
-    `custom(new SyntaxError('10'), { code: 10 })`,
-    'SyntaxError: Message compilation error: 10',
-    'SyntaxError: 10'
-  ],
-  [
-    `custom(new SyntaxError('text'), { code: 10, domain: 'parser' })`,
-    'SyntaxError: Message compilation error: text',
-    'SyntaxError: text'
-  ]
+  [`handled.t('a@b.com')`, BROKEN_MESSAGE, 'SyntaxError: #10 (en)'],
+  [`handled.t('value', ['a@b.com'])`, BROKEN_MESSAGE, 'SyntaxError: #10 (en)'],
+  // an error of a custom message compiler stays as it is, even if it looks the same as ours
+  [`custom.t('mail')`, 'SyntaxError: Message compilation error: 10', 'SyntaxError: 10']
 ]
 
 function errorModule(specifier: string, calls: string[]): string {
@@ -678,14 +666,18 @@ const options = {
   fallbackLocale: 'ja',
   missingWarn: false,
   fallbackWarn: false,
-  messages: { en: { mail: 'a@b.com', link: '@:linked' }, ja: { linked: 'a@b.com' } }
+  messages: {
+    en: { mail: 'a@b.com', link: '@:linked', value: '@:{0}' },
+    ja: { linked: 'a@b.com' }
+  }
 }
 const { t, rt } = createI18n(options).global
-const custom = (error, props) =>
-  createI18n({
-    ...options,
-    messageCompiler: (message, { onError }) => onError(Object.assign(error, props))
-  }).global.t('mail')
+const handled = createI18n({ ...options, missing: (locale, key) => '?' + key }).global
+const error = Object.assign(new SyntaxError('10'), { code: 10, domain: 'parser' })
+const custom = createI18n({
+  ...options,
+  messageCompiler: (message, { onError }) => onError(error)
+}).global
 
 const errors = [${calls.map(call => `() => ${call}`).join(', ')}].map(run => {
   try {
