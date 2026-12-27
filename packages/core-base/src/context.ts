@@ -22,6 +22,7 @@ import { CoreWarnCodes, getWarnMessage } from './warnings'
 import type { VueDevToolsEmitter } from '@intlify/devtools-types'
 import type { CompileOptions, ResourceNode } from '@intlify/message-compiler'
 import type { LocaleFallbacker } from './fallbacker'
+import type { FormatterCache } from './formatter'
 import type { MessageResolver, Path } from './resolver'
 import type {
   CoreMissingType,
@@ -303,8 +304,8 @@ export type CoreContext<
   }
 
 export interface CoreInternalContext {
-  __datetimeFormatters: Map<string, Intl.DateTimeFormat>
-  __numberFormatters: Map<string, Intl.NumberFormat>
+  __datetimeFormatters: FormatterCache<Intl.DateTimeFormat>
+  __numberFormatters: FormatterCache<Intl.NumberFormat>
   /** locale chains for a primitive `fallbackLocale`; bounded by the locale count */
   __localeChainCache?: Map<Locale | false | undefined, Map<Locale, Locale[]>>
   /** locale chains for an object / array `fallbackLocale`; released with the fallback */
@@ -535,8 +536,8 @@ export function createCoreContext<Message = string>(options: any = {}): any {
   if (!__LITE__) {
     ;(context as any).datetimeFormats = datetimeFormats
     ;(context as any).numberFormats = numberFormats
-    ;(context as any).__datetimeFormatters = new Map<string, Intl.DateTimeFormat>()
-    ;(context as any).__numberFormatters = new Map<string, Intl.NumberFormat>()
+    ;(context as any).__datetimeFormatters = new Map()
+    ;(context as any).__numberFormatters = new Map()
   }
 
   return context
