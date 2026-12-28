@@ -536,12 +536,22 @@ function checkTypeOnlyValues(
 // which `scripts/petite-types.ts` removes
 function checkComposerMembers(target: string, program: ts.Program): string[] {
   const checker = program.getTypeChecker()
-  const declaration = path.resolve(packagesDir, target, `dist/${target}.d.ts`)
-  const moduleSymbol = checker.getSymbolAtLocation(program.getSourceFile(declaration)!)!
-  const i18n = checker.getExportsOfModule(moduleSymbol).find(({ name }) => name === 'I18n')!
-  const i18nType = checker.getDeclaredTypeOfSymbol(checker.getAliasedSymbol(i18n))
-  const composerType = checker.getTypeOfSymbol(i18nType.getProperty('global')!)
-  const typed = composerType.getProperties().map(({ name }) => name)
+  const source = program.getSourceFile(path.resolve(packagesDir, target, `dist/${target}.d.ts`))
+  const moduleSymbol = source && checker.getSymbolAtLocation(source)
+  const exports = moduleSymbol ? checker.getExportsOfModule(moduleSymbol) : []
+  const i18n = exports.find(({ name }) => name === 'I18n')
+  const i18nType = i18n && checker.getDeclaredTypeOfSymbol(checker.getAliasedSymbol(i18n))
+  const composer = i18nType?.getProperty('global')
+  // the other errors of the declarations have the reason
+  if (!composer) {
+    return [
+      `packages/${target}/dist/${target}.d.ts: the type of \`i18n.global\` cannot be resolved`
+    ]
+  }
+  const typed = checker
+    .getTypeOfSymbol(composer)
+    .getProperties()
+    .map(({ name }) => name)
 
   const { status, stdout, stderr } = spawnSync(
     process.execPath,
