@@ -853,7 +853,7 @@ appB.use(i18nB)
 
 ### What changed
 
-`@intlify/core-base` and `@intlify/core` export `CoreErrorCodes` and `CompileErrorCodes` only as types. If you import them as values, TypeScript, your bundler or Node.js reports an error.
+`@intlify/core-base` and `@intlify/core` export `CoreErrorCodes` and `CompileErrorCodes` only as types. If you import them as values, TypeScript, Node.js and most bundlers report an error.
 
 ### Migration
 

@@ -62,6 +62,7 @@ const DECLARATION_RESOLUTIONS: [name: string, options: ts.CompilerOptions][] = [
 // the values that are exported as types only on purpose
 const TYPE_ONLY_VALUES: Record<string, string[]> = {
   // the codes of the errors. The runtime-only builds would have all of them only to export them
+  core: ['CompileErrorCodes', 'CoreErrorCodes'],
   'core-base': ['CompileErrorCodes', 'CoreErrorCodes']
 }
 
@@ -491,27 +492,20 @@ function checkTypeOnlyValues(
   declarations: string[]
 ): string[] {
   const checker = program.getTypeChecker()
-  const isValue = (specifier: ts.ExportSpecifier): boolean => {
-    let symbol = checker.getExportSpecifierLocalTargetSymbol(specifier)
-    if (symbol && symbol.flags & ts.SymbolFlags.Alias) {
-      symbol = checker.getAliasedSymbol(symbol)
-    }
-    return !!symbol && (symbol.flags & ts.SymbolFlags.Value) !== 0
-  }
-
   const names = new Set<string>()
   for (const declaration of declarations) {
-    for (const statement of program.getSourceFile(declaration)!.statements) {
-      if (
-        ts.isExportDeclaration(statement) &&
-        statement.exportClause &&
-        ts.isNamedExports(statement.exportClause)
-      ) {
-        for (const specifier of statement.exportClause.elements) {
-          if ((statement.isTypeOnly || specifier.isTypeOnly) && isValue(specifier)) {
-            names.add(specifier.name.text)
-          }
-        }
+    const moduleSymbol = checker.getSymbolAtLocation(program.getSourceFile(declaration)!)
+    if (!moduleSymbol) {
+      continue
+    }
+    // the type of the module has only the exports that can be used as values. This does not depend on
+    // how they are exported, such as `export type *`, or `import type` and `export`
+    const moduleType = checker.getTypeOfSymbol(moduleSymbol)
+    for (const symbol of checker.getExportsOfModule(moduleSymbol)) {
+      const { flags } =
+        symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol
+      if (flags & ts.SymbolFlags.Value && !checker.getPropertyOfType(moduleType, symbol.name)) {
+        names.add(symbol.name)
       }
     }
   }
