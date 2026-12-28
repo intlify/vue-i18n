@@ -4,6 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 import { dts } from 'rolldown-plugin-dts'
+import { omitFullMembers } from './petite-types'
 import { generateVueInjectionModuleAugmentation } from './vue-injection-types'
 
 import type { RolldownOptions, Plugin } from 'rolldown'
@@ -34,20 +35,26 @@ export async function createDtsConfig(targets: string[]): Promise<Record<string,
   const packages = await fs.readdir(path.resolve(__dirname, '../temp/packages'))
   const targetPackages = targets ? packages.filter(pkg => targets.includes(pkg)) : packages
 
-  return targetPackages.reduce(
-    (acc, pkg) => {
-      const key = `packages/${pkg}/dist/${pkg}.d.ts`
+  const entries = targetPackages.map(pkg => ({ pkg, input: 'index', output: pkg }))
+  if (targetPackages.includes('vue-i18n-core')) {
+    // `@intlify/vue-i18n-core/petite`
+    entries.push({ pkg: 'vue-i18n-core', input: 'petite', output: 'petite-vue-i18n-core' })
+  }
+
+  return entries.reduce(
+    (acc, { pkg, input, output }) => {
+      const key = `packages/${pkg}/dist/${output}.d.ts`
       acc[key] = {
-        input: path.resolve(__dirname, `../temp/packages/${pkg}/src/index.d.ts`),
+        input: path.resolve(__dirname, `../temp/packages/${pkg}/src/${input}.d.ts`),
         output: {
-          file: path.resolve(__dirname, `../packages/${pkg}/dist/${pkg}.d.ts`),
+          file: path.resolve(__dirname, `../packages/${pkg}/dist/${output}.d.ts`),
           format: 'es'
         },
         external: resolveExternal(pkg),
         plugins: [
+          ...(input === 'petite' ? [petiteComposer()] : []),
           dts(),
-          ...(pkg === 'vue-i18n' || pkg === 'petite-vue-i18n' ? [appendTypes(pkg)] : []),
-          ...(pkg === 'vue-i18n-core' ? [copyDts()] : [])
+          ...(pkg === 'vue-i18n' || pkg === 'petite-vue-i18n' ? [appendTypes(pkg)] : [])
         ],
         onwarn(warning, warn) {
           if (warning.code === 'UNRESOLVED_IMPORT' && !warning.exporter?.startsWith('.')) {
@@ -95,16 +102,13 @@ function extractAppendedTypes(source: string, filename: string): string {
   return source.slice(markerIndex + appendTypesMarker.length)
 }
 
-function copyDts(): Plugin {
+function petiteComposer(): Plugin {
   return {
-    name: 'copy-dts',
-    async writeBundle(_, output) {
-      const s = output['vue-i18n-core.d.ts'] as { code: string }
-      const petiteDts = path.resolve(
-        __dirname,
-        `../packages/vue-i18n-core/dist/petite-vue-i18n-core.d.ts`
-      )
-      await fs.writeFile(petiteDts, s.code, 'utf8')
+    name: 'petite-composer',
+    transform(code, id) {
+      if (path.basename(id) === 'composer.d.ts') {
+        return omitFullMembers(code)
+      }
     }
   }
 }
