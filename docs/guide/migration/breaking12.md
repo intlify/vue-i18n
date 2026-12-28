@@ -847,6 +847,33 @@ const i18nB = createI18n({
 appB.use(i18nB)
 ```
 
+## `CoreErrorCodes` and `CompileErrorCodes` of `@intlify/core-base` are only types
+
+**Reason**: They are the numbers of the errors. As values, they would add the numbers of all compile errors to the builds without the message compiler.
+
+### What changed
+
+`@intlify/core-base` and `@intlify/core` export `CoreErrorCodes` and `CompileErrorCodes` only as types. If you import them as values, TypeScript, Node.js and most bundlers report an error.
+
+### Migration
+
+- Compare the `code` of the error with its number. [Error Reference](../extra/errors) lists the numbers of v11 and v12, which are not always the same.
+- `@intlify/message-compiler` still exports `CompileErrorCodes` as a value.
+
+```diff
+- import { CoreErrorCodes, datetime } from '@intlify/core-base'
++ import { datetime } from '@intlify/core-base'
+
+  try {
+    datetime(context, value)
+  } catch (error) {
+-   if (error.code === CoreErrorCodes.INVALID_ISO_DATE_ARGUMENT) {
++   if (error.code === 19) {
+      // `value` is not an ISO date string
+    }
+  }
+```
+
 ## `messages`, `datetimeFormats` and `numberFormats` are no longer written into
 
 **Reason**: Vue I18n used the `messages`, `datetimeFormats` and `numberFormats` objects passed to `createI18n()` and `useI18n()` as its own state, and wrote into them. If several i18n instances got the same object, for example a module-level object passed to `createI18n()` on every server-side request, a change made through one instance appeared in all the others, including later requests from other users.

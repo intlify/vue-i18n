@@ -35,7 +35,18 @@ export type {
   RemovedIndexResources,
   TranslateOptions
 } from '@intlify/core-base'
-export { createI18n, I18nInjectionKey, useI18n, VERSION } from '@intlify/vue-i18n-core'
+export {
+  createI18n,
+  DatetimeFormat,
+  I18nD,
+  I18nInjectionKey,
+  I18nN,
+  I18nT,
+  NumberFormat,
+  Translation,
+  useI18n,
+  VERSION
+} from '@intlify/vue-i18n-core'
 export type {
   BaseFormatProps,
   ComponentI18nScope,
@@ -50,7 +61,6 @@ export type {
   ComposerTranslation,
   CustomBlock,
   CustomBlocks,
-  DatetimeFormat,
   DatetimeFormatProps,
   DefaultDateTimeFormatSchema,
   DefaultLocaleMessageSchema,
@@ -63,16 +73,11 @@ export type {
   FormattableProps,
   I18n,
   I18nAdditionalOptions,
-  I18nD,
-  I18nN,
   I18nOptions,
   I18nPluginOptions,
   I18nScope,
-  I18nT,
   MissingHandler,
-  NumberFormat,
   NumberFormatProps,
-  Translation,
   TranslationProps,
   UseI18nOptions,
   VueMessageType

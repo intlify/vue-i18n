@@ -4,6 +4,7 @@ if (__ESM_BUNDLER__ && !__TEST__) {
   initFeatureFlags()
 }
 
+export { registerLocaleFallbacker, registerMessageResolver } from '@intlify/core-base'
 export type {
   CompileError,
   DateTimeOptions,
@@ -32,8 +33,6 @@ export type {
   PathValue,
   PluralizationRule,
   PostTranslationHandler,
-  registerLocaleFallbacker,
-  registerMessageResolver,
   RemovedIndexResources,
   TranslateOptions
 } from '@intlify/core-base'
