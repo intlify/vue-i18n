@@ -30,6 +30,7 @@ import { gzip as _gzip } from 'node:zlib'
 import pc from 'picocolors'
 import { rimrafSync } from 'rimraf'
 import { rolldown } from 'rolldown'
+import { toPetiteTypes } from './petite-types'
 import { createConfigsForPackage } from './rolldown'
 import {
   targets as allTargets,
@@ -240,6 +241,11 @@ async function main() {
             )
           )
           await fs.writeFile(dtsPath, existing + '\n' + toAdd.join('\n'))
+        }
+        if (target === 'petite-vue-i18n') {
+          const dtsPath = path.resolve(pkgDir, pkg.types)
+          const types = await fs.readFile(dtsPath, 'utf-8')
+          await fs.writeFile(dtsPath, toPetiteTypes(types))
         }
         console.log(pc.bold(pc.green(`API Extractor completed successfully.`)))
       } else {
