@@ -25,7 +25,8 @@ import type {
   MessageContext,
   MessageFunctionReturn,
   MessageProcessor,
-  MessageType
+  MessageType,
+  PluralizationRule
 } from '../src/runtime'
 import type { PickupKeys } from '../src/types/utils'
 import type { VNode } from './helper'
@@ -832,6 +833,20 @@ describe('Intl.PluralRules based default plural', () => {
     expect(translate(ctx, 'apple', 0)).toEqual('no apples')
     expect(translate(ctx, 'apple', 1)).toEqual('one apple')
     expect(translate(ctx, 'apple', 10)).toEqual('10 apples')
+    for (const count of [0.5, 1.5, -0.5, -1.5, 2.5]) {
+      expect(translate(ctx, 'apple', count)).toEqual(`${count} apples`)
+    }
+    expect(translate(ctx, 'apple', { count: 1.5 })).toEqual('1.5 apples')
+  })
+
+  test('pluralDefault selects the plural form for NaN', () => {
+    const rule: PluralizationRule = (_choice, length, orgRule) => orgRule!(NaN, length)
+    const ctx = context({
+      locale: 'en',
+      pluralRules: { en: rule },
+      messages: { en: { apple: 'no apples | one apple | many apples' } }
+    })
+    expect(translate(ctx, 'apple', 1)).toEqual('many apples')
   })
 
   test('Russian 4 cases - auto plural via Intl.PluralRules without custom pluralRules', () => {
@@ -892,6 +907,7 @@ describe('Intl.PluralRules based default plural', () => {
       messages: {
         pt_BR: {
           apple: 'no apples | one apple | {count} apples',
+          hours: 'no hours | one hour | {n} hours',
           car: 'car | cars'
         }
       }
@@ -899,6 +915,7 @@ describe('Intl.PluralRules based default plural', () => {
     expect(translate(ctx, 'apple', 0)).toEqual('no apples')
     expect(translate(ctx, 'apple', 1)).toEqual('one apple')
     expect(translate(ctx, 'apple', 2)).toEqual('2 apples')
+    expect(translate(ctx, 'hours', { n: 0.5 })).toEqual('0.5 hours')
     expect(translate(ctx, 'car', 1)).toEqual('car')
     expect(translate(ctx, 'car', 2)).toEqual('cars')
     expect(translate(ctx, 'a | b | c', 2, { resolvedMessage: true })).toEqual('c')
