@@ -175,7 +175,7 @@ export interface DefineLocaleMessage extends LocaleMessage<VueMessageType> {}
  *   export interface DefineDateTimeFormat {
  *     short: {
  *       hour: 'numeric'
- *       timezone: string
+ *       timeZone: string
  *     }
  *   }
  * }
