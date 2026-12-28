@@ -261,8 +261,7 @@ VueI18n は以下のインターフェースを提供します：
 /**
  * いくつかのインターフェースをインポートする必要があります
  */
-
-
+import { DefineLocaleMessage, DefineDateTimeFormat, DefineNumberFormat } from 'vue-i18n'
 
 declare module 'vue-i18n' {
   // ロケールメッセージスキーマを定義
@@ -281,7 +280,7 @@ declare module 'vue-i18n' {
       minute: 'numeric'
       second: 'numeric'
       timeZoneName: 'short'
-      timezone: string
+      timeZone: string
     }
   }
 
@@ -328,7 +327,7 @@ const options: I18nOptions = {
         minute: 'numeric',
         second: 'numeric',
         timeZoneName: 'short',
-        timezone: 'Asia/Tokyo'
+        timeZone: 'Asia/Tokyo'
       }
     }
   },
@@ -347,13 +346,10 @@ const options: I18nOptions = {
  * グローバル型定義を持つ i18n リソースで vue-i18n を設定します。
  * `*.d.ts` で i18n リソーススキーマを定義すると、これらは typeScript でチェックされます。
  */
-const i18n = createI18n<false, typeof options>(options)
+const i18n = createI18n<typeof options>(options)
 ```
 
-上記の `createI18n` の最初の型パラメータは、リソースのスキーマである型を指定しません。上記は、`createI18n` によって作成された i18n インスタンスの `global` プロパティの型ヒントを指定しているだけです。
-（`false` の場合、型は Composition API の `Composer` インスタンスであり、`true` の場合、型は Legacy API の `VueI18n` インスタンスです）
-
-`createI18n` の 2 番目の型パラメータは、オプションの型ヒントを指定します。
+上記の `createI18n` の型パラメータは、リソースのスキーマである型を指定しません。オプションの型ヒントを指定するもので、i18n インスタンスの `global` プロパティはそこから型付けされます。
 
 Vue コンポーネントが `useI18n` を使用する場合、以下のようになります：
 
