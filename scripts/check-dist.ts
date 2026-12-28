@@ -9,6 +9,8 @@
 // - the type declarations have no type errors with `skipLibCheck: false`
 // - the type declarations do not export values as types only, such as `export type { I18nT }`,
 //   except the ones in `TYPE_ONLY_VALUES`
+// - `i18n.global` of vue-i18n and petite-vue-i18n has the same members in the type declarations as
+//   on Node.js
 // - the Node.js builds and the bundler builds of vue-i18n and petite-vue-i18n render on Node.js
 //   without bundlers, in development and production
 // - the production builds (`*.prod.js`) are minified without whitespace, and have no HMR hook of
@@ -65,6 +67,9 @@ const TYPE_ONLY_VALUES: Record<string, string[]> = {
   core: ['CompileErrorCodes', 'CoreErrorCodes'],
   'core-base': ['CompileErrorCodes', 'CoreErrorCodes']
 }
+
+// the packages that have `createI18n()`
+const I18N_TARGETS = ['vue-i18n', 'petite-vue-i18n']
 
 // the Node.js builds of these packages replace `__DEV__` with `false`
 // (see `resolveDefine()` in `scripts/rolldown.ts`)
@@ -527,6 +532,60 @@ function checkTypeOnlyValues(
   return errors
 }
 
+// the declarations of petite-vue-i18n are the ones of vue-i18n without some members of the composer,
+// which `scripts/petite-types.ts` removes
+function checkComposerMembers(target: string, program: ts.Program): string[] {
+  const checker = program.getTypeChecker()
+  const source = program.getSourceFile(path.resolve(packagesDir, target, `dist/${target}.d.ts`))
+  const moduleSymbol = source && checker.getSymbolAtLocation(source)
+  const exports = moduleSymbol ? checker.getExportsOfModule(moduleSymbol) : []
+  const i18n = exports.find(({ name }) => name === 'I18n')
+  const i18nType = i18n && checker.getDeclaredTypeOfSymbol(checker.getAliasedSymbol(i18n))
+  const composer = i18nType?.getProperty('global')
+  // the other errors of the declarations have the reason
+  if (!composer) {
+    return [
+      `packages/${target}/dist/${target}.d.ts: the type of \`i18n.global\` cannot be resolved`
+    ]
+  }
+  const typed = checker
+    .getTypeOfSymbol(composer)
+    .getProperties()
+    .map(({ name }) => name)
+
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '--eval',
+      `import { createI18n } from '${target}'\n` +
+        `console.log(Object.keys(createI18n({ locale: 'en' }).global).join())`
+    ],
+    { cwd: path.resolve(packagesDir, target), encoding: 'utf8' }
+  )
+  if (status !== 0) {
+    return [
+      `packages/${target}: the members of \`i18n.global\` cannot be checked\n${stderr.trim()}`
+    ]
+  }
+  const members = stdout.trim().split(',')
+
+  const errors: string[] = []
+  const missing = typed.filter(name => !members.includes(name))
+  if (missing.length) {
+    errors.push(
+      `packages/${target}: \`i18n.global\` does not have these members of its type: ${missing.join(', ')}`
+    )
+  }
+  const untyped = members.filter(name => !typed.includes(name))
+  if (untyped.length) {
+    errors.push(
+      `packages/${target}: the type of \`i18n.global\` does not have its members: ${untyped.join(', ')}`
+    )
+  }
+  return errors
+}
+
 function checkDeclarationTypes(target: string): string[] {
   const pkgDir = path.resolve(packagesDir, target)
   const declarations = [...packedFiles(pkgDir)]
@@ -557,9 +616,12 @@ function checkDeclarationTypes(target: string): string[] {
     for (const diagnostic of diagnostics) {
       errors.push(`${name}: ${ts.formatDiagnostic(diagnostic, diagnosticHost).trimEnd()}`)
     }
-    // the exports do not depend on the module resolution
+    // the exports and their members do not depend on the module resolution
     if (name === 'bundler') {
       errors.push(...checkTypeOnlyValues(target, program, declarations))
+      if (I18N_TARGETS.includes(target)) {
+        errors.push(...checkComposerMembers(target, program))
+      }
     }
   }
   return errors
@@ -864,6 +926,7 @@ async function main() {
       `${declarationCount} type declarations import only their dependencies, ` +
       `have no reference directives, hide no values behind \`export type\` ` +
       `and have no type errors with \`skipLibCheck: false\`, ` +
+      `\`i18n.global\` has the members of its type in ${I18N_TARGETS.length} packages, ` +
       `${productionCount} production builds are minified without whitespace and have no HMR hook, ` +
       `${statementCount} builds join no statements to the lines before them, ` +
       `${runtimeCount} runtime production builds have no error codes of the message compiler, ` +
