@@ -25,7 +25,7 @@ declare module 'vue-i18n' {
       minute: 'numeric'
       second: 'numeric'
       timeZoneName: 'short'
-      timezone: string
+      timeZone: string
     }
   }
 
