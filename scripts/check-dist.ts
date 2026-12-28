@@ -3,6 +3,8 @@
 //
 // - the production builds (`*.prod.js` and `*.prod.cjs`) have no HMR hook of development
 //   (`__VUE_I18N_HMR_RUNTIME__`)
+// - `i18n.global` of vue-i18n and petite-vue-i18n has the same members in the type declarations as
+//   on Node.js
 // - the errors of vue-i18n and petite-vue-i18n have a text in development, and a link to the
 //   page that explains them in production
 //
@@ -11,6 +13,7 @@ import { spawnSync } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import pc from 'picocolors'
+import ts from 'typescript'
 import { targets as allTargets, checkSizeDistFiles } from './utils'
 
 const packagesDir = path.resolve(process.cwd(), 'packages')
@@ -25,6 +28,78 @@ function hasHmrRuntime(target: string, file: string): Promise<boolean> {
   return fs
     .readFile(path.resolve(packagesDir, target, 'dist', file), 'utf8')
     .then(source => source.includes(HMR_RUNTIME_KEY))
+}
+
+// the packages that have `createI18n()`
+const I18N_TARGETS = ['vue-i18n', 'petite-vue-i18n']
+
+// the members of `i18n.global` in the type declarations
+function typedMembers(target: string): string[] | undefined {
+  const declaration = path.resolve(packagesDir, target, `dist/${target}.d.ts`)
+  const program = ts.createProgram([declaration], {
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    types: []
+  })
+  const checker = program.getTypeChecker()
+  const source = program.getSourceFile(declaration)
+  const moduleSymbol = source && checker.getSymbolAtLocation(source)
+  const symbols = moduleSymbol ? checker.getExportsOfModule(moduleSymbol) : []
+  const typeOf = (name: string): ts.Type | undefined => {
+    const symbol = symbols.find(symbol => symbol.name === name)
+    return symbol && checker.getDeclaredTypeOfSymbol(symbol)
+  }
+  const global = typeOf('I18n')?.getProperty('global')
+  const type =
+    target === 'petite-vue-i18n'
+      ? global && checker.getTypeOfSymbol(global)
+      : // the type of `global` depends on `legacy`. With `false`, it is the composer
+        typeOf('Composer')
+  return type?.getProperties().map(({ name }) => name)
+}
+
+// the declarations of petite-vue-i18n are the ones of vue-i18n-core without some members of the
+// composer, which `scripts/petite-types.ts` removes
+function checkComposerMembers(target: string): string[] {
+  const typed = typedMembers(target)
+  if (!typed) {
+    return [
+      `packages/${target}/dist/${target}.d.ts: the type of \`i18n.global\` cannot be resolved`
+    ]
+  }
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '--eval',
+      `import { createI18n } from '${target}'\n` +
+        `const i18n = createI18n({ legacy: false, locale: 'en' })\n` +
+        `console.log(Object.keys(i18n.global).join())`
+    ],
+    { cwd: path.resolve(packagesDir, target), encoding: 'utf8' }
+  )
+  if (status !== 0) {
+    return [
+      `packages/${target}: the members of \`i18n.global\` cannot be checked\n${stderr.trim()}`
+    ]
+  }
+  const members = stdout.trim().split(',')
+
+  const errors: string[] = []
+  const missing = typed.filter(name => !members.includes(name))
+  if (missing.length) {
+    errors.push(
+      `packages/${target}: \`i18n.global\` does not have these members of its type: ${missing.join(', ')}`
+    )
+  }
+  const untyped = members.filter(name => !typed.includes(name))
+  if (untyped.length) {
+    errors.push(
+      `packages/${target}: the type of \`i18n.global\` does not have its members: ${untyped.join(', ')}`
+    )
+  }
+  return errors
 }
 
 // the builds that Node.js loads, and the bundler builds that applications for browsers have
@@ -198,6 +273,8 @@ async function main(): Promise<void> {
     }
   }
 
+  errors.push(...I18N_TARGETS.flatMap(checkComposerMembers))
+
   const messages = await checkErrorMessages()
   errors.push(...messages.errors)
 
@@ -208,7 +285,8 @@ async function main(): Promise<void> {
     process.exit(1)
   }
   console.log(
-    `${pc.green('✔')} ${count} production builds have no HMR hook of development, and ${messages.count} errors ` +
+    `${pc.green('✔')} ${count} production builds have no HMR hook of development, ` +
+      `\`i18n.global\` has the members of its type in ${I18N_TARGETS.length} packages, and ${messages.count} errors ` +
       `have a text in development and a link to the docs in production`
   )
 }
