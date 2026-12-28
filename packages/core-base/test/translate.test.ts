@@ -34,7 +34,8 @@ import type {
   MessageContext,
   MessageFunctionReturn,
   MessageProcessor,
-  MessageType
+  MessageType,
+  PluralizationRule
 } from '../src/runtime'
 import type { PickupKeys } from '../src/types/utils'
 import type { VNode } from './helper'
@@ -128,6 +129,23 @@ describe('features', () => {
     expect(translate(ctx, 'apple', 1)).toEqual('one apple')
     expect(translate(ctx, 'apple', 10)).toEqual('10 apples')
     expect(translate(ctx, 'apple', { count: 20 }, 10)).toEqual('20 apples')
+  })
+
+  test('plural with fractional counts', () => {
+    const ctx = context({
+      locale: 'en',
+      messages: {
+        en: {
+          apple: 'no apples | one apple | {count} apples',
+          hours: 'no hours | one hour | {n} hours'
+        }
+      }
+    })
+    for (const count of [0.5, 1.5, -0.5, -1.5, 2.5]) {
+      expect(translate(ctx, 'apple', count)).toEqual(`${count} apples`)
+    }
+    expect(translate(ctx, 'apple', { count: 1.5 })).toEqual('1.5 apples')
+    expect(translate(ctx, 'hours', { n: 0.5 })).toEqual('0.5 hours')
   })
 
   test('plural does not write count and n into the named values', () => {
@@ -789,6 +807,17 @@ describe('context pluralRule option', () => {
     expect(translate(ctx, 'car', 4)).toEqual('4 машины')
     expect(translate(ctx, 'car', 12)).toEqual('12 машин')
     expect(translate(ctx, 'car', 21)).toEqual('21 машина')
+  })
+
+  test('pluralDefault selects the plural form for NaN', () => {
+    const rule: PluralizationRule = (_choice, length, orgRule) =>
+      orgRule!(NaN, length)
+    const ctx = context({
+      locale: 'en',
+      pluralRules: { en: rule },
+      messages: { en: { apple: 'no apples | one apple | many apples' } }
+    })
+    expect(translate(ctx, 'apple', 1)).toEqual('many apples')
   })
 })
 
