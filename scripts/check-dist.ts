@@ -34,7 +34,7 @@ function hasHmrRuntime(target: string, file: string): Promise<boolean> {
 const I18N_TARGETS = ['vue-i18n', 'petite-vue-i18n']
 
 // the members of `i18n.global` in the type declarations
-function typedMembers(target: string): string[] {
+function typedMembers(target: string): string[] | undefined {
   const declaration = path.resolve(packagesDir, target, `dist/${target}.d.ts`)
   const program = ts.createProgram([declaration], {
     target: ts.ScriptTarget.ES2022,
@@ -43,25 +43,31 @@ function typedMembers(target: string): string[] {
     types: []
   })
   const checker = program.getTypeChecker()
-  const symbols = checker.getExportsOfModule(
-    checker.getSymbolAtLocation(program.getSourceFile(declaration)!)!
-  )
-  const typeOf = (name: string): ts.Type =>
-    checker.getDeclaredTypeOfSymbol(
-      symbols.find(symbol => symbol.name === name)!
-    )
+  const source = program.getSourceFile(declaration)
+  const moduleSymbol = source && checker.getSymbolAtLocation(source)
+  const symbols = moduleSymbol ? checker.getExportsOfModule(moduleSymbol) : []
+  const typeOf = (name: string): ts.Type | undefined => {
+    const symbol = symbols.find(symbol => symbol.name === name)
+    return symbol && checker.getDeclaredTypeOfSymbol(symbol)
+  }
+  const global = typeOf('I18n')?.getProperty('global')
   const type =
     target === 'petite-vue-i18n'
-      ? checker.getTypeOfSymbol(typeOf('I18n').getProperty('global')!)
+      ? global && checker.getTypeOfSymbol(global)
       : // the type of `global` depends on `legacy`. With `false`, it is the composer
         typeOf('Composer')
-  return type.getProperties().map(({ name }) => name)
+  return type?.getProperties().map(({ name }) => name)
 }
 
 // the declarations of petite-vue-i18n are the ones of vue-i18n-core without some members of the
 // composer, which `scripts/petite-types.ts` removes
 function checkComposerMembers(target: string): string[] {
   const typed = typedMembers(target)
+  if (!typed) {
+    return [
+      `packages/${target}/dist/${target}.d.ts: the type of \`i18n.global\` cannot be resolved`
+    ]
+  }
   const { status, stdout, stderr } = spawnSync(
     process.execPath,
     [
