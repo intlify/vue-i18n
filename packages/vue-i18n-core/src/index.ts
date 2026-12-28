@@ -34,18 +34,13 @@ export type {
   SchemaParams,
   TranslateOptions
 } from '@intlify/core-base'
+export { DatetimeFormat, I18nD, I18nN, I18nT, NumberFormat, Translation } from './components'
 export type {
   BaseFormatProps,
   ComponentI18nScope,
-  DatetimeFormat,
   DatetimeFormatProps,
   FormattableProps,
-  I18nD,
-  I18nN,
-  I18nT,
-  NumberFormat,
   NumberFormatProps,
-  Translation,
   TranslationProps
 } from './components'
 export type {

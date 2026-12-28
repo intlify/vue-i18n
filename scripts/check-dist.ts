@@ -7,6 +7,8 @@
 // - the type declarations import only the packages in `dependencies` and `peerDependencies`,
 //   and have no `types` and `path` reference directives
 // - the type declarations have no type errors with `skipLibCheck: false`
+// - the type declarations do not export values as types only, such as `export type { I18nT }`,
+//   except the ones in `TYPE_ONLY_VALUES`
 // - the Node.js builds and the bundler builds of vue-i18n and petite-vue-i18n render on Node.js
 //   without bundlers, in development and production
 // - the production builds (`*.prod.js`) are minified without whitespace, and have no HMR hook of
@@ -56,6 +58,12 @@ const DECLARATION_RESOLUTIONS: [name: string, options: ts.CompilerOptions][] = [
   ['bundler', { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler }],
   ['node16', { module: ts.ModuleKind.Node16, moduleResolution: ts.ModuleResolutionKind.Node16 }]
 ]
+
+// the values that are exported as types only on purpose
+const TYPE_ONLY_VALUES: Record<string, string[]> = {
+  // the codes of the errors. The runtime-only builds would have all of them only to export them
+  'core-base': ['CompileErrorCodes', 'CoreErrorCodes']
+}
 
 // the Node.js builds of these packages replace `__DEV__` with `false`
 // (see `resolveDefine()` in `scripts/rolldown.ts`)
@@ -475,6 +483,56 @@ const diagnosticHost: ts.FormatDiagnosticsHost = {
   getNewLine: () => '\n'
 }
 
+// `export type { I18nT }` of a component takes `I18nT` out of the builds too,
+// so `import { I18nT } from 'vue-i18n'` fails in TypeScript, in bundlers and on Node.js
+function checkTypeOnlyValues(
+  target: string,
+  program: ts.Program,
+  declarations: string[]
+): string[] {
+  const checker = program.getTypeChecker()
+  const isValue = (specifier: ts.ExportSpecifier): boolean => {
+    let symbol = checker.getExportSpecifierLocalTargetSymbol(specifier)
+    if (symbol && symbol.flags & ts.SymbolFlags.Alias) {
+      symbol = checker.getAliasedSymbol(symbol)
+    }
+    return !!symbol && (symbol.flags & ts.SymbolFlags.Value) !== 0
+  }
+
+  const names = new Set<string>()
+  for (const declaration of declarations) {
+    for (const statement of program.getSourceFile(declaration)!.statements) {
+      if (
+        ts.isExportDeclaration(statement) &&
+        statement.exportClause &&
+        ts.isNamedExports(statement.exportClause)
+      ) {
+        for (const specifier of statement.exportClause.elements) {
+          if ((statement.isTypeOnly || specifier.isTypeOnly) && isValue(specifier)) {
+            names.add(specifier.name.text)
+          }
+        }
+      }
+    }
+  }
+
+  const expected = TYPE_ONLY_VALUES[target] ?? []
+  const hidden = [...names].filter(name => !expected.includes(name))
+  const missing = expected.filter(name => !names.has(name))
+  const errors: string[] = []
+  if (hidden.length) {
+    errors.push(
+      `packages/${target}: exports values as types only, so they cannot be imported: ${hidden.join(', ')}`
+    )
+  }
+  if (missing.length) {
+    errors.push(
+      `packages/${target}: does not export the values in \`TYPE_ONLY_VALUES\` as types only: ${missing.join(', ')}`
+    )
+  }
+  return errors
+}
+
 function checkDeclarationTypes(target: string): string[] {
   const pkgDir = path.resolve(packagesDir, target)
   const declarations = [...packedFiles(pkgDir)]
@@ -504,6 +562,10 @@ function checkDeclarationTypes(target: string): string[] {
     }
     for (const diagnostic of diagnostics) {
       errors.push(`${name}: ${ts.formatDiagnostic(diagnostic, diagnosticHost).trimEnd()}`)
+    }
+    // the exports do not depend on the module resolution
+    if (name === 'bundler') {
+      errors.push(...checkTypeOnlyValues(target, program, declarations))
     }
   }
   return errors
@@ -806,7 +868,8 @@ async function main() {
       `${requireCount} load with \`require()\` as with \`import\`, ` +
       `${buildCount} bundler and Node.js builds keep \`process.env.NODE_ENV\`, ` +
       `${declarationCount} type declarations import only their dependencies, ` +
-      `have no reference directives and have no type errors with \`skipLibCheck: false\`, ` +
+      `have no reference directives, hide no values behind \`export type\` ` +
+      `and have no type errors with \`skipLibCheck: false\`, ` +
       `${productionCount} production builds are minified without whitespace and have no HMR hook, ` +
       `${statementCount} builds join no statements to the lines before them, ` +
       `${runtimeCount} runtime production builds have no error codes of the message compiler, ` +
