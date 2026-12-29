@@ -1304,7 +1304,7 @@ describe('t', () => {
   })
 
   test('plural', () => {
-    const { t } = createComposer({
+    const { t, n } = createComposer({
       locale: 'en',
       messages: {
         en: { apple: 'no apples | one apple | {count} apples' }
@@ -1314,6 +1314,7 @@ describe('t', () => {
     expect(t('apple', 1)).toEqual('one apple')
     expect(t('apple', 10)).toEqual('10 apples')
     expect(t('apple', { count: 20 }, 10)).toEqual('20 apples')
+    expect(t('apple', { count: n(1000) }, 1000)).toEqual('1,000 apples')
   })
 
   test('plural with fractional counts', () => {
