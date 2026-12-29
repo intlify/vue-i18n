@@ -143,7 +143,7 @@ export default {
   `,
   i18n: {
     messages: { ... },
-    sharedMessages: commonMessages
+    sharedMessages: commonMessage
   }
 }
 ```
