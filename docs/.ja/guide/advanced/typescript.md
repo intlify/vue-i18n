@@ -285,7 +285,7 @@ declare module 'vue-i18n' {
       minute: 'numeric'
       second: 'numeric'
       timeZoneName: 'short'
-      timezone: string
+      timeZone: string
     }
   }
 
@@ -335,7 +335,7 @@ const i18n = createI18n<false>({
         minute: 'numeric',
         second: 'numeric',
         timeZoneName: 'short',
-        timezone: 'Asia/Tokyo'
+        timeZone: 'Asia/Tokyo'
       }
     }
   },
