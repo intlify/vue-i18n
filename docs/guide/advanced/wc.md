@@ -30,7 +30,7 @@ import { createI18n, I18nInjectionKey } from 'vue-i18n'
 /**
  * create an i18n instance to host for other web components
  */
-const i18n = createI18n<false>({
+const i18n = createI18n({
   locale: 'en',
   messages: {
     en: {
