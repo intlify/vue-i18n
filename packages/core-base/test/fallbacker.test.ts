@@ -258,6 +258,29 @@ describe('fallbackWithLocaleChain', () => {
     })
   })
 
+  describe('locales with "!"', () => {
+    test('skips duplicate locales', () => {
+      expect(fallbackWithLocaleChain(ctx, 'en-US!', 'en-US!')).toEqual(['en-US'])
+      expect(fallbackWithLocaleChain(ctx, ['en-US!', 'ja'], 'en-US')).toEqual(['en-US', 'en', 'ja'])
+    })
+
+    test('skips empty locales', () => {
+      expect(fallbackWithLocaleChain(ctx, '!', 'en')).toEqual(['en'])
+      expect(fallbackWithLocaleChain(ctx, 'en', '!')).toEqual(['en'])
+      expect(fallbackWithLocaleChain(ctx, false, '!')).toEqual([])
+    })
+
+    test('stops at a circular fallback', () => {
+      const fallback = { 'en-US': ['en-GB!'], 'en-GB': ['en-US!'], default: ['ja'] }
+      expect(fallbackWithLocaleChain(ctx, fallback, 'en-US')).toEqual(['en-US', 'en-GB', 'ja'])
+    })
+
+    test('continues after a self-reference', () => {
+      const fallback = { 'en-US': ['en-US!', 'fr'], default: ['ja'] }
+      expect(fallbackWithLocaleChain(ctx, fallback, 'en-US')).toEqual(['en-US', 'fr', 'ja'])
+    })
+  })
+
   describe('cache invalidation', () => {
     test('recomputes the chain when the fallback locale changes (#2562)', () => {
       expect(fallbackWithLocaleChain(ctx, 'en', 'ja')).toEqual(['ja', 'en'])
