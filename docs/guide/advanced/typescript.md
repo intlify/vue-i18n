@@ -207,7 +207,7 @@ export type NumberSchema = {
 Then, just import the defined schema and use it as a type parameter of `useI18n`, as in the following Vue component:
 
 ```vue
-<script lang="ts">
+<script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 
 // import resource schema for global scope
