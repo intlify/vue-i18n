@@ -30,7 +30,7 @@ import { createI18n, I18nInjectionKey } from 'vue-i18n'
 /**
  * 创建一个 i18n 实例以供其他 Web Components 托管
  */
-const i18n = createI18n<false>({
+const i18n = createI18n({
   locale: 'en',
   messages: {
     en: {
