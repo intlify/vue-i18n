@@ -27,7 +27,7 @@ const i18n = createI18n({
         minute: 'numeric',
         second: 'numeric',
         timeZoneName: 'short',
-        timezone: 'Asia/Tokyo'
+        timeZone: 'Asia/Tokyo'
       }
     }
   },

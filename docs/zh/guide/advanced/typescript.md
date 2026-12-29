@@ -261,8 +261,7 @@ VueI18n 提供以下接口：
 /**
  * 你需要导入一些接口
  */
-
-
+import { DefineLocaleMessage, DefineDateTimeFormat, DefineNumberFormat } from 'vue-i18n'
 
 declare module 'vue-i18n' {
   // 定义语言环境消息架构
@@ -281,7 +280,7 @@ declare module 'vue-i18n' {
       minute: 'numeric'
       second: 'numeric'
       timeZoneName: 'short'
-      timezone: string
+      timeZone: string
     }
   }
 
@@ -328,7 +327,7 @@ const options: I18nOptions = {
         minute: 'numeric',
         second: 'numeric',
         timeZoneName: 'short',
-        timezone: 'Asia/Tokyo'
+        timeZone: 'Asia/Tokyo'
       }
     }
   },
@@ -347,13 +346,10 @@ const options: I18nOptions = {
  * 使用具有全局类型定义的 i18n 资源设置 vue-i18n。
  * 如果你在 `*.d.ts` 中定义了 i18n 资源架构，这些将通过 typeScript 进行检查。
  */
-const i18n = createI18n<false, typeof options>(options)
+const i18n = createI18n<typeof options>(options)
 ```
 
-上面 `createI18n` 的第一个类型参数不指定作为资源架构的类型。上面只是为 `createI18n` 创建的 i18n 实例的 `global` 属性指定类型提示。
-（如果为 `false`，则类型为组合式 API 的 `Composer` 实例，如果为 `true`，则类型为传统 API 的 `VueI18n` 实例）
-
-`createI18n` 的第二个类型参数指定选项的类型提示。
+上面 `createI18n` 的类型参数不指定资源架构的类型。它指定选项的类型提示，i18n 实例的 `global` 属性根据该选项进行类型推断。
 
 在 Vue 组件使用 `useI18n` 的情况下，它看起来像这样：
 

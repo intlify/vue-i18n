@@ -261,8 +261,7 @@ The following is an example of a global schema defined in `d.ts`:
 /**
  * you need to import the some interfaces
  */
-
-
+import { DefineLocaleMessage, DefineDateTimeFormat, DefineNumberFormat } from 'vue-i18n'
 
 declare module 'vue-i18n' {
   // define the locale messages schema
@@ -281,7 +280,7 @@ declare module 'vue-i18n' {
       minute: 'numeric'
       second: 'numeric'
       timeZoneName: 'short'
-      timezone: string
+      timeZone: string
     }
   }
 
@@ -328,7 +327,7 @@ const options: I18nOptions = {
         minute: 'numeric',
         second: 'numeric',
         timeZoneName: 'short',
-        timezone: 'Asia/Tokyo'
+        timeZone: 'Asia/Tokyo'
       }
     }
   },
@@ -347,13 +346,10 @@ const options: I18nOptions = {
  * setup vue-i18n with i18n resources with global type definition.
  * if you define the i18n resource schema in your `*.d.ts`, these is checked with typeScript.
  */
-const i18n = createI18n<false, typeof options>(options)
+const i18n = createI18n<typeof options>(options)
 ```
 
-The first type parameter of `createI18n` above does not specify the type that is the schema of the resource. The above just specifies a type hint for the `global` property of the i18n instance created by `createI18n`.
-(If `false`, the type is a `Composer` instance for the Composition API, if `true`, the type is a `VueI18n` instance for the legacy API)
-
-The second type parameter of `createI18n` specifies a type hint for options.
+The type parameter of `createI18n` above does not specify the schema of the resources. It gives a type hint for the options, and the `global` property of the i18n instance is typed from them.
 
 In the case of the `useI18n` case used by Vue components, it looks like this:
 

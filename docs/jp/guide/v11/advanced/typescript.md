@@ -266,8 +266,7 @@ VueI18n は以下のインターフェースを提供します：
 /**
  * いくつかのインターフェースをインポートする必要があります
  */
-
-
+import { DefineLocaleMessage, DefineDateTimeFormat, DefineNumberFormat } from 'vue-i18n'
 
 declare module 'vue-i18n' {
   // ロケールメッセージスキーマを定義
@@ -286,7 +285,7 @@ declare module 'vue-i18n' {
       minute: 'numeric'
       second: 'numeric'
       timeZoneName: 'short'
-      timezone: string
+      timeZone: string
     }
   }
 
@@ -334,7 +333,7 @@ const options: I18nOptions = {
         minute: 'numeric',
         second: 'numeric',
         timeZoneName: 'short',
-        timezone: 'Asia/Tokyo'
+        timeZone: 'Asia/Tokyo'
       }
     }
   },

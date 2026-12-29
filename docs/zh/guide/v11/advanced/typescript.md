@@ -266,8 +266,7 @@ VueI18n 提供以下接口：
 /**
  * 你需要导入一些接口
  */
-
-
+import { DefineLocaleMessage, DefineDateTimeFormat, DefineNumberFormat } from 'vue-i18n'
 
 declare module 'vue-i18n' {
   // 定义语言环境消息架构
@@ -286,7 +285,7 @@ declare module 'vue-i18n' {
       minute: 'numeric'
       second: 'numeric'
       timeZoneName: 'short'
-      timezone: string
+      timeZone: string
     }
   }
 
@@ -334,7 +333,7 @@ const options: I18nOptions = {
         minute: 'numeric',
         second: 'numeric',
         timeZoneName: 'short',
-        timezone: 'Asia/Tokyo'
+        timeZone: 'Asia/Tokyo'
       }
     }
   },

@@ -90,7 +90,7 @@ declare module 'vue-i18n' {
   export interface DefineDateTimeFormat {
     short: {
       hour: 'numeric'
-      timezone: string
+      timeZone: string
     }
   }
 }
