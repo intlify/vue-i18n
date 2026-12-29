@@ -283,11 +283,11 @@ function appendItemToChain(
   blocks: FallbackLocale
 ): unknown {
   let follow: unknown = false
-  if (!chain.includes(target)) {
+  const locale = target.replace(/!/g, '')
+  if (!chain.includes(locale)) {
     follow = true
-    if (target) {
+    if (locale) {
       follow = target[target.length - 1] !== '!'
-      const locale = target.replace(/!/g, '')
       chain.push(locale)
       if (
         (isArray(blocks) || isPlainObject(blocks)) &&
