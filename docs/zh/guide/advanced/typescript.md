@@ -214,7 +214,7 @@ export type NumberSchema = {
 <!-- eslint-skip -->
 
 ```vue
-<script lang="ts">
+<script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 
 // 导入全局作用域的资源架构
