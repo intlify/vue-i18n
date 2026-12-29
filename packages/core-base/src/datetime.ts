@@ -222,6 +222,16 @@ export function parseDateTimeArgs(
     if (!matches) {
       throw createCoreError(CoreErrorCodes.INVALID_ISO_DATE_ARGUMENT)
     }
+    // `new Date()` rolls a date that does not exist over into the next month
+    // (e.g. `2020-02-30` becomes March 1), so check the calendar date first
+    const [year, month, day] = matches[1].split('-').map(Number)
+    const isLeapYear = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
+    const daysInMonth = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][
+      month - 1
+    ]
+    if (daysInMonth === undefined || day < 1 || day > daysInMonth) {
+      throw createCoreError(CoreErrorCodes.INVALID_ISO_DATE_ARGUMENT)
+    }
     // Some browsers can not parse the iso datetime separated by space,
     // this is a compromise solution by replace the 'T'/' ' with 'T'
     const dateTime = matches[3]
