@@ -3,14 +3,19 @@ name: Size data
 # The size report of a pull request is made in the pull request workflow itself.
 # Do not hand the outputs of a pull request (e.g. artifacts) to a workflow with more permissions,
 # such as `workflow_run` or `pull_request_target`: a pull request from a fork controls them.
+# A change of only markdown files does not start this workflow, since the sizes are the same.
 
 on:
   push:
     branches:
       - master
+    paths-ignore:
+      - '**/*.md'
   pull_request:
     branches:
       - master
+    paths-ignore:
+      - '**/*.md'
 
 permissions: {}
 
