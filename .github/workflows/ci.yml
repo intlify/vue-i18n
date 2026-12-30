@@ -1,14 +1,23 @@
 name: CI
 
+# A change of only markdown files does not start this workflow, except for the error reference,
+# since a unit test reads it (packages/vue-i18n-core/test/errors.test.ts).
+# The lint job is in lint.yml, since ESLint also checks the code blocks of the markdown files.
 on:
   push:
     branches:
       - master
-    paths-ignore:
-      - '**/*.md'
+    paths:
+      - '**'
+      - '!**/*.md'
+      - docs/guide/extra/errors.md
   pull_request:
     branches:
       - master
+    paths:
+      - '**'
+      - '!**/*.md'
+      - docs/guide/extra/errors.md
 permissions:
   contents: read
 env:
@@ -16,37 +25,6 @@ env:
   NODE_OPTIONS: --max-old-space-size=6144
 
 jobs:
-  lint:
-    name: Lint
-    strategy:
-      matrix:
-        os: [ubuntu-latest]
-        node: [24]
-
-    runs-on: ${{ matrix.os }}
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - name: Setup node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ matrix.node }}
-          cache: 'pnpm' # eslint-disable-line yml/plain-scalar
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Lint codes
-        run: pnpm lint
-
   build:
     name: Build
     strategy:
