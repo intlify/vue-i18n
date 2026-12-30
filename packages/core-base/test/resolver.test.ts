@@ -73,6 +73,11 @@ test('parse', () => {
   expect(parse('a.b[0].c')).toEqual(['a', 'b', '0', 'c'])
   expect(parse('a.b[a].c')).toEqual(['a', 'b', '*a', 'c'])
   expect(parse('a.b["a"].c')).toEqual(['a', 'b', 'a', 'c'])
+  expect(parse(`a['it\\'s'].b`)).toEqual(['a', "it's", 'b'])
+  expect(parse('a["say \\"hi\\""].b')).toEqual(['a', 'say "hi"', 'b'])
+  expect(parse(`a['b\\c']`)).toEqual(['a', 'b\\c'])
+  expect(parse(`a["it\\'s"]`)).toEqual(['a', "it\\'s"])
+  expect(parse(`a['b' + 'c']`)).toEqual(['a', "*'b' + 'c'"])
   expect(parse('a.b[].c')).toBeUndefined()
   expect(parse('a.b[a.b[a[0]]].c')).toEqual(['a', 'b', '*a.b[a[0]]', 'c'])
   expect(parse('a\\b')).toEqual(['a\\b'])
@@ -136,6 +141,13 @@ describe('resolveValue', () => {
     expect(resolveValue({ test: 'hello' }, 'test.replace')).toEqual(null)
     expect(resolveValue({ test: 'hello' }, 'test.toString')).toEqual(null)
     expect(resolveValue({ 'test.link': 'world' }, 'test.link')).toEqual(null)
+  })
+
+  test('escaped quotes in a quoted key', () => {
+    const messages = { errors: { "can't": 'hello', 'a "b" \'c\'': 'world' } }
+    expect(resolveValue(messages, `errors['can\\'t']`)).toEqual('hello')
+    expect(resolveValue(messages, `errors['a "b" \\'c\\'']`)).toEqual('world')
+    expect(resolveValue(messages, `errors["a \\"b\\" 'c'"]`)).toEqual('world')
   })
 
   test('Object.prototype built-in key paths (issue #1838)', () => {

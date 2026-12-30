@@ -104,18 +104,20 @@ pathStateMachine[States.IN_DOUBLE_QUOTE] = {
 /**
  * Check if an expression is a literal value.
  */
-const literalValueRE = /^\s?(?:true|false|-?[\d.]+|'[^']*'|"[^"]*")\s?$/
+const literalValueRE = /^\s?(?:true|false|-?[\d.]+|'(?:\\'|[^'])*'|"(?:\\"|[^"])*")\s?$/
 function isLiteral(exp: string): boolean {
   return literalValueRE.test(exp)
 }
 
 /**
- * Strip quotes from a string
+ * Strip quotes from a string, and unescape the same quotes in it
  */
 function stripQuotes(str: string): string {
   const a = str.charCodeAt(0)
   const b = str.charCodeAt(str.length - 1)
-  return a === b && (a === 0x22 || a === 0x27) ? str.slice(1, -1) : str
+  return a === b && (a === 0x22 || a === 0x27)
+    ? str.slice(1, -1).replace(a === 0x22 ? /\\"/g : /\\'/g, str[0])
+    : str
 }
 
 /**
