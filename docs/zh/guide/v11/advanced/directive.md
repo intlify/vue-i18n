@@ -32,7 +32,7 @@ const app = createApp({
   data: () => ({ path: 'hello' })
 })
 app.use(i18n)
-app.mount('#app')
+app.mount('#string-syntax')
 ```
 
 ### 模板:
