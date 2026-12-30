@@ -47,6 +47,7 @@ import {
   ref,
   shallowRef,
   toRaw,
+  triggerRef,
   useInstanceInfo,
   watch
 } from 'vue'
@@ -2240,7 +2241,13 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
   )
 
   // availableLocales
-  const availableLocales = computed<Locale[]>(() => Object.keys(_messages.value).sort())
+  const availableLocales = computed<Locale[]>(prev => {
+    const next = Object.keys(_messages.value).sort()
+    if (prev?.length === next.length && next.every((locale, i) => locale === prev[i])) {
+      return prev
+    }
+    return next
+  })
 
   // datetimeFormats
   const datetimeFormats = /* #__PURE__*/ computed<DateTimeFormatsType>(() => _datetimeFormats.value)
@@ -2613,6 +2620,9 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     }
     _messages.value[locale] = message
     _context.messages = _messages.value as typeof _context.messages
+    if (!inBrowser) {
+      triggerRef(_messages)
+    }
   }
 
   // mergeLocaleMessage
@@ -2649,6 +2659,9 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       _messages.value[locale] = merged
     }
     _context.messages = _messages.value as typeof _context.messages
+    if (!inBrowser) {
+      triggerRef(_messages)
+    }
   }
 
   // getDateTimeFormat
@@ -2664,6 +2677,9 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     _datetimeFormats.value[locale] = format
     _context.datetimeFormats = _datetimeFormats.value
     clearDateTimeFormat(_context, locale, format)
+    if (!inBrowser) {
+      triggerRef(_datetimeFormats)
+    }
   }
 
   // mergeDateTimeFormat
@@ -2679,6 +2695,9 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     )
     _context.datetimeFormats = _datetimeFormats.value
     clearDateTimeFormat(_context, locale, format)
+    if (!inBrowser) {
+      triggerRef(_datetimeFormats)
+    }
   }
 
   // getNumberFormat
@@ -2694,6 +2713,9 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     _numberFormats.value[locale] = format
     _context.numberFormats = _numberFormats.value
     clearNumberFormat(_context, locale, format)
+    if (!inBrowser) {
+      triggerRef(_numberFormats)
+    }
   }
 
   // mergeNumberFormat
@@ -2705,6 +2727,9 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     _numberFormats.value[locale] = assign({}, toRaw(getOwn(_numberFormats.value, locale)), format)
     _context.numberFormats = _numberFormats.value
     clearNumberFormat(_context, locale, format)
+    if (!inBrowser) {
+      triggerRef(_numberFormats)
+    }
   }
 
   // for debug
