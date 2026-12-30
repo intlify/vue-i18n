@@ -74,7 +74,7 @@ const i18n = createI18n({
   messages: {
     en: {
       message: {
-        hi: 'Hi, {name}!'
+        hi: 'Hi, {name}!',
         bye: 'Goodbye!',
         apple: 'no apples | one apple | {count} apples'
       }
