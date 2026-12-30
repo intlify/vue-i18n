@@ -4,12 +4,17 @@ on:
   # Publish v11 on push, and other branches only from their pull requests,
   # so that each commit is published once. Pushing a tag does not run this,
   # because only `branches` is set.
+  # A change of only markdown files is not published, since the code of the packages is the same.
   push:
     branches:
       - v11
+    paths-ignore:
+      - '**/*.md'
   pull_request:
     branches:
       - v11
+    paths-ignore:
+      - '**/*.md'
 
 permissions:
   contents: read

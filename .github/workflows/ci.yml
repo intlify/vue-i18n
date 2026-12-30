@@ -1,12 +1,22 @@
 name: CI
 
+# A change of only markdown files does not start this workflow, except for the error reference,
+# since a unit test reads it (packages/vue-i18n-core/test/errors.test.ts).
 on:
   push:
     branches:
       - v11
+    paths:
+      - '**'
+      - '!**/*.md'
+      - docs/guide/extra/errors.md
   pull_request:
     branches:
       - v11
+    paths:
+      - '**'
+      - '!**/*.md'
+      - docs/guide/extra/errors.md
 permissions:
   contents: read
 env:
