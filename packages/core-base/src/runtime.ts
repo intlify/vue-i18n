@@ -374,11 +374,13 @@ function getPluralIndex<T, N>(options: MessageContextOptions<T, N>): number {
       : -1
 }
 
-// the type of the text vnodes of Vue (`Text`)
+// the types of the vnodes of Vue for a text (`Text`), a comment (`Comment`) and a list (`Fragment`)
 const TEXT_VNODE_TYPE = /* @__PURE__ */ Symbol.for('v-txt')
+const COMMENT_VNODE_TYPE = /* @__PURE__ */ Symbol.for('v-cmt')
+const FRAGMENT_VNODE_TYPE = /* @__PURE__ */ Symbol.for('v-fgt')
 
 // a processor other than the one of Vue I18n can make text vnodes without a type
-const isTextVNode = (val: unknown): boolean =>
+const isTextVNode = (val: unknown): val is { children: string } =>
   isObject(val) &&
   '__v_isVNode' in val &&
   isString(val.children) &&
@@ -388,20 +390,26 @@ const isTextVNode = (val: unknown): boolean =>
 // from slots and other linked messages are arrays. the elements and components are kept as they are
 function modifyVNodes<T>(vnodes: unknown[], modifier: LinkedModify<T>): MessageType<T> {
   const modify = modifier as (value: unknown, type: string, index: number) => unknown
+  // the number of the parts so far that show something
   let index = 0
   const modifyPart = (part: unknown): unknown => {
     if (isArray(part)) {
       return part.map(modifyPart)
     }
-    if (part == null) {
-      return part
-    }
-    const i = index++
     if (isString(part)) {
       // the text that a modifier of an inner linked message returned
-      return modify(part, 'text', i)
+      return modify(part, 'text', part ? index++ : index)
     }
-    return isTextVNode(part) ? modify(part, 'vnode', i) : part
+    if (isTextVNode(part)) {
+      return modify(part, 'vnode', part.children ? index++ : index)
+    }
+    if (isObject(part) && part.type !== COMMENT_VNODE_TYPE) {
+      if (part.type === FRAGMENT_VNODE_TYPE && isArray(part.children)) {
+        return part.children.map(modifyPart)
+      }
+      index++
+    }
+    return part
   }
   return vnodes.map(modifyPart) as MessageType<T>
 }

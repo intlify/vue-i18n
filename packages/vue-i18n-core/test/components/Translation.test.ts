@@ -382,6 +382,8 @@ describe('linked messages with modifiers', () => {
           upper: '@.upper:greeting',
           capitalize: '@.capitalize:inner',
           inner: 'hi {name} and all',
+          capitalizeSlotFirst: '@.capitalize:welcome',
+          welcome: '{name}welcome HOME',
           literal: '@.upper:apples',
           slotFirst: '@.upper:lead',
           nested: '@.upper:lower',
@@ -417,6 +419,24 @@ describe('linked messages with modifiers', () => {
     ['plural', '<p>MANY CARS FOR <b>Bob</b></p>']
   ])('%s', async (keypath, html) => {
     expect(await render(keypath)).toEqual(html)
+  })
+
+  test.each([
+    ['an empty text', '{{ "" }}'],
+    ['a comment', '<i v-if="false" />']
+  ])('capitalize after %s', async (_, content) => {
+    expect(await render('capitalizeSlotFirst', `<template #name>${content}</template>`)).toMatch(
+      /^<p>(?:<!--v-if-->)?Welcome HOME<\/p>$/
+    )
+  })
+
+  test('text in a fragment of a slot', async () => {
+    expect(
+      await render(
+        'upper',
+        `<template #name><template v-for="name in ['Bob', 'Al']">{{ name }} <b>x</b></template></template>`
+      )
+    ).toEqual('<p>DEAR BOB <b>x</b>AL <b>x</b>, WELCOME BACK</p>')
   })
 
   test('text and comments in a slot', async () => {
