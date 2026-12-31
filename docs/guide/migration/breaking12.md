@@ -673,7 +673,7 @@ const i18n = createI18n({
 ### What changed
 
 - The number for pluralization (an argument, or the `plural` option) always selects the plural form. A number in `count` or `n` selects it only if you don't pass the number for pluralization.
-- If you also pass `0` as `count` or `n`, the message shows `0`. Before, it showed the number for pluralization instead.
+- If you also pass `0`, `false` or an empty string as `count` or `n`, the message shows that value. Before, it showed the number for pluralization instead.
 
 ### Before (v11)
 
@@ -697,6 +697,7 @@ i18n.global.t('selected', { count: 1 }, 10) // '1 of 10 files'
 
 - If you pass only the number for pluralization, only named values, or the same number for both, this change does not affect you.
 - If the numbers are different, pass the one that should select the plural form as the number for pluralization.
+- If a message now shows `0`, `false` or an empty string, and it should show the number for pluralization, leave out that named value.
 
 ## Change `MissingHandler` signature
 
