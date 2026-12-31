@@ -440,6 +440,8 @@ export interface ComposerOptions<
    *
    * If `false`, it's not fallback to root.
    *
+   * The root of a local scope is the global scope or, for a nested scope, the parent scope. When the option is not given, the setting of the root is used.
+   *
    * See about:
    * - [Fallbacking](../../../guide/essentials/fallback)
    *
@@ -2094,12 +2096,10 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       ? options.fallbackWarn
       : true
 
-  // prettier-ignore
-  let _fallbackRoot = __root
-    ? __root.fallbackRoot
-    : isBoolean(options.fallbackRoot)
-      ? options.fallbackRoot
-      : true
+  // a local scope takes the setting of its root when the option is not given
+  let _fallbackRoot = isBoolean(options.fallbackRoot)
+    ? options.fallbackRoot
+    : (__root?.fallbackRoot ?? true)
 
   // configure fall back to root
   let _fallbackFormat = !!options.fallbackFormat

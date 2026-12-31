@@ -103,6 +103,30 @@ describe('useI18n', () => {
     expect((composer as Composer).locale.value).toEqual('en')
   })
 
+  test('local scope honors fallbackRoot: false', async () => {
+    const i18n = createI18n({
+      locale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: { en: { title: 'Global title', menu: { about: 'About' } } }
+    })
+
+    const App = defineComponent({
+      setup() {
+        const { t, tm } = useI18n({
+          useScope: 'local',
+          fallbackRoot: false,
+          messages: { en: { local: 'Local' } }
+        })
+        return { t, tm }
+      },
+      template: `<p>{{ t('title') }} / {{ t('local') }} / {{ tm('menu') }}</p>`
+    })
+    const { html } = await mount(App, i18n)
+
+    expect(html()).toEqual('<p>title / Local / {}</p>')
+  })
+
   test('global scope', async () => {
     const i18n = createI18n({
       locale: 'ja',
