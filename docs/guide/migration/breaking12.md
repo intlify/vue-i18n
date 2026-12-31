@@ -970,3 +970,50 @@ if (!i18n.global.availableLocales.value.includes('ja')) {
 
 - In scripts, add `.value` where you read `availableLocales` from `useI18n()` or `i18n.global`. Without it, calls such as `includes()` and `forEach()` throw a `TypeError`. Do not add it to `this.$i18n.availableLocales`, which is still an array.
 - In templates, `availableLocales` destructured from `useI18n()` works as before, because Vue unwraps top-level refs. If you read it through an object, such as `composer.availableLocales`, add `.value` there too.
+
+## `fallbackRoot` of `useI18n()` is no longer ignored
+
+**Reason**: `useI18n()` ignored `fallbackRoot`. A local scope always took the setting of `createI18n()`, so with `fallbackRoot: false` it still used the messages of the global scope.
+
+### What changed
+
+- `useI18n()` uses `fallbackRoot` with `useScope: 'local'` and `useScope: 'isolated'`. With `false`, a message, a datetime format or a number format that the scope does not have is no longer taken from the global scope or a parent scope. A linked message, such as `@:title`, still finds the messages of the global scope.
+- Without the option, a scope takes the setting of its root (the global scope, or the parent scope). So a local scope inside a component with `fallbackRoot: false` does not fall back either.
+
+In these examples, only the global scope has the message `title`: `'Global title'`.
+
+### Before (v11)
+
+```vue
+<script setup>
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n({ useScope: 'local', fallbackRoot: false })
+</script>
+
+<template>
+  <!-- Global title -->
+  <p>{{ t('title') }}</p>
+</template>
+```
+
+### After (v12)
+
+```vue
+<script setup>
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n({ useScope: 'local', fallbackRoot: false })
+</script>
+
+<template>
+  <!-- title -->
+  <p>{{ t('title') }}</p>
+</template>
+```
+
+### Migration
+
+- If a component now shows keys instead of messages, remove `fallbackRoot: false`, or add the missing messages to its scope.
+- If the component gets `false` from a parent scope, pass `fallbackRoot: true` to use the messages of that parent scope. The messages of the global scope are used only if the parent scope falls back to it.
+- If you set `composer.fallbackRoot = false` for a local or isolated scope because the option had no effect, you can pass the option to `useI18n()` instead.
