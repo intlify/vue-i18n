@@ -57,7 +57,7 @@ Output is the below:
 The message function outputs the message of the return **string** value of the message function.
 
 :::tip NOTE
-If you need to use the Translation component (`i18n-t`), you need to support returning not only the string value, but also the **VNode** value.
+If you need to use the Translation component (`i18n-t`), you need to support returning not only the string value, but also an **array of VNodes**.
 
 To support for Translation component usage, the `type` prop of MessageContext is used as shown in the following code example:
 
@@ -67,7 +67,7 @@ import { createVNode, Text } from 'vue'
 const messages = {
   en: {
     greeting: ({ type }) => type === 'vnode'
-      ? createVNode(Text, null, 'hello', 0)
+      ? [createVNode(Text, null, 'hello', 0)]
       : 'hello'
   }
 }
