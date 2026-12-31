@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 
-import { computed, nextTick, watch, watchSyncEffect } from 'vue'
+import { computed, nextTick, watch, watchEffect, watchSyncEffect } from 'vue'
 import { createComposer } from '../src/composer'
 
 import type { ComposerOptions } from '../src/composer'
@@ -37,6 +37,88 @@ describe('resource updates', () => {
     await nextTick()
     stop()
     expect(onChange).toHaveBeenCalledTimes(1)
+  })
+
+  describe.each(['pre', 'sync'] as const)('two plugins using watchEffect (%s)', flush => {
+    function setup() {
+      const composer = createComposer<ComposerOptions>({
+        locale: 'en',
+        fallbackLocale: false,
+        missingWarn: false
+      })
+      const { locale } = composer
+      const runs: string[][] = []
+
+      function plugin<T extends object>(
+        update: (locale: string, resource: T) => void,
+        resource: (locale: string) => T
+      ) {
+        const seen: string[] = []
+        runs.push(seen)
+        const stop = watchEffect(
+          () => {
+            const current = locale.value
+            seen.push(current)
+            // Bound the loop if the plugins start triggering each other again.
+            if (seen.length <= 2) {
+              update(current, resource(current))
+            }
+          },
+          { flush }
+        )
+        onTestFinished(stop)
+      }
+
+      async function changeLocale() {
+        await nextTick()
+        expect(runs).toEqual([['en'], ['en']])
+        locale.value = 'fr'
+        await nextTick()
+        expect(runs).toEqual([
+          ['en', 'fr'],
+          ['en', 'fr']
+        ])
+      }
+
+      return { composer, plugin, changeLocale }
+    }
+
+    test.each(['setLocaleMessage', 'mergeLocaleMessage'] as const)('%s', async method => {
+      const { composer, plugin, changeLocale } = setup()
+      const text = computed(() => [composer.t('a'), composer.t('b')])
+      expect(text.value).toEqual(['a', 'b'])
+      plugin(composer[method], locale => ({ a: `A-${locale}` }))
+      expect(text.value).toEqual(['A-en', 'b'])
+      plugin(composer.mergeLocaleMessage, locale => ({ b: `B-${locale}` }))
+      expect(text.value).toEqual(['A-en', 'B-en'])
+      await changeLocale()
+      expect(text.value).toEqual(['A-fr', 'B-fr'])
+    })
+
+    test.each(['setDateTimeFormat', 'mergeDateTimeFormat'] as const)('%s', async method => {
+      const { composer, plugin, changeLocale } = setup()
+      const date = Date.UTC(2024, 5, 15)
+      const dates = computed(() => [composer.d(date, 'a'), composer.d(date, 'b')])
+      expect(dates.value).toEqual(['', ''])
+      plugin(composer[method], () => ({ a: { month: 'long' } }))
+      expect(dates.value).toEqual(['June', ''])
+      plugin(composer.mergeDateTimeFormat, () => ({ b: { year: '2-digit' } }))
+      expect(dates.value).toEqual(['June', '24'])
+      await changeLocale()
+      expect(dates.value).toEqual(['juin', '24'])
+    })
+
+    test.each(['setNumberFormat', 'mergeNumberFormat'] as const)('%s', async method => {
+      const { composer, plugin, changeLocale } = setup()
+      const numbers = computed(() => [composer.n(1, 'a'), composer.n(1, 'b')])
+      expect(numbers.value).toEqual(['', ''])
+      plugin(composer[method], () => ({ a: { minimumFractionDigits: 1 } }))
+      expect(numbers.value).toEqual(['1.0', ''])
+      plugin(composer.mergeNumberFormat, () => ({ b: { minimumFractionDigits: 2 } }))
+      expect(numbers.value).toEqual(['1.0', '1.00'])
+      await changeLocale()
+      expect(numbers.value).toEqual(['1,0', '1,00'])
+    })
   })
 
   test('updates computed message lookups', () => {

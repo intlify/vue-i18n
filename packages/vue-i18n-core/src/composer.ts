@@ -2138,9 +2138,7 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
 
   // runtime context
 
-  let _context: CoreContext<Message>
-
-  const getCoreContext = (): CoreContext<Message> => {
+  const getCoreContext = () => {
     const ctxOptions = {
       version: VERSION,
       locale: _locale.value,
@@ -2170,11 +2168,19 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       ctxOptions.numberFormats = _numberFormats.value
     }
 
-    const ctx = createCoreContext<Message>(ctxOptions) as unknown as CoreContext<Message>
-    return ctx
+    return createCoreContext<
+      Message,
+      CoreOptions<Message>,
+      LocaleMessages<LocaleMessage<Message>>,
+      DateTimeFormatsType,
+      NumberFormatsType,
+      Locale
+    >(ctxOptions)
   }
 
-  _context = getCoreContext()
+  // Write through the context's shared resource objects so that watchEffect doesn't track
+  // the shallow refs that these writes trigger on the server.
+  const _context = getCoreContext()
   updateFallbackLocale(_context, _locale.value, _fallbackLocale.value)
 
   // the context of the global composer of this i18n instance, where the composers under it
@@ -2618,8 +2624,7 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       // keep the caller's object, and copy it before `mergeLocaleMessage()` writes into it
       _copiedLocales.delete(locale)
     }
-    _messages.value[locale] = message
-    _context.messages = _messages.value as typeof _context.messages
+    _context.messages[locale] = message
     if (!inBrowser) {
       triggerRef(_messages)
     }
@@ -2634,7 +2639,7 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     if (__DEV__ && inBrowser) {
       message = resolveLocaleMessage(message, locale)
     }
-    const target = getOwn(_messages.value, locale)
+    const target = getOwn(_context.messages, locale)
     if (target != null && _copiedLocales.has(locale)) {
       if (flatJson) {
         // `mergeFlatJson()` uses the objects of its source, so pass a copy of the caller's object
@@ -2656,9 +2661,8 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       }
       // mark the copy before assignment, as a sync watcher can replace it with setLocaleMessage()
       _copiedLocales.add(locale)
-      _messages.value[locale] = merged
+      _context.messages[locale] = merged
     }
-    _context.messages = _messages.value as typeof _context.messages
     if (!inBrowser) {
       triggerRef(_messages)
     }
@@ -2674,8 +2678,7 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     if (isUnsafeLocale(locale)) {
       return
     }
-    _datetimeFormats.value[locale] = format
-    _context.datetimeFormats = _datetimeFormats.value
+    _context.datetimeFormats[locale] = format
     clearDateTimeFormat(_context, locale, format)
     if (!inBrowser) {
       triggerRef(_datetimeFormats)
@@ -2688,12 +2691,11 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       return
     }
     // merge into a new object, so that the object from the application is kept as is
-    _datetimeFormats.value[locale] = assign(
+    _context.datetimeFormats[locale] = assign(
       {},
-      toRaw(getOwn(_datetimeFormats.value, locale)),
+      toRaw(getOwn(_context.datetimeFormats, locale)),
       format
     )
-    _context.datetimeFormats = _datetimeFormats.value
     clearDateTimeFormat(_context, locale, format)
     if (!inBrowser) {
       triggerRef(_datetimeFormats)
@@ -2710,8 +2712,7 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     if (isUnsafeLocale(locale)) {
       return
     }
-    _numberFormats.value[locale] = format
-    _context.numberFormats = _numberFormats.value
+    _context.numberFormats[locale] = format
     clearNumberFormat(_context, locale, format)
     if (!inBrowser) {
       triggerRef(_numberFormats)
@@ -2724,8 +2725,11 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       return
     }
     // merge into a new object, so that the object from the application is kept as is
-    _numberFormats.value[locale] = assign({}, toRaw(getOwn(_numberFormats.value, locale)), format)
-    _context.numberFormats = _numberFormats.value
+    _context.numberFormats[locale] = assign(
+      {},
+      toRaw(getOwn(_context.numberFormats, locale)),
+      format
+    )
     clearNumberFormat(_context, locale, format)
     if (!inBrowser) {
       triggerRef(_numberFormats)
