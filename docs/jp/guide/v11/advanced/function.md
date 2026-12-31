@@ -57,7 +57,7 @@ const messages = {
 メッセージ関数は、メッセージ関数の戻り値の **文字列** のメッセージを出力します。
 
 :::tip NOTE
-Translation コンポーネント (`i18n-t`) を使用する必要がある場合は、文字列値だけでなく **VNode** 値も返すようにサポートする必要があります。
+Translation コンポーネント (`i18n-t`) を使用する必要がある場合は、文字列値だけでなく **VNode の配列** も返すようにサポートする必要があります。
 
 Translation コンポーネントの使用をサポートするために、次のコード例に示すように、MessageContext の `type` プロパティが使用されます：
 
@@ -67,7 +67,7 @@ import { createVNode, Text } from 'vue'
 const messages = {
   en: {
     greeting: ({ type }) => type === 'vnode'
-      ? createVNode(Text, null, 'hello', 0)
+      ? [createVNode(Text, null, 'hello', 0)]
       : 'hello'
   }
 }
