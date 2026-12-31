@@ -2678,8 +2678,9 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     if (isUnsafeLocale(locale)) {
       return
     }
-    _context.datetimeFormats[locale] = format
+    // clear the cached formatters before assignment, as a sync watcher can use the new format
     clearDateTimeFormat(_context, locale, format)
+    _context.datetimeFormats[locale] = format
     if (!inBrowser) {
       triggerRef(_datetimeFormats)
     }
@@ -2691,12 +2692,9 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       return
     }
     // merge into a new object, so that the object from the application is kept as is
-    _context.datetimeFormats[locale] = assign(
-      {},
-      toRaw(getOwn(_context.datetimeFormats, locale)),
-      format
-    )
+    const merged = assign({}, toRaw(getOwn(_context.datetimeFormats, locale)), format)
     clearDateTimeFormat(_context, locale, format)
+    _context.datetimeFormats[locale] = merged
     if (!inBrowser) {
       triggerRef(_datetimeFormats)
     }
@@ -2712,8 +2710,9 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     if (isUnsafeLocale(locale)) {
       return
     }
-    _context.numberFormats[locale] = format
+    // clear the cached formatters before assignment, as a sync watcher can use the new format
     clearNumberFormat(_context, locale, format)
+    _context.numberFormats[locale] = format
     if (!inBrowser) {
       triggerRef(_numberFormats)
     }
@@ -2725,12 +2724,9 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       return
     }
     // merge into a new object, so that the object from the application is kept as is
-    _context.numberFormats[locale] = assign(
-      {},
-      toRaw(getOwn(_context.numberFormats, locale)),
-      format
-    )
+    const merged = assign({}, toRaw(getOwn(_context.numberFormats, locale)), format)
     clearNumberFormat(_context, locale, format)
+    _context.numberFormats[locale] = merged
     if (!inBrowser) {
       triggerRef(_numberFormats)
     }
