@@ -666,6 +666,38 @@ const i18n = createI18n({
 })
 ```
 
+## The number for pluralization takes priority over a named `count` or `n`
+
+**Reason**: If you passed a number for pluralization and a different number as the named value `count` or `n`, the named number selected the plural form. So a message that shows two numbers could get the wrong form.
+
+### What changed
+
+- The number for pluralization (an argument, or the `plural` option) always selects the plural form. A number in `count` or `n` selects it only if you don't pass the number for pluralization.
+- If you also pass `0` as `count` or `n`, the message shows `0`. Before, it showed the number for pluralization instead.
+
+### Before (v11)
+
+```js
+const messages = { en: { selected: '{count} of 1 file | {count} of {n} files' } }
+const i18n = createI18n({ locale: 'en', messages })
+
+i18n.global.t('selected', { count: 1 }, 10) // '1 of 1 file'
+```
+
+### After (v12)
+
+```js
+const messages = { en: { selected: '{count} of 1 file | {count} of {n} files' } }
+const i18n = createI18n({ locale: 'en', messages })
+
+i18n.global.t('selected', { count: 1 }, 10) // '1 of 10 files'
+```
+
+### Migration
+
+- If you pass only the number for pluralization, only named values, or the same number for both, this change does not affect you.
+- If the numbers are different, pass the one that should select the plural form as the number for pluralization.
+
 ## Change `MissingHandler` signature
 
 **Reason**: Vue 3.6+ deprecates `getCurrentInstance()` API. The `MissingHandler` type previously received a `ComponentInternalInstance` as the third parameter, but this is no longer available.
