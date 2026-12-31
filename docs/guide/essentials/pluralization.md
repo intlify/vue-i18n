@@ -65,7 +65,7 @@ As result the below:
 
 ## Predefined implicit arguments
 
-You don’t need to explicitly give the number for pluralization.
+When you pass the number for pluralization to `$t`, you don’t need to give it again as `count` or `n`.
 
 Let’s look at an example to understand what that means!
 
@@ -97,9 +97,9 @@ The following is an example of using `$t`:
 <p>{{ $t('banana', 100, { named: { n: 'too many' } }) }}</p>
 ```
 
-In the above some examples, the first argument is the locale messages key and the second argument is the numeric value or object.
+In the above examples, the first argument is the locale messages key, the second argument is the number for pluralization, and the third argument is an object of options.
 
-If an object is specified, it’s equivalent to Named interpolation. You can interpolate `n` or `count` with arguments implicit in the pluralization message by giving it.
+The `named` option is equivalent to Named interpolation. Use it to overwrite the implicit `count` or `n`.
 
 As result the below:
 
@@ -111,6 +111,26 @@ As result the below:
 <p>1 banana</p>
 <p>too many bananas</p>
 ```
+
+### Format the number
+
+`{count}` and `{n}` show the number as it is. To show it in the format of the locale, pass the result of [`$n`](./number) as the named value, and the number itself as the last argument:
+
+```html
+<p>{{ $t('apple', 1000) }}</p>
+<p>{{ $t('apple', { count: $n(1000) }, 1000) }}</p>
+```
+
+As result the below:
+
+```html
+<p>1000 apples</p>
+<p>1,000 apples</p>
+```
+
+`$n` returns a string, so it cannot select the plural form. Without the last argument, the result is `one apple`.
+
+In a locale with other digits, such as `en-u-nu-arab`, the second line is `١٬٠٠٠ apples`.
 
 ## Custom Pluralization
 
