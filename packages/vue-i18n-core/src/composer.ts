@@ -41,11 +41,12 @@ import {
 } from '@intlify/shared'
 import {
   computed,
+  customRef,
   getCurrentScope,
   onScopeDispose,
   ref,
   shallowRef,
-  triggerRef,
+  unref,
   watch
 } from 'vue'
 import { I18nErrorCodes, createI18nError } from './errors'
@@ -130,6 +131,7 @@ import type {
   ComponentInternalInstance,
   ComputedRef,
   GenericComponentInstance,
+  Ref,
   VNode,
   VNodeArrayChildren,
   WritableComputedRef
@@ -1988,6 +1990,25 @@ const getMetaInfo = (): MetaInfo | null => {
     : null
 }
 
+/**
+ * Create a ref of messages or formats for the server, where they are not deeply reactive.
+ * An assignment always triggers it, even with the same object.
+ *
+ * `triggerRef()` is not used, because it also reads the ref in development before Vue 3.5.
+ * An effect that only writes would then track the ref, and two of them would never stop.
+ */
+function createServerRef<T>(source: T | Ref<T>): Ref<T> {
+  return customRef((track, trigger) => ({
+    get() {
+      track()
+      return unref(source) as T
+    },
+    set() {
+      trigger()
+    }
+  }))
+}
+
 export function createComposer<
   Options extends ComposerOptions = ComposerOptions,
   Messages extends Record<string, any> = Options['messages'] extends Record<
@@ -2053,6 +2074,9 @@ export function createComposer(options: any = {}): any {
   const _isGlobal = __root === undefined
   const flatJson = options.messageResolver == null && options.flatJson
   const _ref = inBrowser ? ref : shallowRef
+  const _resourceRef = (inBrowser ? ref : createServerRef) as <T>(
+    resource: T
+  ) => Ref<T>
 
   let _inheritLocale = isBoolean(options.inheritLocale)
     ? options.inheritLocale
@@ -2079,34 +2103,35 @@ export function createComposer(options: any = {}): any {
         : _locale.value
   )
 
-  const _messages = _ref(
+  // all messages. On the server, this ref is triggered only when a locale is added
+  const _locales = _resourceRef(
     getLocaleMessages<LocaleMessages<LocaleMessage<Message>>>(
       _locale.value as Locale,
       options
     )
   )
 
-  // On the server, every update of the messages triggers `_messages`. This ref has the same object
-  // and is triggered only for a new locale, so that `availableLocales` changes as in browsers.
-  const _locales = inBrowser ? _messages : shallowRef(_messages.value)
+  // On the server, this ref is triggered when a locale is updated. It also reads `_locales`,
+  // so that adding a locale needs only one trigger, and sync watchers do not see old values.
+  const _messages = inBrowser ? _locales : createServerRef(_locales)
 
   // prettier-ignore
   const _datetimeFormats = !__LITE__
-    ? _ref<DateTimeFormatsType>(
+    ? _resourceRef<DateTimeFormatsType>(
       isPlainObject(options.datetimeFormats)
         ? options.datetimeFormats
         : { [_locale.value]: {} }
     )
-    : /* #__PURE__*/ _ref<DateTimeFormatsType>({})
+    : /* #__PURE__*/ _resourceRef<DateTimeFormatsType>({})
 
   // prettier-ignore
   const _numberFormats = !__LITE__
-    ? _ref<NumberFormatsType>(
+    ? _resourceRef<NumberFormatsType>(
       isPlainObject(options.numberFormats)
         ? options.numberFormats
         : { [_locale.value]: {} }
     )
-    : /* #__PURE__*/ _ref<NumberFormatsType>({})
+    : /* #__PURE__*/ _resourceRef<NumberFormatsType>({})
 
   // warning suppress options
   // prettier-ignore
@@ -2212,7 +2237,7 @@ export function createComposer(options: any = {}): any {
   }
 
   // Write through the context's shared resource objects so that watchEffect doesn't track
-  // the shallow refs that these writes trigger on the server.
+  // the refs that these writes trigger on the server.
   const _context = getCoreContext()
   updateFallbackLocale(_context, _locale.value, _fallbackLocale.value)
 
@@ -2739,13 +2764,10 @@ export function createComposer(options: any = {}): any {
     return (getOwn(_messages.value, locale) || {}) as LocaleMessage<Message>
   }
 
-  // `_messages` is not deeply reactive on the server, so trigger it by hand
   function triggerMessages(hadLocale: boolean): void {
     if (!inBrowser) {
-      triggerRef(_messages)
-      if (!hadLocale) {
-        triggerRef(_locales)
-      }
+      const target = hadLocale ? _messages : _locales
+      target.value = _context.messages
     }
   }
 
@@ -2809,7 +2831,7 @@ export function createComposer(options: any = {}): any {
     _context.datetimeFormats[locale] = format
     clearDateTimeFormat(_context, locale, format)
     if (!inBrowser) {
-      triggerRef(_datetimeFormats)
+      _datetimeFormats.value = _context.datetimeFormats
     }
   }
 
@@ -2824,7 +2846,7 @@ export function createComposer(options: any = {}): any {
     )
     clearDateTimeFormat(_context, locale, format)
     if (!inBrowser) {
-      triggerRef(_datetimeFormats)
+      _datetimeFormats.value = _context.datetimeFormats
     }
   }
 
@@ -2841,7 +2863,7 @@ export function createComposer(options: any = {}): any {
     _context.numberFormats[locale] = format
     clearNumberFormat(_context, locale, format)
     if (!inBrowser) {
-      triggerRef(_numberFormats)
+      _numberFormats.value = _context.numberFormats
     }
   }
 
@@ -2856,7 +2878,7 @@ export function createComposer(options: any = {}): any {
     )
     clearNumberFormat(_context, locale, format)
     if (!inBrowser) {
-      triggerRef(_numberFormats)
+      _numberFormats.value = _context.numberFormats
     }
   }
 

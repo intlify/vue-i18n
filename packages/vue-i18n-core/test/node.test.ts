@@ -56,6 +56,27 @@ describe('resource updates', () => {
     }
   )
 
+  test('a sync watcher sees a new locale in the values that were read before', () => {
+    const composer = createComposer<ComposerOptions>({
+      locale: 'en',
+      messages: { en: {} }
+    })
+    const locales = computed(() => composer.availableLocales)
+    const message = computed(() => composer.getLocaleMessage('ja'))
+    const onMessage = vi.fn(() => locales.value)
+    const onLocales = vi.fn(() => message.value)
+    expect(locales.value).toEqual(['en'])
+    expect(message.value).toEqual({})
+    onTestFinished(watch(message, onMessage, { flush: 'sync' }))
+    onTestFinished(watch(locales, onLocales, { flush: 'sync' }))
+
+    composer.setLocaleMessage('ja', { hello: 'Hi' })
+    expect(onMessage).toHaveReturnedWith(['en', 'ja'])
+    expect(onLocales).toHaveReturnedWith({ hello: 'Hi' })
+    expect(onMessage).toHaveBeenCalledTimes(1)
+    expect(onLocales).toHaveBeenCalledTimes(1)
+  })
+
   test.each(['pre', 'sync'] as const)(
     'two plugins that go over availableLocales (%s)',
     async flush => {
