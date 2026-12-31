@@ -357,7 +357,11 @@ function getDefaultLinkedModifiers<Message = string>(): LinkedModifiers<Message>
           ? (val as any).children.toLowerCase()
           : val as MessageType<Message>
     },
-    capitalize: (val: Message, type: string): MessageType<Message> => {
+    // `index` is the position in a message in vnode, where only the first part has the first letter
+    capitalize: (val: Message, type: string, index = 0): MessageType<Message> => {
+      if (index > 0) {
+        return val as MessageType<Message>
+      }
       // prettier-ignore
       return (type === 'text' && isString(val)
         ? capitalize(val)

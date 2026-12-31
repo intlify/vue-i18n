@@ -374,6 +374,38 @@ function getPluralIndex<T, N>(options: MessageContextOptions<T, N>): number {
       : -1
 }
 
+// the type of the text vnodes of Vue (`Text`)
+const TEXT_VNODE_TYPE = /* @__PURE__ */ Symbol.for('v-txt')
+
+// a processor other than the one of Vue I18n can make text vnodes without a type
+const isTextVNode = (val: unknown): boolean =>
+  isObject(val) &&
+  '__v_isVNode' in val &&
+  isString(val.children) &&
+  (val.type == null || val.type === TEXT_VNODE_TYPE)
+
+// modify the text of a message in vnode. the message has a vnode for each of its parts, and the parts
+// from slots and other linked messages are arrays. the elements and components are kept as they are
+function modifyVNodes<T>(vnodes: unknown[], modifier: LinkedModify<T>): MessageType<T> {
+  const modify = modifier as (value: unknown, type: string, index: number) => unknown
+  let index = 0
+  const modifyPart = (part: unknown): unknown => {
+    if (isArray(part)) {
+      return part.map(modifyPart)
+    }
+    if (part == null) {
+      return part
+    }
+    const i = index++
+    if (isString(part)) {
+      // the text that a modifier of an inner linked message returned
+      return modify(part, 'text', i)
+    }
+    return isTextVNode(part) ? modify(part, 'vnode', i) : part
+  }
+  return vnodes.map(modifyPart) as MessageType<T>
+}
+
 // the own enumerable named values, with their strings escaped
 function escapeOwnValues(named: Record<string, unknown>): Record<string, unknown> {
   const escaped = create() as Record<string, unknown>
@@ -537,14 +569,18 @@ export function createMessageContext<T = string, N = {}>(
     // If the linked message is not resolved (empty string), fall back to the key itself
     const resolved = ret === '' || ret === undefined ? (key as unknown as MessageType<T>) : ret
     const msg =
-      // The message in vnode resolved with linked are returned as an array by processor.nomalize
-      type === 'vnode' && isArray(resolved) && modifier ? resolved[0] : (resolved as MessageType<T>)
+      // the message in vnode resolved with linked is returned as an array by `processor.normalize`
+      (
+        type === 'vnode' && isArray(resolved) && resolved.length === 1 && modifier
+          ? resolved[0]
+          : resolved
+      ) as MessageType<T>
     if (!modifier) {
       return msg
     }
     const modify = _modifier(modifier)
     if (isFunction(modify)) {
-      return modify(msg as T, type)
+      return type === 'vnode' && isArray(msg) ? modifyVNodes(msg, modify) : modify(msg as T, type)
     }
     // an unknown modifier, such as a typo, does not stop the translation
     if (__DEV__) {

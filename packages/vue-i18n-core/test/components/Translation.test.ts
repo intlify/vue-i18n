@@ -368,3 +368,60 @@ test('v-if / v-else', async () => {
   await nextTick()
   expect(wrapper.html()).toEqual(`<p class="name">hello, <span>kazu_pon</span>!</p>`)
 })
+
+describe('linked messages with modifiers', () => {
+  const render = async (keypath: string, slots = '<template #name><b>Bob</b></template>') => {
+    const i18n = createI18n({
+      locale: 'en',
+      messages: {
+        en: {
+          greeting: 'Dear {name}, WELCOME back',
+          apples: "Apples {'|'} Pears",
+          lead: '{name} is HERE',
+          lower: "Note: @.lower:{'greeting'}!",
+          upper: '@.upper:greeting',
+          capitalize: '@.capitalize:inner',
+          inner: 'hi {name} and all',
+          literal: '@.upper:apples',
+          slotFirst: '@.upper:lead',
+          nested: '@.upper:lower',
+          single: '@.upper:word done',
+          word: 'word',
+          custom: '@.exclaim:greeting',
+          unknown: '@.unknown:greeting',
+          plural: '@.upper:cars',
+          cars: 'one car for {name} | many cars for {name}'
+        }
+      },
+      modifiers: {
+        exclaim: (val: any, type: string) => `${type === 'vnode' ? val.children : val}!`
+      }
+    })
+    const App = defineComponent({
+      template: `<i18n-t tag="p" keypath="${keypath}" :plural="2">${slots}</i18n-t>`
+    })
+    const wrapper = await mount(App, i18n)
+    return wrapper.html()
+  }
+
+  test.each([
+    ['lower', '<p>Note: dear <b>Bob</b>, welcome back!</p>'],
+    ['upper', '<p>DEAR <b>Bob</b>, WELCOME BACK</p>'],
+    ['capitalize', '<p>Hi <b>Bob</b> and all</p>'],
+    ['literal', '<p>APPLES | PEARS</p>'],
+    ['slotFirst', '<p><b>Bob</b> IS HERE</p>'],
+    ['nested', '<p>NOTE: DEAR <b>Bob</b>, WELCOME BACK!</p>'],
+    ['single', '<p>WORD done</p>'],
+    ['custom', '<p>Dear !<b>Bob</b>, WELCOME back!</p>'],
+    ['unknown', '<p>Dear <b>Bob</b>, WELCOME back</p>'],
+    ['plural', '<p>MANY CARS FOR <b>Bob</b></p>']
+  ])('%s', async (keypath, html) => {
+    expect(await render(keypath)).toEqual(html)
+  })
+
+  test('text and comments in a slot', async () => {
+    expect(await render('upper', '<template #name>Bob<i v-if="false" /></template>')).toEqual(
+      '<p>DEAR BOB<!--v-if-->, WELCOME BACK</p>'
+    )
+  })
+})
