@@ -2036,6 +2036,8 @@ function mergeFormats<Format extends Record<string, unknown>>(
     clearCache(target)
   }
   resources[locale] = target
+  // a setter in the object of the app can use the old format before it stores the new one
+  clearCache(source)
 }
 
 export function createComposer<
@@ -2857,9 +2859,11 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
-    // clear the cached formatters before assignment, as a sync watcher can use the new format
+    // clear the cached formatters before assignment, as a sync watcher can use the new format,
+    // and after it, as a setter in the object of the app can use the old one
     clearDateTimeFormat(_context, locale, format)
     _context.datetimeFormats[locale] = format
+    clearDateTimeFormat(_context, locale, format)
     if (!inBrowser) {
       _datetimeFormats.value = _context.datetimeFormats
     }
@@ -2888,9 +2892,11 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
-    // clear the cached formatters before assignment, as a sync watcher can use the new format
+    // clear the cached formatters before assignment, as a sync watcher can use the new format,
+    // and after it, as a setter in the object of the app can use the old one
     clearNumberFormat(_context, locale, format)
     _context.numberFormats[locale] = format
+    clearNumberFormat(_context, locale, format)
     if (!inBrowser) {
       _numberFormats.value = _context.numberFormats
     }

@@ -2606,6 +2606,19 @@ describe('getLocaleMessage / setLocaleMessage / mergeLocaleMessage', () => {
   })
 })
 
+// an accessor that calls `use` before it stores a new value
+function withSetter<T>(key: string, value: T, use: () => void) {
+  return Object.defineProperty({} as Record<string, T>, key, {
+    configurable: true,
+    enumerable: true,
+    get: () => value,
+    set(next: T) {
+      use()
+      value = next
+    }
+  })
+}
+
 describe('getDateTimeFormat / setDateTimeFormat / mergeDateTimeFormat', () => {
   test('basic', () => {
     const { getDateTimeFormat, setDateTimeFormat, mergeDateTimeFormat } =
@@ -2735,6 +2748,29 @@ describe('getDateTimeFormat / setDateTimeFormat / mergeDateTimeFormat', () => {
     expect(formatted.value).toBe('June 24')
     expect(read()).toBe('June 24')
     stop()
+  })
+
+  test('a setter in the given formats can use the old format', () => {
+    const read = () => d(Date.UTC(2024, 5, 1), 'short')
+    const formats = withSetter<Record<string, string>>(
+      'short',
+      { year: 'numeric', timeZone: 'UTC' },
+      read
+    )
+    const { d, setDateTimeFormat, mergeDateTimeFormat } =
+      createComposer<ComposerOptions>({
+        locale: 'en-US',
+        datetimeFormats: withSetter('en-US', formats, read)
+      })
+    expect(read()).toBe('2024')
+
+    mergeDateTimeFormat('en-US', {
+      short: { year: '2-digit', timeZone: 'UTC' }
+    })
+    expect(read()).toBe('24')
+
+    setDateTimeFormat('en-US', { short: { month: 'long', timeZone: 'UTC' } })
+    expect(read()).toBe('June')
   })
 })
 
@@ -2916,6 +2952,23 @@ describe('getNumberFormat / setNumberFormat / mergeNumberFormat', () => {
 
     expect(merged).toBe('1 1.0')
     expect(created).toBe(1)
+  })
+
+  test('a setter in the given formats can use the old format', () => {
+    const read = () => n(1, 'decimal')
+    const formats = withSetter('decimal', { minimumFractionDigits: 0 }, read)
+    const { n, setNumberFormat, mergeNumberFormat } =
+      createComposer<ComposerOptions>({
+        locale: 'en-US',
+        numberFormats: withSetter('en-US', formats, read)
+      })
+    expect(read()).toBe('1')
+
+    mergeNumberFormat('en-US', { decimal: { minimumFractionDigits: 1 } })
+    expect(read()).toBe('1.0')
+
+    setNumberFormat('en-US', { decimal: { minimumFractionDigits: 2 } })
+    expect(read()).toBe('1.00')
   })
 })
 
