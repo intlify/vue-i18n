@@ -657,6 +657,46 @@ describe('fallbackRoot', () => {
     expect(composer.fallbackRoot).toEqual(true)
   })
 
+  test('explicit false overrides a root that allows fallback', () => {
+    const root = createComposer({
+      locale: 'en',
+      fallbackRoot: true,
+      missingWarn: false,
+      messages: { en: { title: 'Root title', menu: { about: 'About' } } }
+    })
+    const local = createComposer({ __root: root, fallbackRoot: false })
+
+    expect(local.t('title')).toBe('title')
+    expect(local.te('title')).toBe(false)
+    expect(local.tm('menu')).toEqual({})
+  })
+
+  test('explicit true overrides a root that disables fallback', () => {
+    const root = createComposer({
+      locale: 'en',
+      fallbackRoot: false,
+      fallbackWarn: false,
+      missingWarn: false,
+      messages: { en: { title: 'Root title' } }
+    })
+    const local = createComposer({ __root: root, fallbackRoot: true })
+
+    expect(local.t('title')).toBe('Root title')
+  })
+
+  test('inherits false when the option is omitted', () => {
+    const root = createComposer({
+      locale: 'en',
+      fallbackRoot: false,
+      missingWarn: false,
+      messages: { en: { title: 'Root title' } }
+    })
+    const local = createComposer({ __root: root, inheritLocale: true })
+
+    expect(local.fallbackRoot).toBe(false)
+    expect(local.t('title')).toBe('title')
+  })
+
   test('warnings', () => {
     const mockWarn = vi.spyOn(shared, 'warn')
     mockWarn.mockImplementation(() => {})
