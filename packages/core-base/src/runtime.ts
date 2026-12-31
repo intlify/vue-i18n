@@ -405,7 +405,8 @@ function modifyVNodes<T>(vnodes: unknown[], modifier: LinkedModify<T>): MessageT
     }
     if (isObject(part) && part.type !== COMMENT_VNODE_TYPE) {
       if (part.type === FRAGMENT_VNODE_TYPE && isArray(part.children)) {
-        return part.children.map(modifyPart)
+        // keep the vnode for its key. `dynamicChildren` has the children before the modifier
+        return { ...part, children: part.children.map(modifyPart), dynamicChildren: null }
       }
       index++
     }

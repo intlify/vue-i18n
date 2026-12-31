@@ -439,6 +439,28 @@ describe('linked messages with modifiers', () => {
     ).toEqual('<p>DEAR BOB <b>x</b>AL <b>x</b>, WELCOME BACK</p>')
   })
 
+  test('keyed fragments of a slot keep their elements in a new order', async () => {
+    const i18n = createI18n({
+      locale: 'en',
+      messages: { en: { greeting: 'dear {names}', upper: '@.upper:greeting' } }
+    })
+    const names = ref(['Bob', 'Al'])
+    const App = defineComponent({
+      setup: () => ({ names }),
+      template: `<i18n-t tag="p" keypath="upper"><template #names><template v-for="name in names" :key="name">{{ name }}<input></template></template></i18n-t>`
+    })
+    const wrapper = await mount(App, i18n)
+    const [bob, al] = wrapper.rootEl.querySelectorAll('input')
+
+    names.value = ['Al', 'Bob', 'Cy']
+    await nextTick()
+
+    const inputs = wrapper.rootEl.querySelectorAll('input')
+    expect(wrapper.html()).toEqual('<p>DEAR AL<input>BOB<input>CY<input></p>')
+    expect(inputs[0]).toBe(al)
+    expect(inputs[1]).toBe(bob)
+  })
+
   test('text and comments in a slot', async () => {
     expect(await render('upper', '<template #name>Bob<i v-if="false" /></template>')).toEqual(
       '<p>DEAR BOB<!--v-if-->, WELCOME BACK</p>'
