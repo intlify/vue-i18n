@@ -89,7 +89,7 @@ For more advanced usage, see the [Composition API guide](../advanced/composition
 
 ## Predefined implicit arguments
 
-If you pass a number as `count` or `n`, `$t` can use it to select the plural form without a separate numeric argument.
+You don’t need to explicitly give the number for pluralization.
 
 Let’s look at an example to understand what that means!
 
@@ -113,28 +113,48 @@ The number can be accessed within locale messages via predefined named arguments
 The following is an example of using `$t`:
 
 ```html
-<p>{{ $t('apple', 1000) }}</p>
-<p>{{ $t('apple', { count: $n(1000) }, 1000) }}</p>
+<p>{{ $t('apple', 10, { named: { count: 10 } }) }}</p>
+<p>{{ $t('apple', 10) }}</p>
 
 <p>{{ $t('banana', 1, { named: { n: 1 } }) }}</p>
 <p>{{ $t('banana', 1) }}</p>
 <p>{{ $t('banana', 100, { named: { n: 'too many' } }) }}</p>
 ```
 
-By default, `$t` inserts the number without formatting it. To display the locale’s digits and separators, use [`$n`](./number.md) for the named value. Since `$n` returns a string, pass the original number as the third argument to select the plural form.
+In the above some examples, the first argument is the locale messages key and the second argument is the numeric value or object.
 
-With the `en` locale, the result is:
+If an object is specified, it’s equivalent to Named interpolation. You can interpolate `n` or `count` with arguments implicit in the pluralization message by giving it.
+
+As result the below:
 
 ```html
-<p>1000 apples</p>
-<p>1,000 apples</p>
+<p>10 apples</p>
+<p>10 apples</p>
 
 <p>1 banana</p>
 <p>1 banana</p>
 <p>too many bananas</p>
 ```
 
-With the same messages under `en-u-nu-arab`, the second line displays `١٬٠٠٠ apples` using Arabic-Indic digits.
+### Format the number
+
+`{count}` and `{n}` show the number as it is. To show it in the format of the locale, pass the result of [`$n`](./number.md) as the named value, and the number itself as the last argument:
+
+```html
+<p>{{ $t('apple', 1000) }}</p>
+<p>{{ $t('apple', { count: $n(1000) }, 1000) }}</p>
+```
+
+As result the below:
+
+```html
+<p>1000 apples</p>
+<p>1,000 apples</p>
+```
+
+`$n` returns a string, so it cannot select the plural form. Without the last argument, the result is `one apple`.
+
+In a locale with other digits, such as `en-u-nu-arab`, the second line is `١٬٠٠٠ apples`.
 
 ## Automatic Pluralization with `Intl.PluralRules`
 
