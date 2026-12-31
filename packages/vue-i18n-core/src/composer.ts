@@ -25,6 +25,7 @@ import {
   assign,
   deepCopy,
   getOwn,
+  hasOwn,
   inBrowser,
   isArray,
   isBoolean,
@@ -44,6 +45,7 @@ import {
   onScopeDispose,
   ref,
   shallowRef,
+  triggerRef,
   watch
 } from 'vue'
 import { I18nErrorCodes, createI18nError } from './errors'
@@ -80,6 +82,7 @@ import type {
   CoreInternalContext,
   CoreMissingHandler,
   CoreMissingType,
+  CoreOptions,
   DateTimeFormat,
   DateTimeFormats as DateTimeFormatsType,
   DateTimeOptions,
@@ -2083,6 +2086,10 @@ export function createComposer(options: any = {}): any {
     )
   )
 
+  // On the server, every update of the messages triggers `_messages`. This ref has the same object
+  // and is triggered only for a new locale, so that `availableLocales` changes as in browsers.
+  const _locales = inBrowser ? _messages : shallowRef(_messages.value)
+
   // prettier-ignore
   const _datetimeFormats = !__LITE__
     ? _ref<DateTimeFormatsType>(
@@ -2163,9 +2170,7 @@ export function createComposer(options: any = {}): any {
   let _pluralRules = options.pluralRules || (__root && __root.pluralRules)
 
   // runtime context
-  let _context: CoreContext
-
-  const getCoreContext = (): CoreContext => {
+  const getCoreContext = () => {
     _isGlobal && setFallbackContext(null)
 
     const ctxOptions = {
@@ -2193,14 +2198,22 @@ export function createComposer(options: any = {}): any {
       ;(ctxOptions as any).numberFormats = _numberFormats.value
     }
 
-    const ctx = createCoreContext(ctxOptions as any)
+    const ctx = createCoreContext<
+      string,
+      CoreOptions,
+      LocaleMessages<LocaleMessage<Message>>,
+      DateTimeFormatsType,
+      NumberFormatsType,
+      Locale
+    >(ctxOptions as any)
     _isGlobal && setFallbackContext(ctx)
 
     return ctx
   }
 
-  // eslint-disable-next-line prefer-const
-  _context = getCoreContext()
+  // Write through the context's shared resource objects so that watchEffect doesn't track
+  // the shallow refs that these writes trigger on the server.
+  const _context = getCoreContext()
   updateFallbackLocale(_context, _locale.value, _fallbackLocale.value)
 
   // track reactivity
@@ -2726,6 +2739,16 @@ export function createComposer(options: any = {}): any {
     return (getOwn(_messages.value, locale) || {}) as LocaleMessage<Message>
   }
 
+  // `_messages` is not deeply reactive on the server, so trigger it by hand
+  function triggerMessages(hadLocale: boolean): void {
+    if (!inBrowser) {
+      triggerRef(_messages)
+      if (!hadLocale) {
+        triggerRef(_locales)
+      }
+    }
+  }
+
   // setLocaleMessage
   function setLocaleMessage(locale: Locale, message: LocaleMessage<Message>) {
     if (isUnsafeLocale(locale)) {
@@ -2738,8 +2761,9 @@ export function createComposer(options: any = {}): any {
     if (flatJson) {
       convertFlatJson(message)
     }
-    _messages.value[locale] = message
-    _context.messages = _messages.value as typeof _context.messages
+    const hadLocale = hasOwn(_context.messages, locale)
+    _context.messages[locale] = message
+    triggerMessages(hadLocale)
   }
 
   // mergeLocaleMessage
@@ -2754,8 +2778,9 @@ export function createComposer(options: any = {}): any {
     if (__DEV__ && inBrowser) {
       message = resolveLocaleMessage(message, locale)
     }
-    _messages.value[locale] = getOwn(_messages.value, locale) || {}
-    const target = _messages.value[locale]
+    const hadLocale = hasOwn(_context.messages, locale)
+    _context.messages[locale] = getOwn(_context.messages, locale) || {}
+    const target = _context.messages[locale]
     // record first: a sync watcher can replace the locale during the copy, and the copy can fail halfway
     if (__DEV__ && inBrowser) {
       recordLocaleWrite(target, message)
@@ -2768,7 +2793,7 @@ export function createComposer(options: any = {}): any {
     } else {
       deepCopy(message, target)
     }
-    _context.messages = _messages.value as typeof _context.messages
+    triggerMessages(hadLocale)
   }
 
   // getDateTimeFormat
@@ -2781,9 +2806,11 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
-    _datetimeFormats.value[locale] = format
-    _context.datetimeFormats = _datetimeFormats.value
+    _context.datetimeFormats[locale] = format
     clearDateTimeFormat(_context, locale, format)
+    if (!inBrowser) {
+      triggerRef(_datetimeFormats)
+    }
   }
 
   // mergeDateTimeFormat
@@ -2791,12 +2818,14 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
-    _datetimeFormats.value[locale] = assign(
-      getOwn(_datetimeFormats.value, locale) || {},
+    _context.datetimeFormats[locale] = assign(
+      getOwn(_context.datetimeFormats, locale) || {},
       format
     )
-    _context.datetimeFormats = _datetimeFormats.value
     clearDateTimeFormat(_context, locale, format)
+    if (!inBrowser) {
+      triggerRef(_datetimeFormats)
+    }
   }
 
   // getNumberFormat
@@ -2809,9 +2838,11 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
-    _numberFormats.value[locale] = format
-    _context.numberFormats = _numberFormats.value
+    _context.numberFormats[locale] = format
     clearNumberFormat(_context, locale, format)
+    if (!inBrowser) {
+      triggerRef(_numberFormats)
+    }
   }
 
   // mergeNumberFormat
@@ -2819,12 +2850,14 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
-    _numberFormats.value[locale] = assign(
-      getOwn(_numberFormats.value, locale) || {},
+    _context.numberFormats[locale] = assign(
+      getOwn(_context.numberFormats, locale) || {},
       format
     )
-    _context.numberFormats = _numberFormats.value
     clearNumberFormat(_context, locale, format)
+    if (!inBrowser) {
+      triggerRef(_numberFormats)
+    }
   }
 
   // for debug
@@ -2873,7 +2906,7 @@ export function createComposer(options: any = {}): any {
       }
     },
     get availableLocales(): Locale[] {
-      return Object.keys(_messages.value).sort()
+      return Object.keys(_locales.value).sort()
     },
     messages,
     get modifiers(): LinkedModifiers<Message> {
