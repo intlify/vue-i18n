@@ -2009,6 +2009,30 @@ function createServerRef<T>(source: T | Ref<T>): Ref<T> {
   }))
 }
 
+/**
+ * Merge formats into the formats of a locale, one by one
+ *
+ * @remarks
+ * `target` is reactive in browsers, so a sync watcher runs after each write, and it can use any of the formats.
+ * So the cached formatters of a format have to be cleared right before the format is written
+ */
+function mergeFormats<Format extends Record<string, unknown>>(
+  target: Format,
+  source: Format,
+  clearCache: (formats: Format) => void
+): Format {
+  for (const key in source) {
+    if (hasOwn(source, key)) {
+      const format = { [key]: source[key] } as Format
+      clearCache(format)
+      assign(target, format)
+    }
+  }
+  // a sync watcher can also replace the formats of the locale. The caller sets `target` back, so clear all of its formats
+  clearCache(target)
+  return target
+}
+
 export function createComposer<
   Options extends ComposerOptions = ComposerOptions,
   Messages extends Record<string, any> = Options['messages'] extends Record<
@@ -2841,10 +2865,10 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
-    clearDateTimeFormat(_context, locale, format)
-    _context.datetimeFormats[locale] = assign(
+    _context.datetimeFormats[locale] = mergeFormats(
       getOwn(_context.datetimeFormats, locale) || {},
-      format
+      format,
+      formats => clearDateTimeFormat(_context, locale, formats)
     )
     if (!inBrowser) {
       _datetimeFormats.value = _context.datetimeFormats
@@ -2874,10 +2898,10 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
-    clearNumberFormat(_context, locale, format)
-    _context.numberFormats[locale] = assign(
+    _context.numberFormats[locale] = mergeFormats(
       getOwn(_context.numberFormats, locale) || {},
-      format
+      format,
+      formats => clearNumberFormat(_context, locale, formats)
     )
     if (!inBrowser) {
       _numberFormats.value = _context.numberFormats
