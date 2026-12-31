@@ -28,7 +28,7 @@ AnyChar ::= [#x0-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF];  (* Unicode cha
 SpecialChar ::= "{" | "}" | "|" | "@";
 TextEscape ::= #x005C (SpecialChar | #x005C);  (* \{, \}, \|, \@, \\ *)
 TextChar ::= TextEscape | (AnyChar - SpecialChar);
-LinkedKeyChar ::= AnyChar - LinkedKeySpecialChar;
+LinkedKeyChar ::= AnyChar - LinkedKeySpecialChar;  (* but not the \ of a TextEscape *)
 LinkedKeySpecialChar ::= "{" | "@" | "|" | "(" | ")" | Space;
 
 (* literals *)
