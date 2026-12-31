@@ -2606,6 +2606,19 @@ describe('getLocaleMessage / setLocaleMessage / mergeLocaleMessage', () => {
   })
 })
 
+// an accessor that calls `use` before it stores a new value
+function withSetter<T>(key: string, value: T, use: () => void) {
+  return Object.defineProperty({} as Record<string, T>, key, {
+    configurable: true,
+    enumerable: true,
+    get: () => value,
+    set(next: T) {
+      use()
+      value = next
+    }
+  })
+}
+
 describe('getDateTimeFormat / setDateTimeFormat / mergeDateTimeFormat', () => {
   test('basic', () => {
     const { getDateTimeFormat, setDateTimeFormat, mergeDateTimeFormat } =
@@ -2681,6 +2694,84 @@ describe('getDateTimeFormat / setDateTimeFormat / mergeDateTimeFormat', () => {
       }
     })
   })
+
+  test('a sync watcher sees the new format', () => {
+    const { d, setDateTimeFormat, mergeDateTimeFormat } =
+      createComposer<ComposerOptions>({
+        locale: 'en-US',
+        datetimeFormats: {
+          'en-US': {
+            short: { year: 'numeric', timeZone: 'UTC' }
+          }
+        }
+      })
+    const formatted = computed(() => d(Date.UTC(2024, 5, 1), 'short'))
+    const seen: string[] = []
+    const stop = watch(formatted, value => seen.push(value), { flush: 'sync' })
+
+    expect(formatted.value).toBe('2024')
+
+    setDateTimeFormat('en-US', {
+      short: { year: '2-digit', timeZone: 'UTC' }
+    })
+    mergeDateTimeFormat('en-US', {
+      short: { month: 'long', timeZone: 'UTC' }
+    })
+    stop()
+
+    expect(seen).toEqual(['24', 'June'])
+    expect(formatted.value).toBe('June')
+  })
+
+  test('a sync watcher sees all formats that are merged at once', () => {
+    const { d, mergeDateTimeFormat } = createComposer<ComposerOptions>({
+      locale: 'en-US',
+      datetimeFormats: {
+        'en-US': {
+          short: { year: 'numeric', timeZone: 'UTC' },
+          long: { year: 'numeric', timeZone: 'UTC' }
+        }
+      }
+    })
+    const read = () =>
+      ['long', 'short'].map(key => d(Date.UTC(2024, 5, 1), key)).join(' ')
+    const formatted = computed(read)
+    const stop = watch(formatted, () => {}, { flush: 'sync' })
+
+    expect(formatted.value).toBe('2024 2024')
+
+    mergeDateTimeFormat('en-US', {
+      short: { year: '2-digit', timeZone: 'UTC' },
+      long: { month: 'long', timeZone: 'UTC' }
+    })
+
+    expect(formatted.value).toBe('June 24')
+    expect(read()).toBe('June 24')
+    stop()
+  })
+
+  test('a setter in the given formats can use the old format', () => {
+    const read = () => d(Date.UTC(2024, 5, 1), 'short')
+    const formats = withSetter<Record<string, string>>(
+      'short',
+      { year: 'numeric', timeZone: 'UTC' },
+      read
+    )
+    const { d, setDateTimeFormat, mergeDateTimeFormat } =
+      createComposer<ComposerOptions>({
+        locale: 'en-US',
+        datetimeFormats: withSetter('en-US', formats, read)
+      })
+    expect(read()).toBe('2024')
+
+    mergeDateTimeFormat('en-US', {
+      short: { year: '2-digit', timeZone: 'UTC' }
+    })
+    expect(read()).toBe('24')
+
+    setDateTimeFormat('en-US', { short: { month: 'long', timeZone: 'UTC' } })
+    expect(read()).toBe('June')
+  })
 })
 
 describe('getNumberFormat / setNumberFormat / mergeNumberFormat', () => {
@@ -2739,6 +2830,145 @@ describe('getNumberFormat / setNumberFormat / mergeNumberFormat', () => {
         useGrouping: false
       }
     })
+  })
+
+  test('a sync watcher sees the new format', () => {
+    const { n, setNumberFormat, mergeNumberFormat } =
+      createComposer<ComposerOptions>({
+        locale: 'en-US',
+        numberFormats: {
+          'en-US': {
+            decimal: { minimumFractionDigits: 0 }
+          }
+        }
+      })
+    const formatted = computed(() => n(1, 'decimal'))
+    const seen: string[] = []
+    const stop = watch(formatted, value => seen.push(value), { flush: 'sync' })
+
+    expect(formatted.value).toBe('1')
+
+    setNumberFormat('en-US', {
+      decimal: { minimumFractionDigits: 1 }
+    })
+    mergeNumberFormat('en-US', {
+      decimal: { minimumFractionDigits: 2 }
+    })
+    stop()
+
+    expect(seen).toEqual(['1.0', '1.00'])
+    expect(formatted.value).toBe('1.00')
+  })
+
+  test('a sync watcher sees all formats that are merged at once', () => {
+    const { n, mergeNumberFormat } = createComposer<ComposerOptions>({
+      locale: 'en-US',
+      numberFormats: {
+        'en-US': {
+          short: { minimumFractionDigits: 0 },
+          long: { minimumFractionDigits: 0 }
+        }
+      }
+    })
+    const read = () => ['long', 'short'].map(key => n(1, key)).join(' ')
+    const formatted = computed(read)
+    const stop = watch(formatted, () => {}, { flush: 'sync' })
+
+    expect(formatted.value).toBe('1 1')
+
+    mergeNumberFormat('en-US', {
+      short: { minimumFractionDigits: 1 },
+      long: { minimumFractionDigits: 2 }
+    })
+
+    expect(formatted.value).toBe('1.00 1.0')
+    expect(read()).toBe('1.00 1.0')
+    stop()
+  })
+
+  test('a sync watcher can replace the formats during a merge', () => {
+    const { n, getNumberFormat, setNumberFormat, mergeNumberFormat } =
+      createComposer<ComposerOptions>({
+        locale: 'en-US',
+        numberFormats: {
+          'en-US': {
+            short: { minimumFractionDigits: 0 },
+            long: { minimumFractionDigits: 0 }
+          }
+        }
+      })
+    const read = () => ['long', 'short'].map(key => n(1, key)).join(' ')
+    const formatted = computed(read)
+    let replaced = false
+    const stop = watch(
+      formatted,
+      () => {
+        if (!replaced) {
+          replaced = true
+          setNumberFormat('en-US', {
+            short: { minimumFractionDigits: 3 },
+            long: { minimumFractionDigits: 3 }
+          })
+        }
+      },
+      { flush: 'sync' }
+    )
+
+    expect(formatted.value).toBe('1 1')
+
+    mergeNumberFormat('en-US', {
+      short: { minimumFractionDigits: 1 },
+      long: { minimumFractionDigits: 2 }
+    })
+
+    // the merge sets the formats that it started with
+    expect(getNumberFormat('en-US')).toEqual({
+      short: { minimumFractionDigits: 1 },
+      long: { minimumFractionDigits: 2 }
+    })
+    expect(formatted.value).toBe('1.00 1.0')
+    expect(read()).toBe('1.00 1.0')
+    stop()
+  })
+
+  test('a merge keeps the cached formatters of the other formats', () => {
+    const { n, mergeNumberFormat } = createComposer<ComposerOptions>({
+      locale: 'en-US',
+      numberFormats: {
+        'en-US': {
+          short: { minimumFractionDigits: 0 },
+          long: { minimumFractionDigits: 0 }
+        }
+      }
+    })
+    const read = () => ['long', 'short'].map(key => n(1, key)).join(' ')
+    expect(read()).toBe('1 1')
+
+    const spy = vi.spyOn(Intl, 'NumberFormat')
+    mergeNumberFormat('en-US', { short: { minimumFractionDigits: 1 } })
+    const merged = read()
+    const created = spy.mock.calls.length
+    spy.mockRestore()
+
+    expect(merged).toBe('1 1.0')
+    expect(created).toBe(1)
+  })
+
+  test('a setter in the given formats can use the old format', () => {
+    const read = () => n(1, 'decimal')
+    const formats = withSetter('decimal', { minimumFractionDigits: 0 }, read)
+    const { n, setNumberFormat, mergeNumberFormat } =
+      createComposer<ComposerOptions>({
+        locale: 'en-US',
+        numberFormats: withSetter('en-US', formats, read)
+      })
+    expect(read()).toBe('1')
+
+    mergeNumberFormat('en-US', { decimal: { minimumFractionDigits: 1 } })
+    expect(read()).toBe('1.0')
+
+    setNumberFormat('en-US', { decimal: { minimumFractionDigits: 2 } })
+    expect(read()).toBe('1.00')
   })
 })
 

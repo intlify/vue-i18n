@@ -2009,6 +2009,37 @@ function createServerRef<T>(source: T | Ref<T>): Ref<T> {
   }))
 }
 
+/**
+ * Merge formats into the formats of a locale, one by one
+ *
+ * @remarks
+ * The formats of a locale are reactive in browsers, so a sync watcher runs after each write, and it can use any of them.
+ * So the cached formatters of a format have to be cleared right before the format is written
+ */
+function mergeFormats<Format extends Record<string, unknown>>(
+  resources: Record<Locale, Format>,
+  locale: Locale,
+  source: Format,
+  clearCache: (formats: Format) => void
+): void {
+  const current = getOwn(resources, locale)
+  const target = current || ({} as Format)
+  for (const key in source) {
+    if (hasOwn(source, key)) {
+      const format = { [key]: source[key] } as Format
+      clearCache(format)
+      assign(target, format)
+    }
+  }
+  // a sync watcher has replaced the formats of the locale, and this merge sets them back
+  if (getOwn(resources, locale) !== current) {
+    clearCache(target)
+  }
+  resources[locale] = target
+  // a setter in the object of the app can use the old format before it stores the new one
+  clearCache(source)
+}
+
 export function createComposer<
   Options extends ComposerOptions = ComposerOptions,
   Messages extends Record<string, any> = Options['messages'] extends Record<
@@ -2828,6 +2859,9 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
+    // clear the cached formatters before assignment, as a sync watcher can use the new format,
+    // and after it, as a setter in the object of the app can use the old one
+    clearDateTimeFormat(_context, locale, format)
     _context.datetimeFormats[locale] = format
     clearDateTimeFormat(_context, locale, format)
     if (!inBrowser) {
@@ -2840,11 +2874,9 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
-    _context.datetimeFormats[locale] = assign(
-      getOwn(_context.datetimeFormats, locale) || {},
-      format
+    mergeFormats(_context.datetimeFormats, locale, format, formats =>
+      clearDateTimeFormat(_context, locale, formats)
     )
-    clearDateTimeFormat(_context, locale, format)
     if (!inBrowser) {
       _datetimeFormats.value = _context.datetimeFormats
     }
@@ -2860,6 +2892,9 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
+    // clear the cached formatters before assignment, as a sync watcher can use the new format,
+    // and after it, as a setter in the object of the app can use the old one
+    clearNumberFormat(_context, locale, format)
     _context.numberFormats[locale] = format
     clearNumberFormat(_context, locale, format)
     if (!inBrowser) {
@@ -2872,11 +2907,9 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
-    _context.numberFormats[locale] = assign(
-      getOwn(_context.numberFormats, locale) || {},
-      format
+    mergeFormats(_context.numberFormats, locale, format, formats =>
+      clearNumberFormat(_context, locale, formats)
     )
-    clearNumberFormat(_context, locale, format)
     if (!inBrowser) {
       _numberFormats.value = _context.numberFormats
     }
