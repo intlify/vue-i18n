@@ -13,4 +13,16 @@ test('components type check', () => {
   expectTypeOf(
     <DatetimeFormat format={'foo.bar'} value={new Date().getTime()} />
   ).toEqualTypeOf<JSX.Element>()
+
+  expectTypeOf(
+    <NumberFormat format={{ key: 'currency', currency: 'EUR' }} value={1000} />
+  ).toEqualTypeOf<JSX.Element>()
+  expectTypeOf(
+    <DatetimeFormat format={{ key: 'long', era: 'narrow' }} value={new Date()} />
+  ).toEqualTypeOf<JSX.Element>()
+
+  // @ts-expect-error the number format key must be a string
+  expectTypeOf(<NumberFormat format={{ key: 1, currency: 'EUR' }} value={1000} />)
+  // @ts-expect-error the datetime format key must be a string
+  expectTypeOf(<DatetimeFormat format={{ key: 1, era: 'narrow' }} value={new Date()} />)
 })
