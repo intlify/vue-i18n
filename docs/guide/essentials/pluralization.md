@@ -89,7 +89,7 @@ For more advanced usage, see the [Composition API guide](../advanced/composition
 
 ## Predefined implicit arguments
 
-You don’t need to explicitly give the number for pluralization.
+If you pass a number as `count` or `n`, `$t` can use it to select the plural form without a separate numeric argument.
 
 Let’s look at an example to understand what that means!
 
@@ -113,28 +113,28 @@ The number can be accessed within locale messages via predefined named arguments
 The following is an example of using `$t`:
 
 ```html
-<p>{{ $t('apple', 10, { named: { count: 10 } }) }}</p>
-<p>{{ $t('apple', 10) }}</p>
+<p>{{ $t('apple', 1000) }}</p>
+<p>{{ $t('apple', { count: $n(1000) }, 1000) }}</p>
 
 <p>{{ $t('banana', 1, { named: { n: 1 } }) }}</p>
 <p>{{ $t('banana', 1) }}</p>
 <p>{{ $t('banana', 100, { named: { n: 'too many' } }) }}</p>
 ```
 
-In the above some examples, the first argument is the locale messages key and the second argument is the numeric value or object.
+By default, `$t` inserts the number without formatting it. To display the locale’s digits and separators, use [`$n`](./number.md) for the named value. Since `$n` returns a string, pass the original number as the third argument to select the plural form.
 
-If an object is specified, it’s equivalent to Named interpolation. You can interpolate `n` or `count` with arguments implicit in the pluralization message by giving it.
-
-As result the below:
+With the `en` locale, the result is:
 
 ```html
-<p>10 apples</p>
-<p>10 apples</p>
+<p>1000 apples</p>
+<p>1,000 apples</p>
 
 <p>1 banana</p>
 <p>1 banana</p>
 <p>too many bananas</p>
 ```
+
+With the same messages under `en-u-nu-arab`, the second line displays `١٬٠٠٠ apples` using Arabic-Indic digits.
 
 ## Automatic Pluralization with `Intl.PluralRules`
 
