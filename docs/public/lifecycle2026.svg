@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 688 292" width="688" height="292">
   <title>Vue I18n Maintenance Status</title>
-  <desc>v9 and v10: maintenance (hotfix only) until 2025-12-31, EOL since 2026-01-01. v11: active. v12: pre-release (alpha or later).</desc>
+  <desc>From 2025-07-01 to 2027-07-01. v9 and v10: maintenance (hotfix only) from 2025-07-01 to 2025-12-31, EOL since 2026-01-01. v11: active. v12: pre-release (alpha or later).</desc>
 
   <style>
     text { font: 15px Inter, ui-sans-serif, system-ui, sans-serif; fill: #3c3c43; }
