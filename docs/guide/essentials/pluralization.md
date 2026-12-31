@@ -65,7 +65,7 @@ As result the below:
 
 ## Predefined implicit arguments
 
-You don’t need to explicitly give the number for pluralization.
+You only need to give the number for pluralization once: as an argument, or as the named value that the message uses (`count` or `n`).
 
 Let’s look at an example to understand what that means!
 
