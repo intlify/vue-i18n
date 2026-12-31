@@ -319,7 +319,8 @@ export function createTokenizer(
         ch === TokenChars.LinkedDelimiter ||
         ch === TokenChars.LinkedDot ||
         ch === SPACE ||
-        !ch
+        !ch ||
+        isTextEscapeStart(scnr)
       ) {
         return false
       } else {
@@ -332,6 +333,22 @@ export function createTokenizer(
     scnr.resetPeek()
 
     return ret
+  }
+
+  // TextEscape ::= #x005C (SpecialChar | #x005C) (spec/syntax.ebnf)
+  function isTextEscapeStart(scnr: Scanner): boolean {
+    if (scnr.currentPeek() !== '\\') {
+      return false
+    }
+
+    const ch = scnr.charAt(scnr.index() + scnr.peekOffset() + 1)
+    return (
+      ch === TokenChars.BraceLeft ||
+      ch === TokenChars.BraceRight ||
+      ch === TokenChars.LinkedAlias ||
+      ch === TokenChars.Pipe ||
+      ch === '\\'
+    )
   }
 
   function isPluralStart(scnr: Scanner): boolean {
@@ -450,23 +467,9 @@ export function createTokenizer(
 
     while (true) {
       const ch = scnr.currentChar()
-      if (ch === '\\') {
-        const nextCh = scnr.peek()
-        if (
-          nextCh === TokenChars.BraceLeft ||
-          nextCh === TokenChars.BraceRight ||
-          nextCh === TokenChars.LinkedAlias ||
-          nextCh === TokenChars.Pipe ||
-          nextCh === '\\'
-        ) {
-          buf += ch + nextCh
-          scnr.next()
-          scnr.next()
-        } else {
-          scnr.resetPeek()
-          buf += ch
-          scnr.next()
-        }
+      if (ch === '\\' && isTextEscapeStart(scnr)) {
+        buf += ch + scnr.next()
+        scnr.next()
       } else if (
         ch === TokenChars.BraceLeft ||
         ch === TokenChars.BraceRight ||
@@ -705,7 +708,11 @@ export function createTokenizer(
 
     let buf = ''
     let ch: string | undefined
-    while ((ch = scnr.currentChar()) && isLinkedKeyChar(ch)) {
+    while (
+      (ch = scnr.currentChar()) &&
+      isLinkedKeyChar(ch) &&
+      !isTextEscapeStart(scnr)
+    ) {
       buf += ch
       scnr.next()
     }
