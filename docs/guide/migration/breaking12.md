@@ -1015,4 +1015,5 @@ const { t } = useI18n({ useScope: 'local', fallbackRoot: false })
 ### Migration
 
 - If a component now shows keys instead of messages, remove `fallbackRoot: false`, or add the missing messages to its scope.
-- If you set `composer.fallbackRoot = false` after `useI18n()` because the option had no effect, you can pass the option instead.
+- If the component gets `false` from a parent scope, pass `fallbackRoot: true` to use the messages of that parent scope. The messages of the global scope are used only if the parent scope falls back to it.
+- If you set `composer.fallbackRoot = false` for a local or isolated scope because the option had no effect, you can pass the option to `useI18n()` instead.
