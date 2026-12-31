@@ -2828,8 +2828,9 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
-    _context.datetimeFormats[locale] = format
+    // clear the cached formatters before assignment, as a sync watcher can use the new format
     clearDateTimeFormat(_context, locale, format)
+    _context.datetimeFormats[locale] = format
     if (!inBrowser) {
       _datetimeFormats.value = _context.datetimeFormats
     }
@@ -2840,11 +2841,11 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
+    clearDateTimeFormat(_context, locale, format)
     _context.datetimeFormats[locale] = assign(
       getOwn(_context.datetimeFormats, locale) || {},
       format
     )
-    clearDateTimeFormat(_context, locale, format)
     if (!inBrowser) {
       _datetimeFormats.value = _context.datetimeFormats
     }
@@ -2860,8 +2861,9 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
-    _context.numberFormats[locale] = format
+    // clear the cached formatters before assignment, as a sync watcher can use the new format
     clearNumberFormat(_context, locale, format)
+    _context.numberFormats[locale] = format
     if (!inBrowser) {
       _numberFormats.value = _context.numberFormats
     }
@@ -2872,11 +2874,11 @@ export function createComposer(options: any = {}): any {
     if (isUnsafeLocale(locale)) {
       return
     }
+    clearNumberFormat(_context, locale, format)
     _context.numberFormats[locale] = assign(
       getOwn(_context.numberFormats, locale) || {},
       format
     )
-    clearNumberFormat(_context, locale, format)
     if (!inBrowser) {
       _numberFormats.value = _context.numberFormats
     }

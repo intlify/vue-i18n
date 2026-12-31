@@ -2681,6 +2681,34 @@ describe('getDateTimeFormat / setDateTimeFormat / mergeDateTimeFormat', () => {
       }
     })
   })
+
+  test('a sync watcher sees the new format', () => {
+    const { d, setDateTimeFormat, mergeDateTimeFormat } =
+      createComposer<ComposerOptions>({
+        locale: 'en-US',
+        datetimeFormats: {
+          'en-US': {
+            short: { year: 'numeric', timeZone: 'UTC' }
+          }
+        }
+      })
+    const formatted = computed(() => d(Date.UTC(2024, 5, 1), 'short'))
+    const seen: string[] = []
+    const stop = watch(formatted, value => seen.push(value), { flush: 'sync' })
+
+    expect(formatted.value).toBe('2024')
+
+    setDateTimeFormat('en-US', {
+      short: { year: '2-digit', timeZone: 'UTC' }
+    })
+    mergeDateTimeFormat('en-US', {
+      short: { month: 'long', timeZone: 'UTC' }
+    })
+    stop()
+
+    expect(seen).toEqual(['24', 'June'])
+    expect(formatted.value).toBe('June')
+  })
 })
 
 describe('getNumberFormat / setNumberFormat / mergeNumberFormat', () => {
@@ -2739,6 +2767,34 @@ describe('getNumberFormat / setNumberFormat / mergeNumberFormat', () => {
         useGrouping: false
       }
     })
+  })
+
+  test('a sync watcher sees the new format', () => {
+    const { n, setNumberFormat, mergeNumberFormat } =
+      createComposer<ComposerOptions>({
+        locale: 'en-US',
+        numberFormats: {
+          'en-US': {
+            decimal: { minimumFractionDigits: 0 }
+          }
+        }
+      })
+    const formatted = computed(() => n(1, 'decimal'))
+    const seen: string[] = []
+    const stop = watch(formatted, value => seen.push(value), { flush: 'sync' })
+
+    expect(formatted.value).toBe('1')
+
+    setNumberFormat('en-US', {
+      decimal: { minimumFractionDigits: 1 }
+    })
+    mergeNumberFormat('en-US', {
+      decimal: { minimumFractionDigits: 2 }
+    })
+    stop()
+
+    expect(seen).toEqual(['1.0', '1.00'])
+    expect(formatted.value).toBe('1.00')
   })
 })
 
