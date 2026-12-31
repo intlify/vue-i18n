@@ -2894,6 +2894,29 @@ describe('getNumberFormat / setNumberFormat / mergeNumberFormat', () => {
     expect(read()).toBe('1.00 1.0')
     stop()
   })
+
+  test('a merge keeps the cached formatters of the other formats', () => {
+    const { n, mergeNumberFormat } = createComposer<ComposerOptions>({
+      locale: 'en-US',
+      numberFormats: {
+        'en-US': {
+          short: { minimumFractionDigits: 0 },
+          long: { minimumFractionDigits: 0 }
+        }
+      }
+    })
+    const read = () => ['long', 'short'].map(key => n(1, key)).join(' ')
+    expect(read()).toBe('1 1')
+
+    const spy = vi.spyOn(Intl, 'NumberFormat')
+    mergeNumberFormat('en-US', { short: { minimumFractionDigits: 1 } })
+    const merged = read()
+    const created = spy.mock.calls.length
+    spy.mockRestore()
+
+    expect(merged).toBe('1 1.0')
+    expect(created).toBe(1)
+  })
 })
 
 describe('locales named after Object.prototype properties', () => {
