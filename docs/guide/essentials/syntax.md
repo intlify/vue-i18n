@@ -161,7 +161,7 @@ As result the below:
 ```
 
 :::tip NOTE
-A linked key ends at a space, a tab, a line break, or one of `{`, `@`, `|`, `(` and `)`. Other characters, such as `.` and `!`, are read as part of the key. To put such a character right after a linked message, write the key with [Literal interpolation](#literal-interpolation): `@:{'message.the_world'}!!!!` results in `the world!!!!`.
+A linked key ends at a space, a tab, a line break, an [escape sequence](#escape-sequences), or one of `{`, `@`, `|`, `(` and `)`. Other characters, such as `.` and `!`, are read as part of the key. To put such a character right after a linked message, write the key with [Literal interpolation](#literal-interpolation): `@:{'message.the_world'}!!!!` results in `the world!!!!`.
 :::
 
 :::tip NOTE
