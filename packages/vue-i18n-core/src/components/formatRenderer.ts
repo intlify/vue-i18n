@@ -31,8 +31,9 @@ export interface FormattableProps<Value, Format> extends BaseFormatProps {
    * The format to use in the target component.
    *
    * Specify the format key string or the format as defined by the Intl API in ECMA 402.
+   * An object can also specify a format key and override its options.
    */
-  format?: string | Format
+  format?: string | (Format & { key?: string | undefined })
 }
 
 type FormatOptions = NumberOptions | DateTimeOptions
@@ -71,10 +72,8 @@ export function renderFormatter<
       if (isString(props.format)) {
         options.key = props.format
       } else if (isObject(props.format)) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        if (isString((props.format as any).key)) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          options.key = (props.format as any).key
+        if (isString(props.format.key)) {
+          options.key = props.format.key
         }
         // Filter out number format options only
         overrides = Object.keys(props.format).reduce((options, prop) => {
