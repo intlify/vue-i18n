@@ -112,6 +112,26 @@ As result the below:
 <p>too many bananas</p>
 ```
 
+### Format the number
+
+`{count}` and `{n}` show the number as it is. To show it in the format of the locale, pass the result of [`$n`](./number) as the named value, and the number itself as the last argument:
+
+```html
+<p>{{ $t('apple', 1000) }}</p>
+<p>{{ $t('apple', { count: $n(1000) }, 1000) }}</p>
+```
+
+As result the below:
+
+```html
+<p>1000 apples</p>
+<p>1,000 apples</p>
+```
+
+`$n` returns a string, so it cannot select the plural form. Without the last argument, the result is `one apple`.
+
+In a locale with other digits, such as `en-u-nu-arab`, the second line is `١٬٠٠٠ apples`.
+
 ## Custom Pluralization
 
 Such pluralization, however, does not apply to all languages (Slavic languages, for example, have different pluralization rules).
