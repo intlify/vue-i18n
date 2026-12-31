@@ -65,7 +65,7 @@ As result the below:
 
 ## Predefined implicit arguments
 
-You only need to give the number for pluralization once: as an argument, or as the named value that the message uses (`count` or `n`).
+When you pass the number for pluralization to `$t`, you don’t need to give it again as `count` or `n`.
 
 Let’s look at an example to understand what that means!
 
@@ -97,9 +97,9 @@ The following is an example of using `$t`:
 <p>{{ $t('banana', 100, { named: { n: 'too many' } }) }}</p>
 ```
 
-In the above some examples, the first argument is the locale messages key and the second argument is the numeric value or object.
+In the above examples, the first argument is the locale messages key, the second argument is the number for pluralization, and the third argument is an object of options.
 
-If an object is specified, it’s equivalent to Named interpolation. You can interpolate `n` or `count` with arguments implicit in the pluralization message by giving it.
+The `named` option is equivalent to Named interpolation. Use it to overwrite the implicit `count` or `n`.
 
 As result the below:
 
