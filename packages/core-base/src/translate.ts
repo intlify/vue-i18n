@@ -1125,7 +1125,8 @@ function getMessageContextOptions<Messages, Message = string>(
   // it returns `undefined` for a key that is not found
   const resolveMessage = (
     key: string,
-    useLinked: boolean
+    useLinked: boolean,
+    pluralIndex?: number
   ): MessageFunction<Message> | undefined => {
     let val = resolveValue(message, key)
     let targetLocale: Locale | undefined
@@ -1170,7 +1171,8 @@ function getMessageContextOptions<Messages, Message = string>(
     }
 
     // a message of another locale or scope is pluralized with the rule there, as `t()` of its key
-    // does. the rest of the context is the one of the outer message, which resolves its links
+    // does. the count and the rest of the context are the ones of the outer message, which resolves
+    // its links
     const withPluralRule = (msg: MessageFunction<Message>): MessageFunction<Message> =>
       targetLocale
         ? (ctx: MessageContext<Message>): MessageFunctionReturn<Message> =>
@@ -1180,8 +1182,7 @@ function getMessageContextOptions<Messages, Message = string>(
                   createMessageContext<Message>({
                     locale: targetLocale,
                     pluralRules: rules,
-                    pluralIndex: options.plural,
-                    named: options.named
+                    pluralIndex
                   }).plural(messages)
               })
             )

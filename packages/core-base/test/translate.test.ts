@@ -1265,6 +1265,30 @@ describe('plural forms of linked messages', () => {
       '(2 &lt;i&gt;red&lt;&#x2F;i&gt; cars)'
     )
   })
+
+  test('with the count of the outer message', () => {
+    const named = { n: 2 }
+    const link = ({ linked }: MessageContext) => {
+      named.n = 1
+      return linked('cars')
+    }
+    const ctx = create({ ja: { link }, en: { cars } }, { escapeParameter: true })
+    // not `2 car`. the count and the values are the ones at the start of the outer message
+    expect(translate(ctx, 'link', named)).toEqual('2 cars')
+  })
+
+  test('without reading the named values again', () => {
+    const color = vi.fn<() => string>(() => 'red')
+    const named = {
+      n: 2,
+      get color() {
+        return color()
+      }
+    }
+    const ctx = create({ ja: { link: '(@:cars)' }, en: { cars } })
+    expect(translate(ctx, 'link', named)).toEqual('(2 cars)')
+    expect(color).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('context postTranslation option', () => {
