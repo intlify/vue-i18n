@@ -31,6 +31,8 @@ env:
   CI: true
   NODE_OPTIONS: --max-old-space-size=6144
 
+# Run only one command in a step. On Windows, steps run in PowerShell: it goes on after a failed
+# command, and the step has only the result of the last one.
 jobs:
   build:
     name: Build
@@ -169,9 +171,10 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run unit tests
-        run: |
-          pnpm test:cover
-          pnpm test:vapor
+        run: pnpm test:cover
+
+      - name: Run Vapor tests
+        run: pnpm test:vapor
 
   test-e2e:
     name: E2E test

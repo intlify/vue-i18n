@@ -18,7 +18,11 @@ test('createI18nError', () => {
 // The errors link to this page in production (see `describeError()` of core-base). The docs site is
 // built from the `v11` branch, so a new code needs its row and its anchor in the page there, too.
 test('docs/guide/extra/errors.md explains all the errors', () => {
-  const page = readFileSync(path.resolve(__dirname, '../../../docs/guide/extra/errors.md'), 'utf8')
+  // on Windows, a checkout from before the `eol=lf` of `.gitattributes` still has CRLF
+  const page = readFileSync(
+    path.resolve(__dirname, '../../../docs/guide/extra/errors.md'),
+    'utf8'
+  ).replace(/\r\n/g, '\n')
   const major = `v${version.split('.')[0]}`
 
   // a section has the anchors of its errors, a heading, and a table: `| v11 | v12 | Error |`
