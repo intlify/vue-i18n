@@ -993,6 +993,153 @@ describe('context pluralRule option', () => {
   })
 })
 
+describe('plural forms of linked messages', () => {
+  // rules that take the same form for every number, so that the form shows which rule was used
+  const first: PluralizationRule = () => 0
+  const last: PluralizationRule = (_choice, length) => length - 1
+
+  const create = (messages: any, options: any = {}) =>
+    context({
+      locale: 'ja',
+      fallbackLocale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      pluralRules: { ja: first },
+      messages,
+      ...options
+    })
+
+  const cars = '{n} car | {n} cars'
+
+  test.each([
+    ['a text', cars],
+    [
+      'a compiled message',
+      baseCompile(cars, { jit: true, location: false }).ast
+    ],
+    [
+      'a message function',
+      ({ named, plural }: MessageContext) =>
+        [named('n'), plural(['car', 'cars'])].join(' ')
+    ]
+  ])('%s in a fallback locale', (_, cars) => {
+    const ctx = create({ ja: { link: '(@:cars)' }, en: { cars } })
+    for (const [count, text] of ['0 cars', '1 car', '2 cars'].entries()) {
+      expect(translate(ctx, 'cars', count)).toEqual(text)
+      expect(translate(ctx, 'link', count)).toEqual(`(${text})`)
+      expect(translate(ctx, 'link', { n: count })).toEqual(`(${text})`)
+    }
+  })
+
+  test('a message of the own locale next to one in a fallback locale', () => {
+    const ctx = create({
+      ja: { link: '(@:own) (@:cars) (@:own)', own: 'A | B' },
+      en: { cars }
+    })
+    expect(translate(ctx, 'link', 2)).toEqual('(A) (2 cars) (A)')
+  })
+
+  test('links in a linked message', () => {
+    const ctx = create({
+      ja: { link: '(@:garage)', own: 'A | B' },
+      en: {
+        garage:
+          '{n} garage, (@:cars), (@:own) | {n} garages, (@:cars), (@:own)',
+        cars
+      }
+    })
+    // `own` is resolved in `ja`, the locale of the outer message
+    expect(translate(ctx, 'link', 2)).toEqual('(2 garages, (2 cars), (A))')
+  })
+
+  test('a link back to the own locale', () => {
+    const ctx = create({
+      ja: { link: '(@:back)', own: 'A | B' },
+      en: { back: 'back to (@:own)' }
+    })
+    expect(translate(ctx, 'link', 2)).toEqual('(back to (A))')
+  })
+
+  test('a rule for more forms than the linked message has', () => {
+    // one | few | many
+    const ja: PluralizationRule = choice =>
+      choice === 1 ? 0 : choice < 5 ? 1 : 2
+    const ctx = create(
+      { ja: { link: '(@:cars)' }, en: { cars } },
+      { pluralRules: { ja } }
+    )
+    // not the key, which stands for a form that does not exist
+    expect(translate(ctx, 'link', 5)).toEqual('(5 cars)')
+  })
+
+  test('a text of the missing handler', () => {
+    const ctx = create(
+      { ja: { link: '(@:cars)' }, en: {} },
+      { missing: () => cars }
+    )
+    expect(translate(ctx, 'cars', 2)).toEqual('2 cars')
+    expect(translate(ctx, 'link', 2)).toEqual('(2 cars)')
+  })
+
+  test('with the rules of the context that has the message', () => {
+    const ctx = create(
+      {
+        ja: {
+          local: 'A | B',
+          link: '(@:local) (@:localEn) (@:root) (@:rootEn)'
+        },
+        en: { localEn: 'C | D' }
+      },
+      { pluralRules: { ja: first, en: last } }
+    )
+    ctx.fallbackContext = create(
+      { ja: { root: 'E | F' }, en: { rootEn: 'G | H' } },
+      { pluralRules: { ja: last, en: first } }
+    ) as any
+    expect(translate(ctx, 'link', 1)).toEqual('(A) (D) (F) (G)')
+  })
+
+  test('with escapeParameter', () => {
+    const ctx = create(
+      {
+        ja: { link: '(@:cars)' },
+        en: { cars: '{n} {color} car | {n} {color} cars' }
+      },
+      { escapeParameter: true }
+    )
+    expect(translate(ctx, 'link', { color: '<i>red</i>' }, 2)).toEqual(
+      '(2 &lt;i&gt;red&lt;&#x2F;i&gt; cars)'
+    )
+  })
+
+  test('with the count of the outer message', () => {
+    const named = { n: 2 }
+    const link = ({ linked }: MessageContext) => {
+      named.n = 1
+      return linked('cars')
+    }
+    const ctx = create(
+      { ja: { link }, en: { cars } },
+      { escapeParameter: true }
+    )
+    // not `2 car`. the count and the values are the ones at the start of the outer message
+    expect(translate(ctx, 'link', named)).toEqual('2 cars')
+  })
+
+  test('without reading the named values again', () => {
+    const color = vi.fn<() => string>(() => 'red')
+    const named = {
+      n: 2,
+      get color() {
+        return color()
+      }
+    }
+    const ctx = create({ ja: { link: '(@:cars)' }, en: { cars } })
+    expect(translate(ctx, 'link', named)).toEqual('(2 cars)')
+    expect(color).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('context postTranslation option', () => {
   test('basic', () => {
     let key = ''
@@ -2460,6 +2607,22 @@ describe('linked messages that loop or nest too deep', () => {
     ctx.fallbackContext = root as any
     // `@:a` of the root message is resolved in the local context first, as the key of the call is
     expect(translate(ctx, 'a')).toEqual('local a root b local a b')
+    expect(warnOnce.mock.calls[0][0]).toEqual(
+      `Circular reference found in the linked messages: 'b' -> 'a' -> 'b'. ` +
+        `So the linked message of 'b' key is not resolved.`
+    )
+  })
+
+  test('a loop through two locales', () => {
+    const warnOnce = mockWarnOnce()
+    const ctx = context({
+      locale: 'ja',
+      fallbackLocale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: { ja: { a: 'ja a @:b' }, en: { b: 'en b @:a' } }
+    })
+    expect(translate(ctx, 'a')).toEqual('ja a en b ja a b')
     expect(warnOnce.mock.calls[0][0]).toEqual(
       `Circular reference found in the linked messages: 'b' -> 'a' -> 'b'. ` +
         `So the linked message of 'b' key is not resolved.`

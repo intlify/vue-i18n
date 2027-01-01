@@ -1292,11 +1292,13 @@ function getMessageContextOptions<Messages, Message = string>(
   // it returns `undefined` for a key that is not found
   const resolveMessage = (
     key: string,
-    useLinked: boolean
+    useLinked: boolean,
+    pluralIndex?: number
   ): MessageFunction<Message> | undefined => {
     let val = resolveValue(message, key)
     let targetLocale: Locale | undefined
     let found: Locale | undefined = locale
+    let rules = pluralRules
 
     // a context with `fallbackContext`, such as the one of a local composer, resolves a linked
     // key in itself first, with its fallback locales and the keys that contain dots, as a context
@@ -1336,7 +1338,28 @@ function getMessageContextOptions<Messages, Message = string>(
       val = format ?? resolveValue(message, key)
       targetLocale = resolvedLocale
       found = source
+      rules = (fallbackContext || context).pluralRules
     }
+
+    // a message of another locale or scope is pluralized with the rule there, as `t()` of its key
+    // does. the count and the rest of the context are the ones of the outer message, which resolves
+    // its links
+    const withPluralRule = (
+      msg: MessageFunction<Message>
+    ): MessageFunction<Message> =>
+      targetLocale
+        ? (ctx: MessageContext<Message>): MessageFunctionReturn<Message> =>
+            msg(
+              assign({}, ctx, {
+                plural: (messages: Message[]): Message =>
+                  createMessageContext<Message>({
+                    locale: targetLocale,
+                    pluralRules: rules,
+                    pluralIndex
+                  }).plural(messages)
+              })
+            )
+        : msg
 
     if (isString(val) || isMessageAST(val)) {
       let occurred = false
@@ -1352,9 +1375,9 @@ function getMessageContextOptions<Messages, Message = string>(
         onError,
         found
       ) as unknown as MessageFunction<Message>
-      return !occurred ? msg : undefined
+      return !occurred ? withPluralRule(msg) : undefined
     }
-    return isMessageFunction<Message>(val) ? val : undefined
+    return isMessageFunction<Message>(val) ? withPluralRule(val) : undefined
   }
 
   const ctxOptions: MessageContextOptions<Message> = {
