@@ -153,7 +153,8 @@ export const isPlainObject = (val: unknown): val is object =>
 export const toDisplayString = (val: unknown): string => {
   return val == null
     ? ''
-    : isArray(val) || (isPlainObject(val) && val.toString === objectToString)
+    : isArray(val) ||
+        (isPlainObject(val) && (val.toString === objectToString || !isFunction(val.toString)))
       ? JSON.stringify(val, null, 2)
       : String(val) // oxlint-disable-line @typescript-eslint/no-base-to-string -- use String()
 }

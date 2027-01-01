@@ -1448,6 +1448,20 @@ describe('escapeParameter', () => {
     expect(translate(ctx, 'named', { name: 1 })).toEqual('hello, 1!')
   })
 
+  test.each([false, true])('interpolate regex groups with escapeParameter=%s', escapeParameter => {
+    const ctx = context({
+      locale: 'en',
+      escapeParameter,
+      messages: { en: { named: '{value}', list: '{0}' } }
+    })
+    const value = /(?<name>.+)/.exec('<name>')?.groups
+    const expected = escapeParameter
+      ? '{\n  &quot;name&quot;: &quot;&lt;name&gt;&quot;\n}'
+      : '{\n  "name": "<name>"\n}'
+    expect(translate(ctx, 'named', { value })).toBe(expected)
+    expect(translate(ctx, 'list', [value])).toBe(expected)
+  })
+
   test('pass parameters that are not strings to message functions as they are', () => {
     const ctx = context({
       locale: 'en',
