@@ -68,7 +68,6 @@ import type {
   RemovedIndexResources
 } from './types'
 
-const NOOP_MESSAGE_FUNCTION = () => ''
 // the options of a call with a key only are never written to, so every such call shares these
 const EMPTY_OPTIONS = Object.freeze(create()) as TranslateOptions
 
@@ -1290,10 +1289,11 @@ function getMessageContextOptions<Messages, Message = string>(
     ? options.missingWarn
     : context.missingWarn
 
+  // it returns `undefined` for a key that is not found
   const resolveMessage = (
     key: string,
     useLinked: boolean
-  ): MessageFunction<Message> => {
+  ): MessageFunction<Message> | undefined => {
     let val = resolveValue(message, key)
     let targetLocale: Locale | undefined
     let found: Locale | undefined = locale
@@ -1352,15 +1352,9 @@ function getMessageContextOptions<Messages, Message = string>(
         onError,
         found
       ) as unknown as MessageFunction<Message>
-      return !occurred
-        ? msg
-        : (NOOP_MESSAGE_FUNCTION as MessageFunction<Message>)
-    } else if (isMessageFunction<Message>(val)) {
-      return val
-    } else {
-      // TODO: should be implemented warning message
-      return NOOP_MESSAGE_FUNCTION as MessageFunction<Message>
+      return !occurred ? msg : undefined
     }
+    return isMessageFunction<Message>(val) ? val : undefined
   }
 
   const ctxOptions: MessageContextOptions<Message> = {
