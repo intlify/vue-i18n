@@ -360,6 +360,11 @@ export const MISSING_RESOLVE_VALUE = ''
 const capitalize = (str: string) =>
   `${str.charAt(0).toLocaleUpperCase()}${str.substr(1)}`
 
+// a vnode of a text, or of an element that has only a text. the others, such as
+// a component and `<br>`, have no text that a modifier can change
+const hasText = (val: unknown): boolean =>
+  isObject(val) && '__v_isVNode' in val && isString(val.children)
+
 function getDefaultLinkedModifiers<
   Message = string
 >(): LinkedModifiers<Message> {
@@ -368,7 +373,7 @@ function getDefaultLinkedModifiers<
       // prettier-ignore
       return type === 'text' && isString(val)
         ? val.toUpperCase()
-        : type === 'vnode' && isObject(val) && '__v_isVNode' in val
+        : type === 'vnode' && hasText(val)
           ? (val as any).children.toUpperCase()
           : val
     },
@@ -376,11 +381,12 @@ function getDefaultLinkedModifiers<
       // prettier-ignore
       return type === 'text' && isString(val)
         ? val.toLowerCase()
-        : type === 'vnode' && isObject(val) && '__v_isVNode' in val
+        : type === 'vnode' && hasText(val)
           ? (val as any).children.toLowerCase()
           : val
     },
-    // `index` is the position in a message in vnode, where only the first part has the first letter
+    // `index` is the position in a message in vnode, where only the first part
+    // has the first letter
     capitalize: (
       val: Message,
       type: string,
@@ -392,7 +398,7 @@ function getDefaultLinkedModifiers<
       // prettier-ignore
       return (type === 'text' && isString(val)
         ? capitalize(val)
-        : type === 'vnode' && isObject(val) && '__v_isVNode' in val
+        : type === 'vnode' && hasText(val)
           ? capitalize((val as any).children)
           : val) as MessageType<Message>
     }

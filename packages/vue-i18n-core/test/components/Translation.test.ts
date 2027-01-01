@@ -517,6 +517,10 @@ describe('linked messages with modifiers', () => {
           word: 'word',
           onlySlot: '@.upper:only',
           only: '{0}',
+          wrapDefaultSlot: '@.wrap:only',
+          wrapNamedSlot: '@.wrap:onlyName',
+          onlyName: '{name}',
+          wrapParts: '@.wrap:greeting',
           custom: '@.exclaim:greeting',
           unknown: '@.unknown:greeting',
           plural: '@.upper:cars',
@@ -525,7 +529,9 @@ describe('linked messages with modifiers', () => {
       },
       modifiers: {
         exclaim: (val: any, type: string) =>
-          `${type === 'vnode' ? val.children : val}!`
+          `${type === 'vnode' ? val.children : val}!`,
+        wrap: (val: any, type: string) =>
+          type === 'vnode' ? h('mark', [val]) : val
       }
     })
     const App = defineComponent({
@@ -539,6 +545,7 @@ describe('linked messages with modifiers', () => {
     ['lower', '<p>Note: dear <b>Bob</b>, welcome back!</p>'],
     ['upper', '<p>DEAR <b>Bob</b>, WELCOME BACK</p>'],
     ['capitalize', '<p>Hi <b>Bob</b> and all</p>'],
+    ['capitalizeSlotFirst', '<p><b>Bob</b>welcome HOME</p>'],
     ['literal', '<p>APPLES | PEARS</p>'],
     ['slotFirst', '<p><b>Bob</b> IS HERE</p>'],
     ['nested', '<p>NOTE: DEAR <b>Bob</b>, WELCOME BACK!</p>'],
@@ -563,7 +570,8 @@ describe('linked messages with modifiers', () => {
   })
 
   test.each([
-    ['an element', '<b>Bob</b>', '<p><b>Bob</b></p>'],
+    // the built-in modifiers return only the text of an element
+    ['an element', '<b>Bob</b>', '<p>BOB</p>'],
     ['an element without children', '<br>', '<p><br></p>'],
     [
       'a component',
@@ -573,6 +581,38 @@ describe('linked messages with modifiers', () => {
     ['a text', 'Bob', '<p>BOB</p>']
   ])('only %s from the default slot', async (_, content, html) => {
     expect(await render('onlySlot', content)).toEqual(html)
+  })
+
+  // a modifier gets the only part of a message as it is
+  test.each([
+    ['wrapDefaultSlot', '<b>Bob</b>', '<p><mark><b>Bob</b></mark></p>'],
+    [
+      'wrapDefaultSlot',
+      '<component :is="{ render: () => \'Bob\' }" />',
+      '<p><mark>Bob</mark></p>'
+    ],
+    [
+      'wrapNamedSlot',
+      '<template #name><b>Bob</b></template>',
+      '<p><mark><b>Bob</b></mark></p>'
+    ],
+    [
+      'wrapParts',
+      '<template #name><b>Bob</b></template>',
+      '<p><mark>Dear </mark><b>Bob</b><mark>, WELCOME back</mark></p>'
+    ]
+  ])('a custom modifier with vnodes: %s %s', async (keypath, slots, html) => {
+    expect(await render(keypath, slots)).toEqual(html)
+  })
+
+  // the types of the vnodes are not registered symbols before Vue 3.3
+  test('the types of the vnodes come from Vue', async () => {
+    const symbolFor = vi.spyOn(Symbol, 'for').mockImplementation(() => Symbol())
+    const html = await render(
+      'upper',
+      `<template #name>Bob<i v-if="false" /><template v-for="name in ['Al']">{{ name }} <b>x</b></template></template>`
+    ).finally(() => symbolFor.mockRestore())
+    expect(html).toEqual('<p>DEAR BOB<!--v-if-->AL <b>x</b>, WELCOME BACK</p>')
   })
 
   test('text in a fragment of a slot', async () => {
