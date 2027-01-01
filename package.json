@@ -118,9 +118,9 @@
     "markdown-table": "^3.0.4",
     "mitata": "^1.0.34",
     "oxc-minify": "^0.165.0",
-    "oxc-parser": "^0.164.0",
-    "oxc-transform": "^0.164.0",
-    "oxfmt": "^0.84.0",
+    "oxc-parser": "^0.165.0",
+    "oxc-transform": "^0.165.0",
+    "oxfmt": "^0.85.0",
     "oxlint": "^1.49.0",
     "oxlint-tsgolint": "^7.0.0",
     "picocolors": "^1.1.1",
@@ -135,7 +135,7 @@
     "vitepress-api-references": "^0.6.0",
     "vitepress-plugin-llms": "^1.11.0",
     "vitest": "^5.0.0",
-    "vue": "3.5.48",
+    "vue": "3.5.49",
     "vue-i18n": "workspace:*"
   },
   "lint-staged": {

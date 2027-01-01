@@ -155,6 +155,42 @@ test('linked contents', async () => {
   expect(wrapper.html()).toEqual(`hello, <span>かずぽん</span>! How are you?`)
 })
 
+test('linked contents that are empty', async () => {
+  const i18n = createI18n({
+    locale: 'en',
+    // a modifier gets a vnode here
+    modifiers: { shout: (val: any) => ({ ...val, children: val.children && `${val.children}!` }) },
+    messages: {
+      en: {
+        text: 'text',
+        empty: '',
+        emptyFunction: () => '',
+        linkedText: '(@:text)',
+        linkedEmpty: '(@:empty)',
+        linkedFunction: '(@:emptyFunction)',
+        modifiedText: '(@.shout:text)',
+        modifiedEmpty: '(@.shout:empty)',
+        modifiedFunction: '(@.shout:emptyFunction)'
+      }
+    }
+  })
+
+  const App = defineComponent({
+    template: `
+<i18n-t tag="p" keypath="linkedText" />
+<i18n-t tag="p" keypath="linkedEmpty" />
+<i18n-t tag="p" keypath="linkedFunction" />
+<i18n-t tag="p" keypath="modifiedText" />
+<i18n-t tag="p" keypath="modifiedEmpty" />
+<i18n-t tag="p" keypath="modifiedFunction" />
+`
+  })
+  const wrapper = await mount(App, i18n)
+
+  const texts = Array.from(wrapper.rootEl.querySelectorAll('p'), p => p.textContent)
+  expect(texts).toEqual(['(text)', '()', '()', '(text!)', '()', '()'])
+})
+
 test('plural contents', async () => {
   const i18n = createI18n({
     locale: 'en',

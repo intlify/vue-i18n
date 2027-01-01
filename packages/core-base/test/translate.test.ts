@@ -20,6 +20,7 @@ import { resolveValue, resolveWithKeyValue } from '../src/resolver'
 import { translate } from '../src/translate'
 import { createTextNode } from './helper'
 
+import type { CompileError } from '@intlify/message-compiler'
 import type { MessageCompilerContext } from '../src/context'
 import type {
   MessageContext,
@@ -88,6 +89,39 @@ describe('features', () => {
     expect(translate(ctx, 'hi')).toEqual('hi KAZUPON !')
   })
 
+  test('falls back when the linked key is an object', () => {
+    const ctx = context({
+      locale: 'ja',
+      fallbackLocale: 'en',
+      messages: {
+        ja: { brand: { tagline: 'ようこそ' }, welcome: 'Welcome to @:brand' },
+        en: { brand: 'Awesome App' }
+      }
+    })
+
+    expect(translate(ctx, 'welcome')).toEqual('Welcome to Awesome App')
+  })
+
+  test('keeps the linked key when it is an object in every locale', () => {
+    const onWarn = vi.fn<(message: string) => void>()
+    const ctx = context({
+      locale: 'ja',
+      fallbackLocale: 'en',
+      onWarn,
+      messages: {
+        ja: { brand: { tagline: 'ようこそ' }, welcome: 'Welcome to @:brand' },
+        en: { brand: { tagline: 'Welcome' } }
+      }
+    })
+
+    expect(translate(ctx, 'welcome')).toEqual('Welcome to brand')
+    expect(onWarn.mock.calls.map(([message]) => message)).toEqual([
+      `Not found 'brand' key in 'ja' locale messages.`,
+      `Fall back to translate 'brand' key with 'en' locale.`,
+      `Not found 'brand' key in 'en' locale messages.`
+    ])
+  })
+
   test('linked with modifier and missing key', () => {
     const ctx = context({
       locale: 'en',
@@ -98,6 +132,123 @@ describe('features', () => {
       }
     })
     expect(translate(ctx, 'greeting')).toEqual('hello NONEXISTENT !')
+  })
+
+  test.each<[string, string | (() => string), Record<string, unknown>, string]>([
+    ['a text', 'cm', {}, 'cm'],
+    ['an empty text', '', {}, ''],
+    ['an empty literal', "{''}", {}, ''],
+    ['an empty named value', '{name}', { name: '' }, ''],
+    ['an empty plural form', "{''} | one | many", { count: 0 }, ''],
+    ['a message function that returns an empty text', () => '', {}, ''],
+    ['a link to an empty text', '@:empty', {}, '']
+  ])('linked to %s', (_, unit, named, text) => {
+    const ctx = context({
+      locale: 'en',
+      messages: {
+        en: { empty: '', unit, size: '10(@:unit)', upper: '10(@.upper:unit)' }
+      }
+    })
+    expect(translate(ctx, 'unit', named)).toEqual(text)
+    // not the key, which stands for a linked message that is not found
+    expect(translate(ctx, 'size', named)).toEqual(`10(${text})`)
+    expect(translate(ctx, 'upper', named)).toEqual(`10(${text.toUpperCase()})`)
+  })
+
+  test('linked to an empty text in a fallback locale', () => {
+    const ctx = context({
+      locale: 'ja',
+      fallbackLocale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: {
+        ja: { unit: '', size: '10(@:unit)', weight: '10(@:mass)' },
+        en: { unit: 'cm', mass: '' }
+      }
+    })
+    // an empty text of the locale comes before the text of the fallback locale, as in `t('unit')`
+    expect(translate(ctx, 'unit')).toEqual('')
+    expect(translate(ctx, 'size')).toEqual('10()')
+    expect(translate(ctx, 'weight')).toEqual('10()')
+  })
+
+  test.each([
+    ['an empty text', () => '', ''],
+    ['a text', () => '?', '?'],
+    ['nothing', () => undefined, 'unit']
+  ])('linked to a missing key, with a missing handler that returns %s', (_, missing, text) => {
+    const ctx = context({
+      locale: 'en',
+      missing,
+      messages: { en: { size: '10(@:unit)' } }
+    })
+    expect(translate(ctx, 'size')).toEqual(`10(${text})`)
+  })
+
+  test('a custom modifier is not called for an empty linked message', () => {
+    // it throws an error for an empty text
+    const title = vi.fn<(str: string) => string>(str => str[0].toUpperCase() + str.slice(1))
+    const ctx = context({
+      locale: 'en',
+      modifiers: { title },
+      missingWarn: false,
+      messages: {
+        en: {
+          name: 'box',
+          unit: '',
+          text: '(@.title:name)',
+          empty: '(@.title:unit)',
+          missing: '(@.title:none)'
+        }
+      }
+    })
+    expect(translate(ctx, 'empty')).toEqual('()')
+    expect(title).not.toHaveBeenCalled()
+    expect(translate(ctx, 'text')).toEqual('(Box)')
+    // a linked key that is not found is modified
+    expect(translate(ctx, 'missing')).toEqual('(None)')
+  })
+
+  test('linked to a message that does not compile, with a compiler that handles the error', () => {
+    const ctx = context({
+      locale: 'en',
+      messageCompiler: (message: string, { onError }: MessageCompilerContext) => {
+        if (message === 'broken text') {
+          try {
+            onError?.(new SyntaxError() as CompileError)
+          } catch {
+            // go on, instead of throwing the error
+          }
+        }
+        return () => message
+      },
+      messages: {
+        en: {
+          good: 'good text',
+          bad: 'broken text',
+          toGood: (ctx: MessageContext) => `(${ctx.linked('good')})`,
+          toBad: (ctx: MessageContext) => `(${ctx.linked('bad')})`
+        }
+      }
+    })
+    expect(translate(ctx, 'toGood')).toEqual('(good text)')
+    expect(translate(ctx, 'toBad')).toEqual('(bad)')
+  })
+
+  test('`message()` of a key that is not found, in a message function', () => {
+    const ctx = context({
+      locale: 'en',
+      missingWarn: false,
+      messages: {
+        en: {
+          unit: 'cm',
+          found: (ctx: MessageContext) => `(${ctx.message('unit')(ctx)})`,
+          notFound: (ctx: MessageContext) => `(${ctx.message('none')(ctx)})`
+        }
+      }
+    })
+    expect(translate(ctx, 'found')).toEqual('(cm)')
+    expect(translate(ctx, 'notFound')).toEqual('()')
   })
 
   test('linked with a modifier that is not found', () => {
@@ -1415,6 +1566,20 @@ describe('escapeParameter', () => {
     expect(translate(ctx, 'named', { name: 1 })).toEqual('hello, 1!')
   })
 
+  test.each([false, true])('interpolate regex groups with escapeParameter=%s', escapeParameter => {
+    const ctx = context({
+      locale: 'en',
+      escapeParameter,
+      messages: { en: { named: '{value}', list: '{0}' } }
+    })
+    const value = /(?<name>.+)/.exec('<name>')?.groups
+    const expected = escapeParameter
+      ? '{\n  &quot;name&quot;: &quot;&lt;name&gt;&quot;\n}'
+      : '{\n  "name": "<name>"\n}'
+    expect(translate(ctx, 'named', { value })).toBe(expected)
+    expect(translate(ctx, 'list', [value])).toBe(expected)
+  })
+
   test('pass parameters that are not strings to message functions as they are', () => {
     const ctx = context({
       locale: 'en',
@@ -1561,6 +1726,27 @@ const ErrorCodes = {
 type ErrorCodes = (typeof ErrorCodes)[keyof typeof ErrorCodes]
 
 describe('message compiler', () => {
+  test.each([
+    { scope: 'no root', en: { name: 'kazupon' }, root: undefined },
+    { scope: 'local', en: { name: 'kazupon' }, root: {} },
+    { scope: 'root', en: {}, root: { name: 'kazupon' } }
+  ])('passes the fallback locale of a linked message to the compiler ($scope)', ({ en, root }) => {
+    const messageCompiler = vi.fn<typeof compile>(compile)
+    const ctx = context({
+      locale: 'ja',
+      fallbackLocale: 'en',
+      fallbackContext: root && context({ messages: { en: root } }),
+      messageCompiler,
+      messages: { ja: { hi: 'hi @:name' }, en }
+    })
+
+    expect(translate(ctx, 'hi')).toEqual('hi kazupon')
+    expect(messageCompiler).toHaveBeenCalledWith(
+      'kazupon',
+      expect.objectContaining({ locale: 'en', key: 'name' })
+    )
+  })
+
   test('passes onCacheKey to a custom message compiler', () => {
     // the built-in compiler does not use it for a string, but a custom one can key its own cache with it
     const cacheKeys: unknown[] = []
@@ -1723,13 +1909,31 @@ describe('fallback context', () => {
       fallbackLocale: 'en',
       missingWarn: false,
       fallbackWarn: false,
-      messages: { ja: { local: '@:hello', toRoot: '@:root' }, en: { hello: 'hello of local!' } }
+      messages: {
+        ja: { local: '@:hello', toRoot: '@:root', hello: { sub: 'hi' }, root: { sub: 'hey' } },
+        en: { hello: 'hello of local!' }
+      }
     })
     ctx.fallbackContext = root
 
     // the fallback locale of the local context comes before the root, as the key of the call does
     expect(translate(ctx, 'local')).toEqual('hello of local!')
     expect(translate(ctx, 'toRoot')).toEqual('root!')
+  })
+
+  test('linked key with an empty text, in the local context and in the root', () => {
+    const root = context({
+      locale: 'en',
+      messages: { en: { local: 'root!', root: '' } }
+    })
+    const ctx = context({
+      locale: 'en',
+      messages: { en: { local: '', toLocal: '(@:local)', toRoot: '(@:root)' } }
+    })
+    ctx.fallbackContext = root
+
+    expect(translate(ctx, 'toLocal')).toEqual('()')
+    expect(translate(ctx, 'toRoot')).toEqual('()')
   })
 
   test('warnings and missing handler of a linked key in the local context', () => {
@@ -1742,13 +1946,22 @@ describe('fallback context', () => {
       locale: 'ja',
       fallbackLocale: 'en',
       missing: rootMissing,
-      messages: { ja: { root: 'root!' }, en: {} }
+      messages: { ja: { root: 'root!', 'brand.name': 'Awesome App' }, en: {} }
     })
     const ctx = context({
       locale: 'ja',
       fallbackLocale: 'en',
       missing: localMissing,
-      messages: { ja: { local: '@:hello', toRoot: '@:root' }, en: { hello: 'hello!' } }
+      messages: {
+        ja: {
+          local: '@:hello',
+          toRoot: '@:root',
+          dots: '@:brand.name',
+          brand: { name: { short: 'App' } },
+          'brand.name': 'flat'
+        },
+        en: { hello: 'hello!' }
+      }
     })
     ctx.fallbackContext = root
 
@@ -1766,6 +1979,7 @@ describe('fallback context', () => {
     mockWarn.mockClear()
     localMissing.mockClear()
     expect(translate(ctx, 'toRoot')).toEqual('root!')
+    expect(translate(ctx, 'dots')).toEqual('Awesome App')
     expect(mockWarn).not.toHaveBeenCalled()
     expect(localMissing).not.toHaveBeenCalled()
     expect(rootMissing).not.toHaveBeenCalled()

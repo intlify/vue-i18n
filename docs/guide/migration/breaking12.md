@@ -666,6 +666,39 @@ const i18n = createI18n({
 })
 ```
 
+## The number for pluralization takes priority over a named `count` or `n`
+
+**Reason**: If you passed a number for pluralization and a different number as the named value `count` or `n`, the named number selected the plural form. So a message that shows two numbers could get the wrong form.
+
+### What changed
+
+- The number for pluralization (an argument, or the `plural` option) always selects the plural form. A number in `count` or `n` selects it only if you don't pass the number for pluralization.
+- If you also pass `0`, `false` or an empty string as `count` or `n`, the message shows that value. Before, it showed the number for pluralization instead.
+
+### Before (v11)
+
+```js
+const messages = { en: { selected: '{count} of 1 file | {count} of {n} files' } }
+const i18n = createI18n({ locale: 'en', messages })
+
+i18n.global.t('selected', { count: 1 }, 10) // '1 of 1 file'
+```
+
+### After (v12)
+
+```js
+const messages = { en: { selected: '{count} of 1 file | {count} of {n} files' } }
+const i18n = createI18n({ locale: 'en', messages })
+
+i18n.global.t('selected', { count: 1 }, 10) // '1 of 10 files'
+```
+
+### Migration
+
+- If you pass only the number for pluralization, only named values, or the same number for both, this change does not affect you.
+- If the numbers are different, pass the one that should select the plural form as the number for pluralization.
+- If a message now shows `0`, `false` or an empty string, and it should show the number for pluralization, leave out that named value.
+
 ## Change `MissingHandler` signature
 
 **Reason**: Vue 3.6+ deprecates `getCurrentInstance()` API. The `MissingHandler` type previously received a `ComponentInternalInstance` as the third parameter, but this is no longer available.
@@ -970,3 +1003,50 @@ if (!i18n.global.availableLocales.value.includes('ja')) {
 
 - In scripts, add `.value` where you read `availableLocales` from `useI18n()` or `i18n.global`. Without it, calls such as `includes()` and `forEach()` throw a `TypeError`. Do not add it to `this.$i18n.availableLocales`, which is still an array.
 - In templates, `availableLocales` destructured from `useI18n()` works as before, because Vue unwraps top-level refs. If you read it through an object, such as `composer.availableLocales`, add `.value` there too.
+
+## `fallbackRoot` of `useI18n()` is no longer ignored
+
+**Reason**: `useI18n()` ignored `fallbackRoot`. A local scope always took the setting of `createI18n()`, so with `fallbackRoot: false` it still used the messages of the global scope.
+
+### What changed
+
+- `useI18n()` uses `fallbackRoot` with `useScope: 'local'` and `useScope: 'isolated'`. With `false`, a message, a datetime format or a number format that the scope does not have is no longer taken from the global scope or a parent scope. A linked message, such as `@:title`, still finds the messages of the global scope.
+- Without the option, a scope takes the setting of its root (the global scope, or the parent scope). So a local scope inside a component with `fallbackRoot: false` does not fall back either.
+
+In these examples, only the global scope has the message `title`: `'Global title'`.
+
+### Before (v11)
+
+```vue
+<script setup>
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n({ useScope: 'local', fallbackRoot: false })
+</script>
+
+<template>
+  <!-- Global title -->
+  <p>{{ t('title') }}</p>
+</template>
+```
+
+### After (v12)
+
+```vue
+<script setup>
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n({ useScope: 'local', fallbackRoot: false })
+</script>
+
+<template>
+  <!-- title -->
+  <p>{{ t('title') }}</p>
+</template>
+```
+
+### Migration
+
+- If a component now shows keys instead of messages, remove `fallbackRoot: false`, or add the missing messages to its scope.
+- If the component gets `false` from a parent scope, pass `fallbackRoot: true` to use the messages of that parent scope. The messages of the global scope are used only if the parent scope falls back to it.
+- If you set `composer.fallbackRoot = false` for a local or isolated scope because the option had no effect, you can pass the option to `useI18n()` instead.

@@ -66,7 +66,6 @@ import type {
   RemovedIndexResources
 } from './types'
 
-const NOOP_MESSAGE_FUNCTION = () => ''
 // the options of a call with a key only are never written to, so every such call shares these
 const EMPTY_OPTIONS = Object.freeze(create()) as TranslateOptions
 
@@ -1087,17 +1086,15 @@ function findMessageFormat<Messages, Message>(
   key: string,
   locale: Locale,
   fallbackLocale: FallbackLocale,
-  resolved: LocaleMessageValue<Message>
+  resolved: LocaleMessageValue<Message>,
+  resolvedValue: PathValue
 ): PathValue {
   const { messages, messageResolver: resolveValue, localeFallbacker } = context
   const locales = localeFallbacker(context as any, fallbackLocale, locale)
 
   for (let i = 0; i < locales.length; i++) {
-    const message = getOwn(messages, locales[i])
-    if (message == null) {
-      continue
-    }
-    let format = message === resolved ? null : resolveValue(message, key)
+    const message = getOwn(messages, locales[i]) || create()
+    let format = message === resolved ? resolvedValue : resolveValue(message, key)
     if (format === null) {
       // the key that contains dots, from own properties only
       format = getOwn(message as object, key)
@@ -1117,20 +1114,20 @@ function getMessageContextOptions<Messages, Message = string>(
   options: TranslateOptions,
   escapeParameter: boolean
 ): MessageContextOptions<Message> {
-  const {
-    modifiers,
-    pluralRules,
-    messageResolver: resolveValue,
-    fallbackLocale,
-    fallbackContext
-  } = context
+  const { modifiers, pluralRules, messageResolver: resolveValue, fallbackContext } = context
+  const fallbackLocale = context.fallbackLocale as FallbackLocale
 
   // a linked key warns with the warning options of the call, as the key of the call does
   const fallbackWarn = isBoolean(options.fallbackWarn) ? options.fallbackWarn : context.fallbackWarn
   const missingWarn = isBoolean(options.missingWarn) ? options.missingWarn : context.missingWarn
 
-  const resolveMessage = (key: string, useLinked: boolean): MessageFunction<Message> => {
+  // it returns `undefined` for a key that is not found
+  const resolveMessage = (
+    key: string,
+    useLinked: boolean
+  ): MessageFunction<Message> | undefined => {
     let val = resolveValue(message, key)
+    let targetLocale: Locale | undefined
     let found: Locale | undefined = locale
 
     // a context with `fallbackContext`, such as the one of a local composer, resolves a linked
@@ -1139,32 +1136,33 @@ function getMessageContextOptions<Messages, Message = string>(
     // missing handler and the warnings, as such a context does. Otherwise, the key is resolved in
     // `fallbackContext` below, without them in this context
     if (
-      val == null &&
       useLinked &&
       fallbackContext &&
-      findMessageFormat(context, key, locale, fallbackLocale as FallbackLocale, message) != null
+      !isMessageFormat(val) &&
+      findMessageFormat(context, key, locale, fallbackLocale, message, val) != null
     ) {
-      ;[val, , , found] = resolveMessageFormat(
+      ;[val, targetLocale, , found] = resolveMessageFormat(
         context,
         key,
         locale,
-        fallbackLocale as FallbackLocale,
+        fallbackLocale,
         fallbackWarn,
         missingWarn
       )
     }
 
     // fallback
-    if (val == null && (fallbackContext || useLinked)) {
-      const [format, , message, source] = resolveMessageFormat(
+    if ((useLinked ? !isMessageFormat(val) : val == null) && (fallbackContext || useLinked)) {
+      const [format, resolvedLocale, message, source] = resolveMessageFormat(
         fallbackContext || context, // NOTE: if has fallbackContext, fallback to root, else if use linked, fallback to local context
         key,
         locale,
-        fallbackLocale as FallbackLocale,
+        fallbackLocale,
         fallbackWarn,
         missingWarn
       )
       val = format ?? resolveValue(message, key)
+      targetLocale = resolvedLocale
       found = source
     }
 
@@ -1176,19 +1174,15 @@ function getMessageContextOptions<Messages, Message = string>(
       const msg = compileMessageFormat<Messages, Message>(
         context,
         key,
-        locale,
+        targetLocale ?? locale,
         val,
         key,
         onError,
         found
       ) as unknown as MessageFunction<Message>
-      return !occurred ? msg : (NOOP_MESSAGE_FUNCTION as MessageFunction<Message>)
-    } else if (isMessageFunction<Message>(val)) {
-      return val
-    } else {
-      // TODO: should be implemented warning message
-      return NOOP_MESSAGE_FUNCTION as MessageFunction<Message>
+      return !occurred ? msg : undefined
     }
+    return isMessageFunction<Message>(val) ? val : undefined
   }
 
   return {

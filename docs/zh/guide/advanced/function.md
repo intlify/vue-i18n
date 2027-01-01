@@ -53,7 +53,7 @@ const messages = {
 消息函数输出消息函数返回的 **字符串** 值。
 
 :::tip 注意
-如果你需要使用 Translation 组件 (`i18n-t`)，你需要支持不仅返回字符串值，还要返回 **VNode** 值。
+如果你需要使用 Translation 组件 (`i18n-t`)，你需要支持不仅返回字符串值，还要返回 **VNode 数组**。
 
 为了支持 Translation 组件的使用，MessageContext 的 `type` 属性被使用，如下面的代码示例所示：
 
@@ -63,7 +63,7 @@ import { createVNode, Text } from 'vue'
 const messages = {
   en: {
     greeting: ({ type }) => type === 'vnode'
-      ? createVNode(Text, null, 'hello', 0)
+      ? [createVNode(Text, null, 'hello', 0)]
       : 'hello'
   }
 }
@@ -150,7 +150,7 @@ const messages = {
   en: {
     the_world: 'the world',
     dio: 'DIO:',
-    linked: ({ linked }) => `${linked('message.dio')} ${linked('message.the_world')} !!!!`
+    linked: ({ linked }) => `${linked('dio')} ${linked('the_world')} !!!!`
   }
 }
 ```

@@ -179,6 +179,41 @@ describe('fallbackLocale', () => {
 
     expect(local.t('linked')).toBe('from de')
   })
+
+  test('a sync watcher sees the message of the new fallbackLocale', () => {
+    const { t, fallbackLocale } = createComposer({
+      locale: 'en',
+      fallbackLocale: 'de',
+      messages: { en: {}, de: { msg: 'from de' }, fr: { msg: 'from fr' } },
+      missingWarn: false,
+      fallbackWarn: false
+    })
+    const message = computed(() => t('msg'))
+    const seen: string[] = []
+    const stop = watch(message, value => seen.push(value), { flush: 'sync' })
+
+    fallbackLocale.value = 'fr'
+    fallbackLocale.value = ['de']
+    const last = message.value
+    stop()
+
+    expect(seen).toEqual(['from fr', 'from de'])
+    expect(last).toBe('from de')
+  })
+
+  test('an effect that sets fallbackLocale does not depend on it', async () => {
+    const { fallbackLocale } = createComposer({ fallbackLocale: 'de' })
+    const effect = vi.fn<() => void>(() => {
+      fallbackLocale.value = 'fr'
+    })
+    const stop = watchEffect(effect)
+    fallbackLocale.value = ['en']
+    await nextTick()
+    stop()
+
+    expect(effect).toHaveBeenCalledTimes(1)
+    expect(fallbackLocale.value).toEqual(['en'])
+  })
 })
 
 describe('inheritLocale', () => {
@@ -289,6 +324,78 @@ describe('inheritLocale', () => {
     child.inheritLocale = true
 
     expect(child.n(1234.5)).toBe('1.234,5')
+  })
+
+  test('a sync watcher sees the message of the new root locale', async () => {
+    const messages = { en: { msg: 'from en' }, ja: { msg: 'from ja' } }
+    const root = createComposer({ locale: 'en', messages })
+    const child = createComposer({ messages, __root: root })
+    const message = computed(() => child.t('msg'))
+    const seen: string[] = []
+    const stop = watch(message, value => seen.push(value), { flush: 'sync' })
+
+    root.locale.value = 'ja'
+    await nextTick()
+    const last = message.value
+    stop()
+
+    expect(seen).toEqual(['from ja'])
+    expect(last).toBe('from ja')
+  })
+
+  test('a sync watcher sees the message of the new root fallbackLocale', async () => {
+    const messages = { en: {}, fr: { msg: 'from fr' }, de: { msg: 'from de' } }
+    const options = { messages, missingWarn: false, fallbackWarn: false }
+    const root = createComposer({ locale: 'en', fallbackLocale: 'de', ...options })
+    const child = createComposer({ ...options, __root: root })
+    const message = computed(() => child.t('msg'))
+    const seen: string[] = []
+    const stop = watch(message, value => seen.push(value), { flush: 'sync' })
+
+    root.fallbackLocale.value = 'fr'
+    await nextTick()
+    const last = message.value
+    stop()
+
+    expect(seen).toEqual(['from fr'])
+    expect(last).toBe('from fr')
+  })
+
+  test('a sync watcher can change the locale that comes from the root', async () => {
+    const messages = { en: { msg: 'from en' }, ja: { msg: 'from ja' }, fr: { msg: 'from fr' } }
+    const root = createComposer({ locale: 'en', messages })
+    const child = createComposer({ messages, __root: root })
+    const stop = watch(child.locale, () => (child.locale.value = 'fr'), { flush: 'sync' })
+
+    root.locale.value = 'ja'
+    await nextTick()
+    stop()
+
+    expect(child.locale.value).toBe('fr')
+    expect(child.t('msg')).toBe('from fr')
+  })
+
+  test('keeps the cached formatters when the root locale changes', async () => {
+    const decimal = { minimumFractionDigits: 1 }
+    const root = createComposer({ locale: 'en' })
+    const child = createComposer({
+      numberFormats: { en: { decimal }, de: { decimal } },
+      __root: root
+    })
+    const read = async (locale: Locale) => {
+      root.locale.value = locale
+      await nextTick()
+      return child.n(1234.5, 'decimal')
+    }
+    expect([await read('de'), await read('en')]).toEqual(['1.234,5', '1,234.5'])
+
+    const spy = vi.spyOn(Intl, 'NumberFormat')
+    const again = [await read('de'), await read('en')]
+    const created = spy.mock.calls.length
+    spy.mockRestore()
+
+    expect(again).toEqual(['1.234,5', '1,234.5'])
+    expect(created).toBe(0)
   })
 })
 
@@ -655,6 +762,46 @@ describe('fallbackRoot', () => {
     expect(composer.fallbackRoot).toEqual(false)
     composer.fallbackRoot = true
     expect(composer.fallbackRoot).toEqual(true)
+  })
+
+  test('explicit false overrides a root that allows fallback', () => {
+    const root = createComposer({
+      locale: 'en',
+      fallbackRoot: true,
+      missingWarn: false,
+      messages: { en: { title: 'Root title', menu: { about: 'About' } } }
+    })
+    const local = createComposer({ __root: root, fallbackRoot: false })
+
+    expect(local.t('title')).toBe('title')
+    expect(local.te('title')).toBe(false)
+    expect(local.tm('menu')).toEqual({})
+  })
+
+  test('explicit true overrides a root that disables fallback', () => {
+    const root = createComposer({
+      locale: 'en',
+      fallbackRoot: false,
+      fallbackWarn: false,
+      missingWarn: false,
+      messages: { en: { title: 'Root title' } }
+    })
+    const local = createComposer({ __root: root, fallbackRoot: true })
+
+    expect(local.t('title')).toBe('Root title')
+  })
+
+  test('inherits false when the option is omitted', () => {
+    const root = createComposer({
+      locale: 'en',
+      fallbackRoot: false,
+      missingWarn: false,
+      messages: { en: { title: 'Root title' } }
+    })
+    const local = createComposer({ __root: root, inheritLocale: true })
+
+    expect(local.fallbackRoot).toBe(false)
+    expect(local.t('title')).toBe('title')
   })
 
   test('warnings', () => {
@@ -1304,7 +1451,7 @@ describe('t', () => {
   })
 
   test('plural', () => {
-    const { t } = createComposer({
+    const { t, n } = createComposer({
       locale: 'en',
       messages: {
         en: { apple: 'no apples | one apple | {count} apples' }
@@ -1314,6 +1461,7 @@ describe('t', () => {
     expect(t('apple', 1)).toEqual('one apple')
     expect(t('apple', 10)).toEqual('10 apples')
     expect(t('apple', { count: 20 }, 10)).toEqual('20 apples')
+    expect(t('apple', { count: n(1000) }, 1000)).toEqual('1,000 apples')
   })
 
   test('plural with fractional counts', () => {
@@ -2649,6 +2797,33 @@ describe('getDateTimeFormat / setDateTimeFormat / mergeDateTimeFormat', () => {
       }
     })
   })
+
+  test('a sync watcher sees the new format', () => {
+    const { d, setDateTimeFormat, mergeDateTimeFormat } = createComposer<ComposerOptions>({
+      locale: 'en-US',
+      datetimeFormats: {
+        'en-US': {
+          short: { year: 'numeric', timeZone: 'UTC' }
+        }
+      }
+    })
+    const formatted = computed(() => d(Date.UTC(2024, 5, 1), 'short'))
+    const seen: string[] = []
+    const stop = watch(formatted, value => seen.push(value), { flush: 'sync' })
+
+    expect(formatted.value).toBe('2024')
+
+    setDateTimeFormat('en-US', {
+      short: { year: '2-digit', timeZone: 'UTC' }
+    })
+    mergeDateTimeFormat('en-US', {
+      short: { month: 'long', timeZone: 'UTC' }
+    })
+    stop()
+
+    expect(seen).toEqual(['24', 'June'])
+    expect(formatted.value).toBe('June')
+  })
 })
 
 describe('getNumberFormat / setNumberFormat / mergeNumberFormat', () => {
@@ -2703,6 +2878,33 @@ describe('getNumberFormat / setNumberFormat / mergeNumberFormat', () => {
         useGrouping: false
       }
     })
+  })
+
+  test('a sync watcher sees the new format', () => {
+    const { n, setNumberFormat, mergeNumberFormat } = createComposer<ComposerOptions>({
+      locale: 'en-US',
+      numberFormats: {
+        'en-US': {
+          decimal: { minimumFractionDigits: 0 }
+        }
+      }
+    })
+    const formatted = computed(() => n(1, 'decimal'))
+    const seen: string[] = []
+    const stop = watch(formatted, value => seen.push(value), { flush: 'sync' })
+
+    expect(formatted.value).toBe('1')
+
+    setNumberFormat('en-US', {
+      decimal: { minimumFractionDigits: 1 }
+    })
+    mergeNumberFormat('en-US', {
+      decimal: { minimumFractionDigits: 2 }
+    })
+    stop()
+
+    expect(seen).toEqual(['1.0', '1.00'])
+    expect(formatted.value).toBe('1.00')
   })
 })
 

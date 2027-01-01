@@ -47,6 +47,7 @@ import {
   ref,
   shallowRef,
   toRaw,
+  triggerRef,
   useInstanceInfo,
   watch
 } from 'vue'
@@ -438,6 +439,8 @@ export interface ComposerOptions<
    * In the component localization, whether to fallback to root level (global scope) localization when localization fails.
    *
    * If `false`, it's not fallback to root.
+   *
+   * The root of a local scope is the global scope or, for a nested scope, the parent scope. When the option is not given, the setting of the root is used.
    *
    * See about:
    * - [Fallbacking](../../../guide/essentials/fallback)
@@ -2093,12 +2096,10 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       ? options.fallbackWarn
       : true
 
-  // prettier-ignore
-  let _fallbackRoot = __root
-    ? __root.fallbackRoot
-    : isBoolean(options.fallbackRoot)
-      ? options.fallbackRoot
-      : true
+  // a local scope takes the setting of its root when the option is not given
+  let _fallbackRoot = isBoolean(options.fallbackRoot)
+    ? options.fallbackRoot
+    : (__root?.fallbackRoot ?? true)
 
   // configure fall back to root
   let _fallbackFormat = !!options.fallbackFormat
@@ -2137,9 +2138,7 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
 
   // runtime context
 
-  let _context: CoreContext<Message>
-
-  const getCoreContext = (): CoreContext<Message> => {
+  const getCoreContext = () => {
     const ctxOptions = {
       version: VERSION,
       locale: _locale.value,
@@ -2169,11 +2168,19 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       ctxOptions.numberFormats = _numberFormats.value
     }
 
-    const ctx = createCoreContext<Message>(ctxOptions) as unknown as CoreContext<Message>
-    return ctx
+    return createCoreContext<
+      Message,
+      CoreOptions<Message>,
+      LocaleMessages<LocaleMessage<Message>>,
+      DateTimeFormatsType,
+      NumberFormatsType,
+      Locale
+    >(ctxOptions)
   }
 
-  _context = getCoreContext()
+  // Write through the context's shared resource objects so that watchEffect doesn't track
+  // the shallow refs that these writes trigger on the server.
+  const _context = getCoreContext()
   updateFallbackLocale(_context, _locale.value, _fallbackLocale.value)
 
   // the context of the global composer of this i18n instance, where the composers under it
@@ -2227,10 +2234,12 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
   const fallbackLocale = computed({
     get: () => _fallbackLocale.value,
     set: val => {
-      _fallbackLocale.value = val
-      // keep the same reference as `_fallbackLocale` so that `t()` and `te()` share one cache entry
-      _context.fallbackLocale = _fallbackLocale.value
-      updateFallbackLocaleWithRoot(_fallbackLocale.value)
+      // the same reference as `_fallbackLocale` will have, so that `t()` and `te()` share one cache entry
+      const fallback = _ref<FallbackLocale>(val).value
+      // update the context before the ref, as a sync watcher runs right when the ref changes
+      updateFallbackLocaleWithRoot(fallback)
+      _context.fallbackLocale = fallback
+      _fallbackLocale.value = fallback
     }
   })
 
@@ -2240,7 +2249,13 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
   )
 
   // availableLocales
-  const availableLocales = computed<Locale[]>(() => Object.keys(_messages.value).sort())
+  const availableLocales = computed<Locale[]>(prev => {
+    const next = Object.keys(_messages.value).sort()
+    if (prev?.length === next.length && next.every((locale, i) => locale === prev[i])) {
+      return prev
+    }
+    return next
+  })
 
   // datetimeFormats
   const datetimeFormats = /* #__PURE__*/ computed<DateTimeFormatsType>(() => _datetimeFormats.value)
@@ -2611,8 +2626,10 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       // keep the caller's object, and copy it before `mergeLocaleMessage()` writes into it
       _copiedLocales.delete(locale)
     }
-    _messages.value[locale] = message
-    _context.messages = _messages.value as typeof _context.messages
+    _context.messages[locale] = message
+    if (!inBrowser) {
+      triggerRef(_messages)
+    }
   }
 
   // mergeLocaleMessage
@@ -2624,7 +2641,7 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     if (__DEV__ && inBrowser) {
       message = resolveLocaleMessage(message, locale)
     }
-    const target = getOwn(_messages.value, locale)
+    const target = getOwn(_context.messages, locale)
     if (target != null && _copiedLocales.has(locale)) {
       if (flatJson) {
         // `mergeFlatJson()` uses the objects of its source, so pass a copy of the caller's object
@@ -2646,9 +2663,11 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       }
       // mark the copy before assignment, as a sync watcher can replace it with setLocaleMessage()
       _copiedLocales.add(locale)
-      _messages.value[locale] = merged
+      _context.messages[locale] = merged
     }
-    _context.messages = _messages.value as typeof _context.messages
+    if (!inBrowser) {
+      triggerRef(_messages)
+    }
   }
 
   // getDateTimeFormat
@@ -2661,9 +2680,12 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     if (isUnsafeLocale(locale)) {
       return
     }
-    _datetimeFormats.value[locale] = format
-    _context.datetimeFormats = _datetimeFormats.value
+    // clear the cached formatters before assignment, as a sync watcher can use the new format
     clearDateTimeFormat(_context, locale, format)
+    _context.datetimeFormats[locale] = format
+    if (!inBrowser) {
+      triggerRef(_datetimeFormats)
+    }
   }
 
   // mergeDateTimeFormat
@@ -2672,13 +2694,12 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       return
     }
     // merge into a new object, so that the object from the application is kept as is
-    _datetimeFormats.value[locale] = assign(
-      {},
-      toRaw(getOwn(_datetimeFormats.value, locale)),
-      format
-    )
-    _context.datetimeFormats = _datetimeFormats.value
+    const merged = assign({}, toRaw(getOwn(_context.datetimeFormats, locale)), format)
     clearDateTimeFormat(_context, locale, format)
+    _context.datetimeFormats[locale] = merged
+    if (!inBrowser) {
+      triggerRef(_datetimeFormats)
+    }
   }
 
   // getNumberFormat
@@ -2691,9 +2712,12 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     if (isUnsafeLocale(locale)) {
       return
     }
-    _numberFormats.value[locale] = format
-    _context.numberFormats = _numberFormats.value
+    // clear the cached formatters before assignment, as a sync watcher can use the new format
     clearNumberFormat(_context, locale, format)
+    _context.numberFormats[locale] = format
+    if (!inBrowser) {
+      triggerRef(_numberFormats)
+    }
   }
 
   // mergeNumberFormat
@@ -2702,9 +2726,12 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       return
     }
     // merge into a new object, so that the object from the application is kept as is
-    _numberFormats.value[locale] = assign({}, toRaw(getOwn(_numberFormats.value, locale)), format)
-    _context.numberFormats = _numberFormats.value
+    const merged = assign({}, toRaw(getOwn(_context.numberFormats, locale)), format)
     clearNumberFormat(_context, locale, format)
+    _context.numberFormats[locale] = merged
+    if (!inBrowser) {
+      triggerRef(_numberFormats)
+    }
   }
 
   // for debug
@@ -2722,16 +2749,12 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
   if (__root && inBrowser) {
     watch(__root.locale, (val: Locale) => {
       if (_inheritLocale) {
-        _locale.value = val
-        _context.locale = val
-        updateFallbackLocale(_context, _locale.value, _fallbackLocale.value)
+        locale.value = val
       }
     })
     watch(__root.fallbackLocale, (val: FallbackLocale) => {
       if (_inheritLocale) {
-        _fallbackLocale.value = val
-        _context.fallbackLocale = _fallbackLocale.value
-        updateFallbackLocale(_context, _locale.value, _fallbackLocale.value)
+        fallbackLocale.value = val
       }
     })
   }

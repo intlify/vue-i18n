@@ -1075,6 +1075,51 @@ describe('a line break or a tab ends a linked key, as a space does (#2777)', () 
   })
 })
 
+describe('an escape sequence ends a linked key', () => {
+  const tokens = (source: string) => parse(source, { location: false })
+
+  test.each(['\\{', '\\}', '\\@', '\\|', '\\\\'])('%s', escape => {
+    expect(tokens(`@:name${escape} x`)).toEqual([
+      { type: TokenTypes.LinkedAlias, value: '@' },
+      { type: TokenTypes.LinkedDelimiter, value: ':' },
+      { type: TokenTypes.LinkedKey, value: 'name' },
+      { type: TokenTypes.Text, value: `${escape} x` },
+      { type: TokenTypes.EOF }
+    ])
+  })
+
+  test('escaped backslash before a placeholder', () => {
+    expect(tokens('@:name\\\\{0}')).toEqual([
+      { type: TokenTypes.LinkedAlias, value: '@' },
+      { type: TokenTypes.LinkedDelimiter, value: ':' },
+      { type: TokenTypes.LinkedKey, value: 'name' },
+      { type: TokenTypes.Text, value: '\\\\' },
+      { type: TokenTypes.BraceLeft, value: '{' },
+      { type: TokenTypes.List, value: '0' },
+      { type: TokenTypes.BraceRight, value: '}' },
+      { type: TokenTypes.EOF }
+    ])
+  })
+
+  test('right after the delimiter', () => {
+    expect(tokens('@:\\{x\\}')).toEqual([
+      { type: TokenTypes.LinkedAlias, value: '@' },
+      { type: TokenTypes.LinkedDelimiter, value: ':' },
+      { type: TokenTypes.Text, value: '\\{x\\}' },
+      { type: TokenTypes.EOF }
+    ])
+  })
+
+  test('backslash that escapes nothing', () => {
+    expect(tokens('@:a\\b\\')).toEqual([
+      { type: TokenTypes.LinkedAlias, value: '@' },
+      { type: TokenTypes.LinkedDelimiter, value: ':' },
+      { type: TokenTypes.LinkedKey, value: 'a\\b\\' },
+      { type: TokenTypes.EOF }
+    ])
+  })
+})
+
 test('long linked key', () => {
   // the key is read in a loop, not with a recursive call per character
   const key = 'a'.repeat(100000)
