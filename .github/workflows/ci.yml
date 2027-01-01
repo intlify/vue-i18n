@@ -30,6 +30,8 @@ env:
   CI: true
   NODE_OPTIONS: --max-old-space-size=6144
 
+# Run only one command in a step. On Windows, steps run in PowerShell: it goes on after a failed
+# command, and the step has only the result of the last one.
 jobs:
   lint:
     name: Lint
@@ -90,12 +92,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
+      - name: Build codes
+        run: pnpm build --all -t
+
       # `pnpm exec`, not `npx`: since npm 11.21.2, npx quotes the command name for cmd.exe,
       # and then the `%~dp0` of the pnpm .cmd shims is the current directory (npm/cli#10344)
-      - name: Build codes
-        run: |
-          pnpm build --all -t
-          pnpm exec tsx ./scripts/postprocess.ts
+      - name: Postprocess the type declarations
+        run: pnpm exec tsx ./scripts/postprocess.ts
 
       - name: Check Vapor tree-shaking
         if: runner.os == 'Linux'
@@ -191,9 +194,10 @@ jobs:
         run: pnpm install --no-frozen-lockfile
 
       - name: Run unit tests
-        run: |
-          pnpm test:cover
-          pnpm test:vapor
+        run: pnpm test:cover
+
+      - name: Run Vapor tests
+        run: pnpm test:vapor
 
   test-e2e:
     name: E2E test
