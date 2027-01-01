@@ -521,6 +521,13 @@ describe('linked messages with modifiers', () => {
           wrapNamedSlot: '@.wrap:onlyName',
           onlyName: '{name}',
           wrapParts: '@.wrap:greeting',
+          wrapLink: '@.wrap:link',
+          link: '@:greeting',
+          exclaimSlot: '@.exclaim:only',
+          lowerOnly: '@.lower:greeting',
+          upperLower: '@.upper:lowerOnly',
+          exclaimLower: '@.exclaim:lowerOnly',
+          upperUnknown: '@.upper:unknown',
           custom: '@.exclaim:greeting',
           unknown: '@.unknown:greeting',
           plural: '@.upper:cars',
@@ -552,7 +559,11 @@ describe('linked messages with modifiers', () => {
     ['single', '<p>WORD done</p>'],
     ['custom', '<p>Dear !<b>Bob</b>, WELCOME back!</p>'],
     ['unknown', '<p>Dear <b>Bob</b>, WELCOME back</p>'],
-    ['plural', '<p>MANY CARS FOR <b>Bob</b></p>']
+    ['plural', '<p>MANY CARS FOR <b>Bob</b></p>'],
+    // the linked message is only another link with a modifier
+    ['upperLower', '<p>DEAR <b>Bob</b>, WELCOME BACK</p>'],
+    ['exclaimLower', '<p>dear !<b>Bob</b>, welcome back!</p>'],
+    ['upperUnknown', '<p>DEAR <b>Bob</b>, WELCOME BACK</p>']
   ])('%s', async (keypath, html) => {
     expect(await render(keypath)).toEqual(html)
   })
@@ -600,9 +611,18 @@ describe('linked messages with modifiers', () => {
       'wrapParts',
       '<template #name><b>Bob</b></template>',
       '<p><mark>Dear </mark><b>Bob</b><mark>, WELCOME back</mark></p>'
+    ],
+    [
+      'wrapLink',
+      '<template #name><b>Bob</b></template>',
+      '<p><mark>Dear <b>Bob</b>, WELCOME back</mark></p>'
     ]
   ])('a custom modifier with vnodes: %s %s', async (keypath, slots, html) => {
     expect(await render(keypath, slots)).toEqual(html)
+  })
+
+  test('a custom modifier is not called without the slot', async () => {
+    expect(await render('exclaimSlot', '')).toEqual('<p><!----></p>')
   })
 
   // the types of the vnodes are not registered symbols before Vue 3.3
