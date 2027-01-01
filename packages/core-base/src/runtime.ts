@@ -509,8 +509,9 @@ export function createMessageContext<T = string, N = {}>(
   // keys are the chain of links of one message
   const linkedKeys: Path[] = []
 
-  // the parts of the last linked message in vnode that went through a modifier
-  let modifiedParts: unknown
+  // the linked messages in vnode, each as an array of its parts, that went
+  // through a modifier. a plural message has the ones of all its forms
+  const modifiedMessages: unknown[] = []
 
   const linked = (key: Path, ...args: unknown[]): MessageType<T> => {
     const [arg1, arg2] = args
@@ -565,39 +566,42 @@ export function createMessageContext<T = string, N = {}>(
     // If the linked message is not resolved, fall back to the key itself. An empty text is resolved
     const resolved =
       ret === undefined ? (key as unknown as MessageType<T>) : ret
+    if (!modifier) {
+      return resolved as MessageType<T>
+    }
     // the message in vnode resolved with linked is returned as an array of its
     // parts by `processor.normalize`
-    const parts = type === 'vnode' && isArray(resolved) ? resolved : [resolved]
-    // a modifier gets the only part of a message as it is, also the content of
-    // a slot. only the modified parts of an inner linked message are modified
-    // one by one again
-    const isOnePart =
-      parts.length === 1 && !(isArray(parts[0]) && parts[0] === modifiedParts)
-    const msg = (modifier && isOnePart ? parts[0] : resolved) as MessageType<T>
+    let parts: unknown[] =
+      type === 'vnode' && isArray(resolved) ? resolved : [resolved]
+    if (parts.length === 1 && modifiedMessages.includes(parts[0])) {
+      // the message is only another link with a modifier, so it has its parts
+      parts = parts[0] as unknown[]
+    }
+    const isOnePart = parts.length === 1
+    const msg = parts[0] as MessageType<T>
     // an empty message and a slot that is not given have nothing to modify, and
     // a custom modifier may not expect them
-    if (!modifier || msg === '' || msg === undefined) {
+    if (isOnePart && (msg === '' || msg === undefined)) {
       return msg
     }
     const modify = _modifier(modifier)
-    if (isFunction(modify)) {
-      return isOnePart
-        ? modify(msg as T, type)
-        : (modifiedParts = modifyVNodes(
-            parts,
-            modify,
-            options.processor?.vnodeTypes
-          ))
-    }
     // an unknown modifier, such as a typo, does not stop the translation
-    if (__DEV__) {
+    if (__DEV__ && !isFunction(modify)) {
       warnOnce(
         `Not found '${modifier}' modifier for the linked message of '${key}' key. ` +
           `Use a built-in modifier, or set a custom modifier with 'modifiers' option. ` +
           `So the linked message is used as is.`
       )
     }
-    return isOnePart ? msg : (modifiedParts = msg)
+    if (isOnePart) {
+      // the modifier gets the only part as it is, such as the content of a slot
+      return isFunction(modify) ? modify(msg as T, type) : msg
+    }
+    const modified = isFunction(modify)
+      ? modifyVNodes(parts, modify, options.processor?.vnodeTypes)
+      : (parts as MessageType<T>)
+    modifiedMessages.push(modified)
+    return modified
   }
 
   const ctx = {

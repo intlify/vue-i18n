@@ -494,7 +494,8 @@ test('v-if / v-else', async () => {
 describe('linked messages with modifiers', () => {
   const render = async (
     keypath: string,
-    slots = '<template #name><b>Bob</b></template>'
+    slots = '<template #name><b>Bob</b></template>',
+    plural = 2
   ) => {
     const i18n = createI18n({
       legacy: false,
@@ -528,6 +529,11 @@ describe('linked messages with modifiers', () => {
           upperLower: '@.upper:lowerOnly',
           exclaimLower: '@.exclaim:lowerOnly',
           upperUnknown: '@.upper:unknown',
+          upperForms: '@.upper:forms',
+          forms: '@.lower:greeting | @.lower:greeting',
+          upperFunction: '@.upper:function',
+          function: ({ linked, type }: any) =>
+            linked('greeting', 'lower', type),
           custom: '@.exclaim:greeting',
           unknown: '@.unknown:greeting',
           plural: '@.upper:cars',
@@ -542,7 +548,7 @@ describe('linked messages with modifiers', () => {
       }
     })
     const App = defineComponent({
-      template: `<i18n-t tag="p" keypath="${keypath}" :plural="2">${slots}</i18n-t>`
+      template: `<i18n-t tag="p" keypath="${keypath}" :plural="${plural}">${slots}</i18n-t>`
     })
     const wrapper = await mount(App, i18n)
     return wrapper.html()
@@ -563,10 +569,21 @@ describe('linked messages with modifiers', () => {
     // the linked message is only another link with a modifier
     ['upperLower', '<p>DEAR <b>Bob</b>, WELCOME BACK</p>'],
     ['exclaimLower', '<p>dear !<b>Bob</b>, welcome back!</p>'],
-    ['upperUnknown', '<p>DEAR <b>Bob</b>, WELCOME BACK</p>']
+    ['upperUnknown', '<p>DEAR <b>Bob</b>, WELCOME BACK</p>'],
+    ['upperFunction', '<p>DEAR <b>Bob</b>, WELCOME BACK</p>']
   ])('%s', async (keypath, html) => {
     expect(await render(keypath)).toEqual(html)
   })
+
+  // all the forms are evaluated before one is selected
+  test.each([1, 2])(
+    'a plural message of links with modifiers: %i',
+    async plural => {
+      expect(await render('upperForms', undefined, plural)).toEqual(
+        '<p>DEAR <b>Bob</b>, WELCOME BACK</p>'
+      )
+    }
+  )
 
   test.each([
     ['an empty text', '{{ "" }}'],
@@ -621,8 +638,10 @@ describe('linked messages with modifiers', () => {
     expect(await render(keypath, slots)).toEqual(html)
   })
 
-  test('a custom modifier is not called without the slot', async () => {
+  test('without the slot', async () => {
+    // a custom modifier is not called
     expect(await render('exclaimSlot', '')).toEqual('<p><!----></p>')
+    expect(await render('slotFirst', '')).toEqual('<p><!----> IS HERE</p>')
   })
 
   // the types of the vnodes are not registered symbols before Vue 3.3
