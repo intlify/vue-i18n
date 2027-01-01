@@ -3567,6 +3567,37 @@ describe('root', () => {
     expect(composer.t('toRoot')).toEqual('root')
   })
 
+  test('linked messages are pluralized with the rules of the scope that has them', () => {
+    const first = () => 0
+    const last = (_choice: number, length: number) => length - 1
+    const __root = createComposer({
+      locale: 'ja',
+      fallbackLocale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      pluralRules: { ja: last, en: first },
+      messages: { ja: { root: 'A | B' }, en: { rootEn: 'C | D' } }
+    })
+    const { t } = createComposer({
+      __root,
+      missingWarn: false,
+      fallbackWarn: false,
+      pluralRules: { ja: first, en: last },
+      messages: {
+        ja: { local: 'E | F', link: '@:local @:localEn @:root @:rootEn' },
+        en: { localEn: 'G | H' }
+      }
+    })
+
+    expect(['local', 'localEn', 'root', 'rootEn'].map(key => t(key, 1))).toEqual([
+      'E',
+      'H',
+      'B',
+      'C'
+    ])
+    expect(t('link', 1)).toEqual('E H B C')
+  })
+
   test('d', () => {
     const __root = createComposer({
       locale: 'en-US',

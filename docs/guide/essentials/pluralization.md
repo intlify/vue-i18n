@@ -158,7 +158,7 @@ In a locale with other digits, such as `en-u-nu-arab`, the second line is `١٬�
 
 ## Automatic Pluralization with `Intl.PluralRules`
 
-Vue I18n automatically uses [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/PluralRules) to select the correct plural form based on the current locale. This means that for most languages, you don't need to write custom pluralization rules — just provide the correct number of message cases in CLDR plural category order: `zero | one | two | few | many | other`.
+Vue I18n automatically uses [`Intl.PluralRules`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/PluralRules) to select the correct plural form based on the locale of the message. This means that for most languages, you don't need to write custom pluralization rules — just provide the correct number of message cases in CLDR plural category order: `zero | one | two | few | many | other`.
 
 For example, Russian has 4 plural categories (`one`, `few`, `many`, `other`):
 
@@ -182,6 +182,8 @@ Vue I18n will automatically select the correct form:
 | 2 | `few` | `{n} машины` |
 | 5 | `many` | `{n} машин` |
 | 21 | `one` | `{n} машина` |
+
+When a message is found in a fallback locale, Vue I18n uses the rules of that locale. The same applies to a [linked message](./syntax#linked-messages) that is found in a fallback locale.
 
 :::tip NOTE
 When the number of message cases exceeds the number of plural categories for the locale, Vue I18n falls back to the default rule (suitable for English).
