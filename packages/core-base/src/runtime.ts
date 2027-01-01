@@ -113,7 +113,7 @@ export type MessageFunctions<T = string> = Record<string, MessageFunction<T>>
 export type MessageResolveFunction<T = string> = (
   key: string,
   useLinked: boolean
-) => MessageFunction<T>
+) => MessageFunction<T> | undefined
 
 export type MessageNormalize<T = string> = (
   values: MessageType<T>[]
@@ -484,20 +484,26 @@ export function createMessageContext<T = string, N = {}>(
     } else {
       linkedKeys.push(key)
       try {
-        ret = message(key, true)(ctx)
+        const linkedMessage = message(key, true)
+        // `DEFAULT_MESSAGE` stands for a key that is not found
+        if ((linkedMessage as unknown) !== DEFAULT_MESSAGE) {
+          ret = linkedMessage(ctx)
+        }
       } finally {
         linkedKeys.pop()
       }
     }
-    // If the linked message is not resolved (empty string), fall back to the key itself
+    // If the linked message is not resolved, fall back to the key itself. An empty text is resolved
     const resolved =
-      ret === '' || ret === undefined ? (key as unknown as MessageType<T>) : ret
+      ret === undefined ? (key as unknown as MessageType<T>) : ret
     const msg =
       // The message in vnode resolved with linked are returned as an array by processor.nomalize
       type === 'vnode' && isArray(resolved) && modifier
         ? resolved[0]
         : (resolved as MessageType<T>)
-    if (!modifier) {
+    // an empty message has nothing to modify, and a custom modifier may not expect it. in vnode, it
+    // can have no parts (`undefined`)
+    if (!modifier || msg === '' || msg === undefined) {
       return msg
     }
     const modify = _modifier(modifier)
