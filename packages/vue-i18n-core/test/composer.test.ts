@@ -177,6 +177,41 @@ describe('fallbackLocale', () => {
 
     expect(local.t('linked')).toBe('from de')
   })
+
+  test('a sync watcher sees the message of the new fallbackLocale', () => {
+    const { t, fallbackLocale } = createComposer({
+      locale: 'en',
+      fallbackLocale: 'de',
+      messages: { en: {}, de: { msg: 'from de' }, fr: { msg: 'from fr' } },
+      missingWarn: false,
+      fallbackWarn: false
+    })
+    const message = computed(() => t('msg'))
+    const seen: string[] = []
+    const stop = watch(message, value => seen.push(value), { flush: 'sync' })
+
+    fallbackLocale.value = 'fr'
+    fallbackLocale.value = ['de']
+    const last = message.value
+    stop()
+
+    expect(seen).toEqual(['from fr', 'from de'])
+    expect(last).toBe('from de')
+  })
+
+  test('an effect that sets fallbackLocale does not depend on it', async () => {
+    const { fallbackLocale } = createComposer({ fallbackLocale: 'de' })
+    const effect = vi.fn<() => void>(() => {
+      fallbackLocale.value = 'fr'
+    })
+    const stop = watchEffect(effect)
+    fallbackLocale.value = ['en']
+    await nextTick()
+    stop()
+
+    expect(effect).toHaveBeenCalledTimes(1)
+    expect(fallbackLocale.value).toEqual(['en'])
+  })
 })
 
 describe('inheritLocale', () => {
@@ -296,6 +331,87 @@ describe('inheritLocale', () => {
     child.inheritLocale = true
 
     expect(child.n(1234.5)).toBe('1.234,5')
+  })
+
+  test('a sync watcher sees the message of the new root locale', async () => {
+    const messages = { en: { msg: 'from en' }, ja: { msg: 'from ja' } }
+    const root = createComposer({ locale: 'en', messages })
+    const child = createComposer({ messages, __root: root })
+    const message = computed(() => child.t('msg'))
+    const seen: string[] = []
+    const stop = watch(message, value => seen.push(value), { flush: 'sync' })
+
+    root.locale.value = 'ja'
+    await nextTick()
+    const last = message.value
+    stop()
+
+    expect(seen).toEqual(['from ja'])
+    expect(last).toBe('from ja')
+  })
+
+  test('a sync watcher sees the message of the new root fallbackLocale', async () => {
+    const messages = { en: {}, fr: { msg: 'from fr' }, de: { msg: 'from de' } }
+    const options = { messages, missingWarn: false, fallbackWarn: false }
+    const root = createComposer({
+      locale: 'en',
+      fallbackLocale: 'de',
+      ...options
+    })
+    const child = createComposer({ ...options, __root: root })
+    const message = computed(() => child.t('msg'))
+    const seen: string[] = []
+    const stop = watch(message, value => seen.push(value), { flush: 'sync' })
+
+    root.fallbackLocale.value = 'fr'
+    await nextTick()
+    const last = message.value
+    stop()
+
+    expect(seen).toEqual(['from fr'])
+    expect(last).toBe('from fr')
+  })
+
+  test('a sync watcher can change the locale that comes from the root', async () => {
+    const messages = {
+      en: { msg: 'from en' },
+      ja: { msg: 'from ja' },
+      fr: { msg: 'from fr' }
+    }
+    const root = createComposer({ locale: 'en', messages })
+    const child = createComposer({ messages, __root: root })
+    const stop = watch(child.locale, () => (child.locale.value = 'fr'), {
+      flush: 'sync'
+    })
+
+    root.locale.value = 'ja'
+    await nextTick()
+    stop()
+
+    expect(child.locale.value).toBe('fr')
+    expect(child.t('msg')).toBe('from fr')
+  })
+
+  test('applies an array of fallbackLocale that was changed directly, when the root locale changes', async () => {
+    const messages = {
+      en: {},
+      ja: {},
+      fr: { msg: 'from fr' },
+      de: { msg: 'from de' }
+    }
+    const options = { messages, missingWarn: false, fallbackWarn: false }
+    const fallbackLocale = ['de']
+    const root = createComposer({ locale: 'en', fallbackLocale, ...options })
+    const child = createComposer({ ...options, __root: root })
+    expect(child.t('msg')).toBe('from de')
+
+    fallbackLocale[0] = 'fr'
+    root.locale.value = 'ja'
+    await nextTick()
+    root.locale.value = 'en'
+    await nextTick()
+
+    expect(child.t('msg')).toBe('from fr')
   })
 })
 
