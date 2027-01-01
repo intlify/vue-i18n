@@ -2320,11 +2320,14 @@ export function createComposer(options: any = {}): any {
   const fallbackLocale = computed({
     get: () => _fallbackLocale.value,
     set: val => {
-      _fallbackLocale.value = val
-      // keep the same reference as `_fallbackLocale` so that `t()` and `te()`
+      // the same reference as `_fallbackLocale` will have, so that `t()` and `te()`
       // share one cache entry
-      _context.fallbackLocale = _fallbackLocale.value
-      updateFallbackLocaleWithRoot(_fallbackLocale.value)
+      const fallback = _ref<FallbackLocale>(val).value
+      // update the context before the ref, as a sync watcher runs right when the
+      // ref changes
+      updateFallbackLocaleWithRoot(fallback)
+      _context.fallbackLocale = fallback
+      _fallbackLocale.value = fallback
     }
   })
 
@@ -2931,16 +2934,14 @@ export function createComposer(options: any = {}): any {
   if (__root && inBrowser) {
     watch(__root.locale, (val: Locale) => {
       if (_inheritLocale) {
-        _locale.value = val
-        _context.locale = val
-        updateFallbackLocale(_context, _locale.value, _fallbackLocale.value)
+        // also apply a `fallbackLocale` whose array was changed directly
+        updateFallbackLocale(_context, val, _fallbackLocale.value)
+        locale.value = val
       }
     })
     watch(__root.fallbackLocale, (val: FallbackLocale) => {
       if (_inheritLocale) {
-        _fallbackLocale.value = val
-        _context.fallbackLocale = _fallbackLocale.value
-        updateFallbackLocale(_context, _locale.value, _fallbackLocale.value)
+        fallbackLocale.value = val
       }
     })
   }
