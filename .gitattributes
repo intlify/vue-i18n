@@ -1,1 +1,4 @@
+# LF on Windows, too, as in .editorconfig
+* text=auto eol=lf
+
 *.json  linguist-language=JSON-with-Comments
