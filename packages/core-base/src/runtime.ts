@@ -582,9 +582,14 @@ export function createMessageContext<T = string, N = {}>(
     // If the linked message is not resolved, fall back to the key itself. An empty text is resolved
     const resolved = ret === undefined ? (key as unknown as MessageType<T>) : ret
     const msg =
-      // the message in vnode resolved with linked is returned as an array by `processor.normalize`
+      // the message in vnode resolved with linked is returned as an array by `processor.normalize`.
+      // a message with only one text gives the text itself to the modifier
       (
-        type === 'vnode' && isArray(resolved) && resolved.length === 1 && modifier
+        type === 'vnode' &&
+        isArray(resolved) &&
+        resolved.length === 1 &&
+        modifier &&
+        (isString(resolved[0]) || isTextVNode(resolved[0]))
           ? resolved[0]
           : resolved
       ) as MessageType<T>

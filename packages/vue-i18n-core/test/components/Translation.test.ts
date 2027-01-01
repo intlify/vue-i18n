@@ -425,6 +425,8 @@ describe('linked messages with modifiers', () => {
           nested: '@.upper:lower',
           single: '@.upper:word done',
           word: 'word',
+          onlySlot: '@.upper:only',
+          only: '{0}',
           custom: '@.exclaim:greeting',
           unknown: '@.unknown:greeting',
           plural: '@.upper:cars',
@@ -464,6 +466,15 @@ describe('linked messages with modifiers', () => {
     expect(await render('capitalizeSlotFirst', `<template #name>${content}</template>`)).toMatch(
       /^<p>(?:<!--v-if-->)?Welcome HOME<\/p>$/
     )
+  })
+
+  test.each([
+    ['an element', '<b>Bob</b>', '<p><b>Bob</b></p>'],
+    ['an element without children', '<br>', '<p><br></p>'],
+    ['a component', '<component :is="{ render: () => \'Bob\' }" />', '<p>Bob</p>'],
+    ['a text', 'Bob', '<p>BOB</p>']
+  ])('only %s from the default slot', async (_, content, html) => {
+    expect(await render('onlySlot', content)).toEqual(html)
   })
 
   test('text in a fragment of a slot', async () => {
