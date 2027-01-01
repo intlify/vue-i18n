@@ -215,6 +215,33 @@ test('plural contents', async () => {
   expect(wrapper.html()).toEqual(`<b>2</b> bananas`)
 })
 
+test('linked plural contents in a fallback locale', async () => {
+  const i18n = createI18n({
+    locale: 'ja',
+    fallbackLocale: 'en',
+    missingWarn: false,
+    fallbackWarn: false,
+    // the same form for every number
+    pluralRules: { ja: () => 0 },
+    messages: {
+      ja: { link: '(@:cars)' },
+      en: { cars: '{n} car | {n} cars' }
+    }
+  })
+
+  const App = defineComponent({
+    template: `
+<i18n-t tag="p" keypath="cars" :plural="2" />
+<i18n-t tag="p" keypath="link" :plural="2" />
+<i18n-t tag="p" keypath="link" :plural="2"><template #n><b>2</b></template></i18n-t>
+`
+  })
+  const wrapper = await mount(App, i18n)
+
+  const contents = Array.from(wrapper.rootEl.querySelectorAll('p'), p => p.innerHTML)
+  expect(contents).toEqual(['2 cars', '(2 cars)', '(<b>2</b> cars)'])
+})
+
 test('scope', async () => {
   const i18n = createI18n({
     locale: 'en',

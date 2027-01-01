@@ -96,7 +96,8 @@ export type MessageFunction<T = string> = MessageFunctionCallable | MessageFunct
 export type MessageFunctions<T = string> = Record<string, MessageFunction<T>>
 export type MessageResolveFunction<T = string> = (
   key: string,
-  useLinked: boolean
+  useLinked: boolean,
+  pluralIndex?: number
 ) => MessageFunction<T> | undefined
 
 export type MessageNormalize<T = string> = (values: MessageType<T>[]) => MessageFunctionReturn<T>
@@ -501,7 +502,7 @@ export function createMessageContext<T = string, N = {}>(
   function message(key: Path, useLinked?: boolean): MessageFunction<T> {
     // prettier-ignore
     const msg = isFunction(options.messages)
-      ? options.messages(key, !!useLinked)
+      ? options.messages(key, !!useLinked, pluralIndex)
       : isObject(options.messages)
         ? options.messages[key]
         : false
