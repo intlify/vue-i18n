@@ -178,6 +178,24 @@ describe('resource updates', () => {
       ['Hi', '2024', '1.00']
     ])
   })
+
+  test('a sync watcher sees the message of the new fallbackLocale', () => {
+    const { t, fallbackLocale } = createComposer({
+      locale: 'en',
+      fallbackLocale: 'de',
+      messages: { en: {}, de: { msg: 'from de' }, fr: { msg: 'from fr' } },
+      missingWarn: false,
+      fallbackWarn: false
+    })
+    const seen: string[] = []
+    const stop = watchSyncEffect(() => {
+      seen.push(t('msg'))
+    })
+    fallbackLocale.value = ['fr']
+    stop()
+
+    expect(seen).toEqual(['from de', 'from fr'])
+  })
 })
 
 describe('locales named after Object.prototype properties', () => {
