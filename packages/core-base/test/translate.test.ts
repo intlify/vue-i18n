@@ -90,6 +90,39 @@ describe('features', () => {
     expect(translate(ctx, 'hi')).toEqual('hi KAZUPON !')
   })
 
+  test('falls back when the linked key is an object', () => {
+    const ctx = context({
+      locale: 'ja',
+      fallbackLocale: 'en',
+      messages: {
+        ja: { brand: { tagline: 'ようこそ' }, welcome: 'Welcome to @:brand' },
+        en: { brand: 'Awesome App' }
+      }
+    })
+
+    expect(translate(ctx, 'welcome')).toEqual('Welcome to Awesome App')
+  })
+
+  test('keeps the linked key when it is an object in every locale', () => {
+    const onWarn = vi.fn<(message: string) => void>()
+    const ctx = context({
+      locale: 'ja',
+      fallbackLocale: 'en',
+      onWarn,
+      messages: {
+        ja: { brand: { tagline: 'ようこそ' }, welcome: 'Welcome to @:brand' },
+        en: { brand: { tagline: 'Welcome' } }
+      }
+    })
+
+    expect(translate(ctx, 'welcome')).toEqual('Welcome to brand')
+    expect(onWarn.mock.calls.map(([message]) => message)).toEqual([
+      `Not found 'brand' key in 'ja' locale messages.`,
+      `Fall back to translate 'brand' key with 'en' locale.`,
+      `Not found 'brand' key in 'en' locale messages.`
+    ])
+  })
+
   test('linked with a modifier that is not found', () => {
     const mockWarnOnce = vi.spyOn(shared, 'warnOnce')
     mockWarnOnce.mockImplementation(() => {})
@@ -1429,6 +1462,36 @@ const ErrorCodes = {
 type ErrorCodes = (typeof ErrorCodes)[keyof typeof ErrorCodes]
 
 describe('message compiler', () => {
+  test.each<{
+    scope: string
+    en: Record<string, string>
+    root?: Record<string, string>
+  }>([
+    { scope: 'no root', en: { name: 'kazupon' } },
+    { scope: 'local', en: { name: 'kazupon' }, root: {} },
+    { scope: 'root', en: {}, root: { name: 'kazupon' } }
+  ])(
+    'passes the fallback locale of a linked message to the compiler ($scope)',
+    ({ en, root }) => {
+      const messageCompiler = vi.fn(compile<string>)
+      const ctx = context({
+        locale: 'ja',
+        fallbackLocale: 'en',
+        messageCompiler,
+        messages: { ja: { hi: 'hi @:name' }, en }
+      })
+      if (root) {
+        ctx.fallbackContext = context({ messages: { en: root } })
+      }
+
+      expect(translate(ctx, 'hi')).toEqual('hi kazupon')
+      expect(messageCompiler).toHaveBeenCalledWith(
+        'kazupon',
+        expect.objectContaining({ locale: 'en', key: 'name' })
+      )
+    }
+  )
+
   test('passes onCacheKey to a custom message compiler', () => {
     // the built-in compiler does not use it for a string, but a custom one can
     // key its own cache with it
@@ -1596,7 +1659,12 @@ describe('fallback context', () => {
       missingWarn: false,
       fallbackWarn: false,
       messages: {
-        ja: { local: '@:hello', toRoot: '@:root' },
+        ja: {
+          local: '@:hello',
+          toRoot: '@:root',
+          hello: { sub: 'hi' },
+          root: { sub: 'hey' }
+        },
         en: { hello: 'hello of local!' }
       }
     })
@@ -1619,14 +1687,20 @@ describe('fallback context', () => {
       locale: 'ja',
       fallbackLocale: 'en',
       missing: rootMissing,
-      messages: { ja: { root: 'root!' }, en: {} }
+      messages: { ja: { root: 'root!', 'brand.name': 'Awesome App' }, en: {} }
     })
     const ctx = context({
       locale: 'ja',
       fallbackLocale: 'en',
       missing: localMissing,
       messages: {
-        ja: { local: '@:hello', toRoot: '@:root' },
+        ja: {
+          local: '@:hello',
+          toRoot: '@:root',
+          dots: '@:brand.name',
+          brand: { name: { short: 'App' } },
+          'brand.name': 'flat'
+        },
         en: { hello: 'hello!' }
       }
     })
@@ -1646,6 +1720,7 @@ describe('fallback context', () => {
     mockWarn.mockClear()
     localMissing.mockClear()
     expect(translate(ctx, 'toRoot')).toEqual('root!')
+    expect(translate(ctx, 'dots')).toEqual('Awesome App')
     expect(mockWarn).not.toHaveBeenCalled()
     expect(localMissing).not.toHaveBeenCalled()
     expect(rootMissing).not.toHaveBeenCalled()
