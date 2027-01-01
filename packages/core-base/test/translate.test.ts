@@ -20,6 +20,7 @@ import { resolveValue, resolveWithKeyValue } from '../src/resolver'
 import { translate } from '../src/translate'
 import { createTextNode } from './helper'
 
+import type { CompileError } from '@intlify/message-compiler'
 import type { MessageCompilerContext } from '../src/context'
 import type {
   MessageContext,
@@ -131,6 +132,123 @@ describe('features', () => {
       }
     })
     expect(translate(ctx, 'greeting')).toEqual('hello NONEXISTENT !')
+  })
+
+  test.each<[string, string | (() => string), Record<string, unknown>, string]>([
+    ['a text', 'cm', {}, 'cm'],
+    ['an empty text', '', {}, ''],
+    ['an empty literal', "{''}", {}, ''],
+    ['an empty named value', '{name}', { name: '' }, ''],
+    ['an empty plural form', "{''} | one | many", { count: 0 }, ''],
+    ['a message function that returns an empty text', () => '', {}, ''],
+    ['a link to an empty text', '@:empty', {}, '']
+  ])('linked to %s', (_, unit, named, text) => {
+    const ctx = context({
+      locale: 'en',
+      messages: {
+        en: { empty: '', unit, size: '10(@:unit)', upper: '10(@.upper:unit)' }
+      }
+    })
+    expect(translate(ctx, 'unit', named)).toEqual(text)
+    // not the key, which stands for a linked message that is not found
+    expect(translate(ctx, 'size', named)).toEqual(`10(${text})`)
+    expect(translate(ctx, 'upper', named)).toEqual(`10(${text.toUpperCase()})`)
+  })
+
+  test('linked to an empty text in a fallback locale', () => {
+    const ctx = context({
+      locale: 'ja',
+      fallbackLocale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: {
+        ja: { unit: '', size: '10(@:unit)', weight: '10(@:mass)' },
+        en: { unit: 'cm', mass: '' }
+      }
+    })
+    // an empty text of the locale comes before the text of the fallback locale, as in `t('unit')`
+    expect(translate(ctx, 'unit')).toEqual('')
+    expect(translate(ctx, 'size')).toEqual('10()')
+    expect(translate(ctx, 'weight')).toEqual('10()')
+  })
+
+  test.each([
+    ['an empty text', () => '', ''],
+    ['a text', () => '?', '?'],
+    ['nothing', () => undefined, 'unit']
+  ])('linked to a missing key, with a missing handler that returns %s', (_, missing, text) => {
+    const ctx = context({
+      locale: 'en',
+      missing,
+      messages: { en: { size: '10(@:unit)' } }
+    })
+    expect(translate(ctx, 'size')).toEqual(`10(${text})`)
+  })
+
+  test('a custom modifier is not called for an empty linked message', () => {
+    // it throws an error for an empty text
+    const title = vi.fn<(str: string) => string>(str => str[0].toUpperCase() + str.slice(1))
+    const ctx = context({
+      locale: 'en',
+      modifiers: { title },
+      missingWarn: false,
+      messages: {
+        en: {
+          name: 'box',
+          unit: '',
+          text: '(@.title:name)',
+          empty: '(@.title:unit)',
+          missing: '(@.title:none)'
+        }
+      }
+    })
+    expect(translate(ctx, 'empty')).toEqual('()')
+    expect(title).not.toHaveBeenCalled()
+    expect(translate(ctx, 'text')).toEqual('(Box)')
+    // a linked key that is not found is modified
+    expect(translate(ctx, 'missing')).toEqual('(None)')
+  })
+
+  test('linked to a message that does not compile, with a compiler that handles the error', () => {
+    const ctx = context({
+      locale: 'en',
+      messageCompiler: (message: string, { onError }: MessageCompilerContext) => {
+        if (message === 'broken text') {
+          try {
+            onError?.(new SyntaxError() as CompileError)
+          } catch {
+            // go on, instead of throwing the error
+          }
+        }
+        return () => message
+      },
+      messages: {
+        en: {
+          good: 'good text',
+          bad: 'broken text',
+          toGood: (ctx: MessageContext) => `(${ctx.linked('good')})`,
+          toBad: (ctx: MessageContext) => `(${ctx.linked('bad')})`
+        }
+      }
+    })
+    expect(translate(ctx, 'toGood')).toEqual('(good text)')
+    expect(translate(ctx, 'toBad')).toEqual('(bad)')
+  })
+
+  test('`message()` of a key that is not found, in a message function', () => {
+    const ctx = context({
+      locale: 'en',
+      missingWarn: false,
+      messages: {
+        en: {
+          unit: 'cm',
+          found: (ctx: MessageContext) => `(${ctx.message('unit')(ctx)})`,
+          notFound: (ctx: MessageContext) => `(${ctx.message('none')(ctx)})`
+        }
+      }
+    })
+    expect(translate(ctx, 'found')).toEqual('(cm)')
+    expect(translate(ctx, 'notFound')).toEqual('()')
   })
 
   test('linked with a modifier that is not found', () => {
@@ -1801,6 +1919,21 @@ describe('fallback context', () => {
     // the fallback locale of the local context comes before the root, as the key of the call does
     expect(translate(ctx, 'local')).toEqual('hello of local!')
     expect(translate(ctx, 'toRoot')).toEqual('root!')
+  })
+
+  test('linked key with an empty text, in the local context and in the root', () => {
+    const root = context({
+      locale: 'en',
+      messages: { en: { local: 'root!', root: '' } }
+    })
+    const ctx = context({
+      locale: 'en',
+      messages: { en: { local: '', toLocal: '(@:local)', toRoot: '(@:root)' } }
+    })
+    ctx.fallbackContext = root
+
+    expect(translate(ctx, 'toLocal')).toEqual('()')
+    expect(translate(ctx, 'toRoot')).toEqual('()')
   })
 
   test('warnings and missing handler of a linked key in the local context', () => {
