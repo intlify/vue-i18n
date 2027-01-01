@@ -1117,5 +1117,5 @@ const i18n = createI18n({
 
 ### Migration
 
-- To change the text of an element, change it in the slot, for example `<b>{{ name.toUpperCase() }}</b>`.
+- To change the text of an element, change it in the slot, for example <code v-pre>&lt;b&gt;{{ name.toUpperCase() }}&lt;/b&gt;</code>.
 - If a custom modifier adds an element, put that element into the slot instead, for example `<mark><b>Bob</b></mark>`.
