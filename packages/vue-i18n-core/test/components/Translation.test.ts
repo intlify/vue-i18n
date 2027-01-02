@@ -475,6 +475,7 @@ describe('linked messages with modifiers', () => {
     ['lower', '<p>Note: dear <b>Bob</b>, welcome back!</p>'],
     ['upper', '<p>DEAR <b>Bob</b>, WELCOME BACK</p>'],
     ['capitalize', '<p>Hi <b>Bob</b> and all</p>'],
+    ['capitalizeSlotFirst', '<p><b>Bob</b>welcome HOME</p>'],
     ['literal', '<p>APPLES | PEARS</p>'],
     ['slotFirst', '<p><b>Bob</b> IS HERE</p>'],
     ['nested', '<p>NOTE: DEAR <b>Bob</b>, WELCOME BACK!</p>'],
