@@ -2246,6 +2246,51 @@ describe('processor', () => {
       { __v_isVNode: true, children: ' !' }
     ])
   })
+
+  describe('modifiers of linked messages', () => {
+    // the registered symbols that Vue has since 3.3
+    const registered = ['v-txt', 'v-cmt', 'v-fgt'].map(name => Symbol.for(name))
+    // the symbols of Vue before 3.3 are known only to the processor
+    const own = ['Text', 'Comment', 'Fragment'].map(name => Symbol(name))
+
+    test.each([
+      ['the registered types', registered, undefined],
+      ['the types of the processor', own, own]
+    ])('%s', (_, [Text, Comment, Fragment], vnodeTypes) => {
+      const vnode = (type: unknown, children: unknown) => ({
+        __v_isVNode: true,
+        type,
+        children
+      })
+      const ctx = context<VNode>({
+        locale: 'en',
+        messages: { en: { hi: 'hi {name} !', link: '@.upper:hi' } }
+      })
+      ctx.processor = { ...processor, vnodeTypes } as MessageProcessor<VNode>
+      const element = vnode('b', 'dio')
+      const comment = vnode(Comment, 'note')
+      const fragment = vnode(Fragment, [vnode(Text, 'jojo'), element])
+      expect(
+        // @ts-expect-error -- FIXME
+        translate<typeof ctx, string, PickupKeys<typeof ctx.messages>, VNode>(
+          ctx,
+          'link',
+          { name: [vnode(Text, 'kazupon'), comment, fragment, element] }
+        )
+      ).toEqual([
+        [
+          'HI ',
+          [
+            'KAZUPON',
+            comment,
+            { ...fragment, children: ['JOJO', element], dynamicChildren: null },
+            element
+          ],
+          ' !'
+        ]
+      ])
+    })
+  })
 })
 
 describe('AST passing', () => {

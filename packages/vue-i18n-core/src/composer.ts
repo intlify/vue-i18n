@@ -40,12 +40,15 @@ import {
   warn
 } from '@intlify/shared'
 import {
+  Comment,
   computed,
   customRef,
+  Fragment,
   getCurrentScope,
   onScopeDispose,
   ref,
   shallowRef,
+  Text,
   unref,
   watch
 } from 'vue'
@@ -2649,7 +2652,8 @@ export function createComposer(options: any = {}): any {
   const processor = {
     normalize,
     interpolate,
-    type: 'vnode'
+    type: 'vnode',
+    vnodeTypes: [Text, Comment, Fragment]
   } as MessageProcessor<VNode>
 
   // translateVNode, using for `i18n-t` component

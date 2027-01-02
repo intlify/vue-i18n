@@ -124,6 +124,14 @@ export interface MessageProcessor<T = string> {
   type?: string
   interpolate?: MessageInterpolate<T>
   normalize?: MessageNormalize<T>
+  /**
+   * The types of the vnodes for a text (`Text`), a comment (`Comment`) and a
+   * list (`Fragment`). Without them, the registered symbols of Vue are used,
+   * which it has since 3.3
+   *
+   * @internal
+   */
+  vnodeTypes?: [text: unknown, comment: unknown, fragment: unknown]
 }
 
 export type PluralizationRule = (
@@ -348,6 +356,63 @@ function getPluralIndex<T, N>(options: MessageContextOptions<T, N>): number {
       : index
 }
 
+// a processor other than the one of Vue I18n can make text vnodes without a type
+const isTextVNode = (
+  val: unknown,
+  textType: unknown
+): val is { children: string } =>
+  isObject(val) &&
+  '__v_isVNode' in val &&
+  isString(val.children) &&
+  (val.type == null || val.type === textType)
+
+// modify the text of a message in vnode. the message has a vnode for each of
+// its parts, and the parts from slots and other linked messages are arrays. the
+// elements and components are kept as they are
+function modifyVNodes<T>(
+  vnodes: unknown[],
+  modifier: LinkedModify<T>,
+  [textType, commentType, fragmentType]: unknown[] = [
+    Symbol.for('v-txt'),
+    Symbol.for('v-cmt'),
+    Symbol.for('v-fgt')
+  ]
+): MessageType<T> {
+  const modify = modifier as (
+    value: unknown,
+    type: string,
+    index: number
+  ) => unknown
+  // the number of the parts so far that show something
+  let index = 0
+  const modifyPart = (part: unknown): unknown => {
+    if (isArray(part)) {
+      return part.map(modifyPart)
+    }
+    if (isString(part)) {
+      // the text that a modifier of an inner linked message returned
+      return modify(part, 'text', part ? index++ : index)
+    }
+    if (isTextVNode(part, textType)) {
+      return modify(part, 'vnode', part.children ? index++ : index)
+    }
+    if (isObject(part) && part.type !== commentType) {
+      if (part.type === fragmentType && isArray(part.children)) {
+        // keep the vnode for its key. `dynamicChildren` has the children before
+        // the modifier
+        return {
+          ...part,
+          children: part.children.map(modifyPart),
+          dynamicChildren: null
+        }
+      }
+      index++
+    }
+    return part
+  }
+  return vnodes.map(modifyPart) as MessageType<T>
+}
+
 // the own enumerable named values, with their strings escaped
 function escapeOwnValues(
   named: Record<string, unknown>
@@ -444,6 +509,10 @@ export function createMessageContext<T = string, N = {}>(
   // keys are the chain of links of one message
   const linkedKeys: Path[] = []
 
+  // the linked messages in vnode, each as an array of its parts, that went
+  // through a modifier. a plural message has the ones of all its forms
+  const modifiedMessages: unknown[] = []
+
   const linked = (key: Path, ...args: unknown[]): MessageType<T> => {
     const [arg1, arg2] = args
     let type = 'text'
@@ -497,29 +566,42 @@ export function createMessageContext<T = string, N = {}>(
     // If the linked message is not resolved, fall back to the key itself. An empty text is resolved
     const resolved =
       ret === undefined ? (key as unknown as MessageType<T>) : ret
-    const msg =
-      // The message in vnode resolved with linked are returned as an array by processor.nomalize
-      type === 'vnode' && isArray(resolved) && modifier
-        ? resolved[0]
-        : (resolved as MessageType<T>)
-    // an empty message has nothing to modify, and a custom modifier may not expect it. in vnode, it
-    // can have no parts (`undefined`)
-    if (!modifier || msg === '' || msg === undefined) {
+    if (!modifier) {
+      return resolved as MessageType<T>
+    }
+    // the message in vnode resolved with linked is returned as an array of its
+    // parts by `processor.normalize`
+    let parts: unknown[] =
+      type === 'vnode' && isArray(resolved) ? resolved : [resolved]
+    if (parts.length === 1 && modifiedMessages.includes(parts[0])) {
+      // the message is only another link with a modifier, so it has its parts
+      parts = parts[0] as unknown[]
+    }
+    const isOnePart = parts.length === 1
+    const msg = parts[0] as MessageType<T>
+    // an empty message and a slot that is not given have nothing to modify, and
+    // a custom modifier may not expect them
+    if (isOnePart && (msg === '' || msg === undefined)) {
       return msg
     }
     const modify = _modifier(modifier)
-    if (isFunction(modify)) {
-      return modify(msg as T, type)
-    }
     // an unknown modifier, such as a typo, does not stop the translation
-    if (__DEV__) {
+    if (__DEV__ && !isFunction(modify)) {
       warnOnce(
         `Not found '${modifier}' modifier for the linked message of '${key}' key. ` +
           `Use a built-in modifier, or set a custom modifier with 'modifiers' option. ` +
           `So the linked message is used as is.`
       )
     }
-    return msg
+    if (isOnePart) {
+      // the modifier gets the only part as it is, such as the content of a slot
+      return isFunction(modify) ? modify(msg as T, type) : msg
+    }
+    const modified = isFunction(modify)
+      ? modifyVNodes(parts, modify, options.processor?.vnodeTypes)
+      : (parts as MessageType<T>)
+    modifiedMessages.push(modified)
+    return modified
   }
 
   const ctx = {
