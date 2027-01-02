@@ -3,13 +3,17 @@
  */
 
 import {
+  createComponent,
   createVaporApp,
   defineVaporComponent,
   getCurrentInstance as getVueCurrentInstance,
   nextTick,
-  renderEffect
+  ref,
+  renderEffect,
+  vaporInteropPlugin
 } from 'vue'
 import { createI18n, useI18n } from 'vue-i18n'
+import { I18nT } from '../src/components'
 import { getCurrentInstance as getI18nCurrentInstance } from '../src/utils'
 
 test('uses the Composition API in a Vapor component', async () => {
@@ -58,4 +62,42 @@ test('uses the Composition API in a Vapor component', async () => {
 
   app.unmount()
   expect(getI18nCurrentInstance()).toBeNull()
+})
+
+test('uses a slot of a Vapor component in two places of `<i18n-t>`', async () => {
+  const container = document.createElement('div')
+  const i18n = createI18n({
+    legacy: false,
+    locale: 'en',
+    messages: { en: { dear: 'Dear {name}, {name}!' } }
+  })
+  const name = ref('Bob')
+  const App = defineVaporComponent({
+    setup: () =>
+      createComponent(
+        I18nT as any,
+        { keypath: 'dear', tag: 'p', scope: 'global' },
+        {
+          name: () => {
+            const element = document.createElement('b')
+            renderEffect(() => {
+              element.textContent = name.value
+            })
+            return element
+          }
+        }
+      )
+  })
+  const app = createVaporApp(App)
+
+  app.use(vaporInteropPlugin)
+  app.use(i18n)
+  app.mount(container)
+  expect(container.textContent).toBe('Dear Bob, Bob!')
+
+  name.value = 'Al'
+  await nextTick()
+  expect(container.textContent).toBe('Dear Al, Al!')
+
+  app.unmount()
 })

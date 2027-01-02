@@ -16,7 +16,7 @@ import {
   resolveDirective,
   withDirectives
 } from 'vue'
-import { createI18n, useI18n } from '../src/index'
+import { createI18n, I18nT, useI18n } from '../src/index'
 
 // utils
 import * as shared from '@intlify/shared'
@@ -251,6 +251,30 @@ test('component: i18n-t', async () => {
   app.use(i18n)
 
   expect(await renderToString(app)).toMatch(`<p>こんにちは！</p>`)
+})
+
+test('component: i18n-t with slots', async () => {
+  const i18n = createI18n({
+    legacy: false,
+    locale: 'en',
+    messages: { en: { named: 'Dear {name}, {name}!', list: '{0} or {1}' } }
+  })
+
+  const App = defineComponent(() => () => [
+    h(I18nT, { tag: 'p', keypath: 'named' }, { name: () => h('b', 'Bob') }),
+    h(I18nT, { tag: 'p', keypath: 'list' }, () => [
+      h('i', 'tea'),
+      h('b', 'coffee')
+    ])
+  ])
+  const app = createSSRApp(App)
+  app.use(i18n)
+
+  // only the named slots have the comments of a fragment
+  expect(await renderToString(app)).toBe(
+    '<!--[--><p>Dear <!--[--><b>Bob</b><!--]-->, <!--[--><b>Bob</b><!--]-->!</p>' +
+      '<p><i>tea</i> or <b>coffee</b></p><!--]-->'
+  )
 })
 
 describe('custom directive: v-t', () => {

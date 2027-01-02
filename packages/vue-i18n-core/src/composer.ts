@@ -52,6 +52,7 @@ import {
   unref,
   watch
 } from 'vue'
+import { interpolateSlot } from './components/utils'
 import { I18nErrorCodes, createI18nError } from './errors'
 import {
   recordLocaleWrite,
@@ -2649,7 +2650,8 @@ export function createComposer(options: any = {}): any {
         : val
     )
   }
-  const interpolate = (val: unknown): MessageType<VNode> => val as VNode
+  const interpolate = (val: unknown): MessageType<VNode> =>
+    (__LITE__ ? val : interpolateSlot(val)) as VNode
   const processor = {
     normalize,
     interpolate,
