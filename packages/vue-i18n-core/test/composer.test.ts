@@ -39,6 +39,7 @@ import {
   watchEffect
 } from 'vue'
 import {
+  Composer,
   ComposerOptions,
   createComposer,
   MissingHandler,
@@ -1169,6 +1170,112 @@ describe('warnHtmlMessage', () => {
     expect(composer.warnHtmlMessage).toEqual(false)
     composer.warnHtmlMessage = true
     expect(composer.warnHtmlMessage).toEqual(true)
+  })
+})
+
+describe('warning options of a local scope', () => {
+  // the warnings that `fn` outputs
+  function getWarnings(fn: () => void): string[] {
+    // no `vi.spyOn()`: the composers keep the `warn` function of the time when they were created
+    const mockWarn = vi.mocked(shared.warn)
+    mockWarn.mockClear()
+    fn()
+    return mockWarn.mock.calls.map(([message]) => message)
+  }
+  const notFound = (key: string) =>
+    `Not found '${key}' key in 'en' locale messages.`
+  const fallbackToRoot = (key: string) =>
+    `Fall back to translate '${key}' with root locale.`
+  const createLocal = (root: Composer, options: object = {}) =>
+    createComposer({ ...options, __root: root } as ComposerOptions)
+
+  describe.each(['missingWarn', 'fallbackWarn', 'warnHtmlMessage'] as const)(
+    '%s',
+    name => {
+      test.each([true, false])(
+        '%s comes before the setting of the root',
+        own => {
+          const root = createComposer({ [name]: !own })
+          expect(createLocal(root, { [name]: own })[name]).toBe(own)
+        }
+      )
+
+      test('the setting of the root is used when the option is not given', () => {
+        const root = createComposer({ [name]: false })
+        expect(createLocal(root)[name]).toBe(false)
+        expect(createLocal(root, { [name]: undefined })[name]).toBe(false)
+      })
+
+      test('the root of an isolated scope can be a local scope', () => {
+        const parent = createLocal(createComposer({}), { [name]: false })
+        expect(createLocal(parent)[name]).toBe(false)
+      })
+    }
+  )
+
+  test('a scope without warnings is silent for the keys and the formats of the root', () => {
+    const root = createComposer({
+      locale: 'en',
+      messages: { en: { title: 'Title' } },
+      numberFormats: { en: { percent: { style: 'percent' } } }
+    })
+    const { t, te, n } = createComposer({
+      locale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: { en: {} },
+      __root: root
+    })
+    const warnings = getWarnings(() => {
+      expect(t('title')).toBe('Title')
+      expect(te('title')).toBe(true)
+      expect(n(0.5, 'percent')).toBe('50%')
+    })
+    expect(warnings).toEqual([])
+    // no scope has the key: the root warns with its own settings
+    expect(getWarnings(() => t('nope'))).toEqual([notFound('nope')])
+  })
+
+  test('regular expressions', () => {
+    const root = createComposer({
+      locale: 'en',
+      missingWarn: false,
+      fallbackWarn: false
+    })
+    const { t } = createComposer({
+      locale: 'en',
+      missingWarn: /^app\./,
+      fallbackWarn: /^lib\./,
+      messages: { en: {} },
+      __root: root
+    })
+    expect(getWarnings(() => t('app.title'))).toEqual([
+      notFound('app.title'),
+      fallbackToRoot('app.title')
+    ])
+    expect(getWarnings(() => t('lib.title'))).toEqual([
+      fallbackToRoot('lib.title')
+    ])
+    expect(getWarnings(() => t('title'))).toEqual([])
+  })
+
+  test('messages with HTML', () => {
+    const root = createComposer({
+      locale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: { en: { root: '<b>root</b>' } }
+    })
+    const { t } = createComposer({
+      locale: 'en',
+      warnHtmlMessage: false,
+      messages: { en: { local: '<b>local</b>' } },
+      __root: root
+    })
+    expect(getWarnings(() => t('local'))).toEqual([])
+    expect(getWarnings(() => t('root'))).toEqual([
+      expect.stringContaining('<b>root</b>')
+    ])
   })
 })
 
