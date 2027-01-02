@@ -1050,3 +1050,72 @@ const { t } = useI18n({ useScope: 'local', fallbackRoot: false })
 - If a component now shows keys instead of messages, remove `fallbackRoot: false`, or add the missing messages to its scope.
 - If the component gets `false` from a parent scope, pass `fallbackRoot: true` to use the messages of that parent scope. The messages of the global scope are used only if the parent scope falls back to it.
 - If you set `composer.fallbackRoot = false` for a local or isolated scope because the option had no effect, you can pass the option to `useI18n()` instead.
+
+## Modifiers of linked messages get only texts in `<i18n-t>`
+
+**Reason**: In `<i18n-t>`, a linked message can have elements and components from slots. If it had only one part, such as `{0}`, its modifier got that part, whatever it was. So `@.upper` removed the tag of an element, and did not change a text from a named slot.
+
+### What changed
+
+- In `<i18n-t>`, a modifier is called for each text of the linked message, also for the texts from slots.
+- Elements and components from slots are no longer passed to modifiers. They and the texts inside them stay as they are.
+
+`t()` and `$t()` work as before.
+
+These examples use the following messages and custom modifier:
+
+```js
+import { h } from 'vue'
+import { createI18n } from 'vue-i18n'
+
+const i18n = createI18n({
+  locale: 'en',
+  messages: {
+    en: {
+      name: '{0}',
+      upper: 'Hello @.upper:name',
+      marked: 'Hello @.mark:name'
+    }
+  },
+  modifiers: {
+    mark: (value, type) => (type === 'vnode' ? h('mark', [value]) : value)
+  }
+})
+```
+
+### Before (v11)
+
+```vue
+<template>
+  <!-- Hello BOB -->
+  <i18n-t keypath="upper">
+    <b>Bob</b>
+  </i18n-t>
+
+  <!-- Hello <mark><b>Bob</b></mark> -->
+  <i18n-t keypath="marked">
+    <b>Bob</b>
+  </i18n-t>
+</template>
+```
+
+### After (v12)
+
+```vue
+<template>
+  <!-- Hello <b>Bob</b> -->
+  <i18n-t keypath="upper">
+    <b>Bob</b>
+  </i18n-t>
+
+  <!-- Hello <b>Bob</b> -->
+  <i18n-t keypath="marked">
+    <b>Bob</b>
+  </i18n-t>
+</template>
+```
+
+### Migration
+
+- To change the text of an element, change it in the slot, for example <code v-pre>&lt;b&gt;{{ name.toUpperCase() }}&lt;/b&gt;</code>.
+- If a custom modifier adds an element, put that element into the slot instead, for example `<mark><b>Bob</b></mark>`.
