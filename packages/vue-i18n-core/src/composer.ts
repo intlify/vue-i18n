@@ -25,6 +25,7 @@ import {
 } from '@intlify/core-base'
 import {
   assign,
+  create,
   deepCopy,
   getOwn,
   inBrowser,
@@ -2132,7 +2133,7 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
   // prettier-ignore
   const _modifiers = (isPlainObject(options.modifiers)
     ? __root
-      ? assign({}, __root.modifiers, options.modifiers)
+      ? assign(create(), __root.modifiers, options.modifiers)
       : options.modifiers
     : __root
       ? __root.modifiers

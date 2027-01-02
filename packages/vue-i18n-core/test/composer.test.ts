@@ -704,6 +704,15 @@ describe('modifiers', () => {
       expect(t('root')).toEqual('root(name)')
     })
 
+    test('a modifier of the root with the name `__proto__`', () => {
+      const root = createComposer({ locale: 'en', modifiers: { ['__proto__']: wrap('root') } })
+      const { t } = createLocal(root, {
+        messages: { en: { name: 'name', link: '@.__proto__:name' } },
+        modifiers: { local: wrap('local') }
+      })
+      expect(t('link')).toEqual('root(name)')
+    })
+
     test('a link to a message of the root', () => {
       const { t } = createLocal(createRoot(), {
         messages: { en: { link: '@:root / @:both / @.both:own', own: 'own' } },
