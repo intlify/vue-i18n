@@ -403,6 +403,20 @@ describe('error', () => {
       datetime(ctx, '2020-01-01TSomeDefinitelyInvalidString')
     }).toThrowError(errorMessages[CoreErrorCodes.INVALID_ISO_DATE_ARGUMENT])
 
+    // a date that does not exist must not roll over into the next month
+    for (const value of [
+      '2021-02-29',
+      '2020-02-30',
+      '2020-04-31',
+      '2020-02-30T12:00:00',
+      '2020-04-31 12:00:00'
+    ]) {
+      expect(() => {
+        datetime(ctx, value)
+      }).toThrowError(errorMessages[CoreErrorCodes.INVALID_ISO_DATE_ARGUMENT])
+    }
+    expect(datetime(ctx, '2020-02-29')).not.toBe('')
+
     // Non-date/number/string arguments return empty string with warning instead of throwing
     expect(datetime(ctx, { someObject: true } as any)).toBe('')
     expect(datetime(ctx, undefined as any)).toBe('')
