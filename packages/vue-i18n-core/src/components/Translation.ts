@@ -3,7 +3,7 @@ import { defineComponent, h } from 'vue'
 import { useI18n } from '../i18n'
 import { TranslateVNodeSymbol } from '../symbols'
 import { BaseFormatPropsValidators } from './base'
-import { getFragmentableTag, getInterpolateArg } from './utils'
+import { getFragmentableTag, getInterpolateArg, keySlotValues } from './utils'
 
 import type { TranslateOptions } from '@intlify/core-base'
 import type {
@@ -72,7 +72,7 @@ export const TranslationImpl: ComponentOptions<TranslationProps> = /* #__PURE__*
         }
         const arg = getInterpolateArg(context, keys)
 
-        return i18n[TranslateVNodeSymbol](props.keypath, arg, options)
+        return keySlotValues(i18n[TranslateVNodeSymbol](props.keypath, arg, options))
       }
       const assignedAttrs = assign(create(), attrs)
       const tag = isString(props.tag) || isObject(props.tag) ? props.tag : getFragmentableTag()
