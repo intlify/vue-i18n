@@ -2061,6 +2061,67 @@ describe('fallback context', () => {
     expect(translate(ctx, 'toRoot')).toEqual('root!')
   })
 
+  describe('modifiers of linked messages', () => {
+    const wrap = (name: string) => (value: string) => `${name}(${value})`
+    const create = (local: any, root: any) => {
+      const ctx = context({
+        locale: 'en',
+        messages: { en: { name: 'name', ...local } },
+        modifiers: { mark: wrap('local'), local: wrap('local') }
+      })
+      ctx.fallbackContext = context({
+        locale: 'en',
+        messages: { en: { title: 'title', ...root } },
+        modifiers: {
+          mark: wrap('root'),
+          fail: () => {
+            throw new Error('fail')
+          }
+        }
+      })
+      return ctx
+    }
+
+    const greet = 'hi @.mark:title'
+    test.each([
+      ['a text', greet],
+      ['a compiled message', baseCompile(greet, { jit: true, location: false }).ast],
+      ['a message function', ({ linked }: MessageContext) => `hi ${linked('title', 'mark')}`]
+    ])('%s of the root uses the ones of the root', (_, greet) => {
+      const ctx = create({ link: '@.mark:name / @:greet / @.mark:greet / @.mark:name' }, { greet })
+      expect(translate(ctx.fallbackContext, 'greet')).toEqual('hi root(title)')
+      // the modifier of a link is the one of the message that has the link
+      expect(translate(ctx, 'link')).toEqual(
+        'local(name) / hi root(title) / local(hi root(title)) / local(name)'
+      )
+    })
+
+    test('a link of the root back to a local message', () => {
+      const ctx = create(
+        { link: '@:back', own: '@.mark:name' },
+        { back: '@.mark:own / @:own / @.mark:title' }
+      )
+      expect(translate(ctx, 'link')).toEqual('root(local(name)) / local(name) / root(title)')
+    })
+
+    test('a modifier that the root does not have', () => {
+      const ctx = create({ link: '@.local:name / @:text' }, { text: '@.local:title' })
+      expect(translate(ctx.fallbackContext, 'text')).toEqual('title')
+      expect(translate(ctx, 'link')).toEqual('local(name) / title')
+    })
+
+    test('after a modifier of the root that throws an error', () => {
+      const link = ({ linked }: MessageContext) => {
+        try {
+          linked('text')
+        } catch {}
+        return linked('name', 'mark')
+      }
+      const ctx = create({ link }, { text: '@.fail:title' })
+      expect(translate(ctx, 'link')).toEqual('local(name)')
+    })
+  })
+
   test('linked key with an empty text, in the local context and in the root', () => {
     const root = context({
       locale: 'en',

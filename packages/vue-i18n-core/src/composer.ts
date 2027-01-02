@@ -379,6 +379,8 @@ export interface ComposerOptions<
    * @remarks
    * Custom Modifiers for linked messages.
    *
+   * The messages of a local scope can also use the modifiers of the global scope (or of the parent scope). When both have a modifier with the same name, they use the one of the local scope.
+   *
    * See about:
    * - [Custom Modifiers](../../../guide/essentials/syntax#custom-modifiers)
    */
@@ -2125,12 +2127,16 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     options.escapeParameter == null ? !!__root && __root.escapeParameter : !!options.escapeParameter
 
   // custom linked modifiers
+  // the messages of a local scope can also use the ones of its root. for the same name, they use the
+  // one of the scope
   // prettier-ignore
-  const _modifiers = __root
-    ? __root.modifiers
-    : isPlainObject(options.modifiers)
-      ? options.modifiers
-      : {} as LinkedModifiers<Message>
+  const _modifiers = (isPlainObject(options.modifiers)
+    ? __root
+      ? assign({}, __root.modifiers, options.modifiers)
+      : options.modifiers
+    : __root
+      ? __root.modifiers
+      : {}) as LinkedModifiers<Message>
 
   // pluralRules
   let _pluralRules = options.pluralRules || (__root && __root.pluralRules)

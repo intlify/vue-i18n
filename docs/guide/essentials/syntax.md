@@ -254,6 +254,34 @@ It’s `en` locale that has hierarchical structure in the object.
 
 The `message.snake` has `snake case`. The `message.custom_modifier` has `custom modifiers example: @.snakeCase:{'message.snake'}`, and it’s linked to the locale messages key, which is interpolated with literal.
 
+To use custom modifiers in the messages of one component only, specify them in the `modifiers` option of its `useI18n`:
+
+```vue
+<script setup>
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n({
+  useScope: 'local',
+  messages: {
+    en: {
+      name: 'My Button',
+      label: 'id: @.kebabCase:name'
+    }
+  },
+  modifiers: {
+    kebabCase: (str) => str.toLowerCase().split(' ').join('-')
+  }
+})
+</script>
+
+<template>
+  <!-- id: my-button -->
+  <p>{{ t('label') }}</p>
+</template>
+```
+
+These messages can also use the modifiers of the root (the global scope, or the parent scope). When both have a modifier with the same name, they use the one of the component. The messages of the global scope always use the modifiers of `createI18n`, also when the component links to them.
+
 :::tip NOTE
 You can use the interpolations (Named, List, and Literal) for the key of Linked messages shown below.
 :::

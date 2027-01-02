@@ -127,6 +127,32 @@ describe('useI18n', () => {
     expect(html()).toEqual('<p>title / Local / {}</p>')
   })
 
+  test('local scope honors modifiers', async () => {
+    // a modifier gets a vnode in `<i18n-t>`
+    const wrap = (name: string) => (value: any, type: string) =>
+      `${name}(${type === 'vnode' ? value.children : value})`
+    const i18n = createI18n({
+      locale: 'en',
+      messages: {},
+      modifiers: { mark: wrap('global') }
+    })
+
+    const App = defineComponent({
+      setup() {
+        const { t } = useI18n({
+          useScope: 'local',
+          messages: { en: { name: 'name', link: '@.mark:name' } },
+          modifiers: { mark: wrap('local') }
+        })
+        return { t }
+      },
+      template: `<p>{{ t('link') }} / <i18n-t keypath="link" /></p>`
+    })
+    const { html } = await mount(App, i18n)
+
+    expect(html()).toEqual('<p>local(name) / local(name)</p>')
+  })
+
   describe('warning options of a local scope', () => {
     const quiet = { missingWarn: false, fallbackWarn: false, warnHtmlMessage: false }
     const messages = { en: { local: '<b>Local</b>' } }

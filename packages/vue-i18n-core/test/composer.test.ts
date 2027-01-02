@@ -659,6 +659,61 @@ describe('modifiers', () => {
     expect(modifiers).toEqual(_modifiers)
     expect(t('snakeAddress')).toEqual('home-Address')
   })
+
+  describe('a local scope', () => {
+    const wrap = (name: string) => (value: VueMessageType) => `${name}(${value as string})`
+    const messages = {
+      en: { name: 'name', local: '@.local:name', root: '@.root:name', both: '@.both:name' }
+    }
+    const createRoot = () =>
+      createComposer({
+        locale: 'en',
+        messages,
+        modifiers: { root: wrap('root'), both: wrap('root') }
+      })
+    const createLocal = (root: object, options: object = {}) =>
+      createComposer({ locale: 'en', messages, ...options, __root: root } as ComposerOptions)
+
+    test('its own modifiers and the ones of the root', () => {
+      const root = createRoot()
+      const { t } = createLocal(root, { modifiers: { local: wrap('local'), both: wrap('local') } })
+      expect(t('local')).toEqual('local(name)')
+      expect(t('root')).toEqual('root(name)')
+      // its own one for the same name
+      expect(t('both')).toEqual('local(name)')
+
+      // the root does not change
+      expect(Object.keys(root.modifiers)).toEqual(['root', 'both'])
+      expect(root.t('both')).toEqual('root(name)')
+    })
+
+    test('without its own modifiers', () => {
+      const root = createRoot()
+      const { modifiers, t } = createLocal(root)
+      expect(modifiers).toBe(root.modifiers)
+      expect(t('both')).toEqual('root(name)')
+    })
+
+    test('a nested scope', () => {
+      const parent = createLocal(createRoot(), { modifiers: { both: wrap('parent') } })
+      expect(createLocal(parent).t('both')).toEqual('parent(name)')
+
+      const { t } = createLocal(parent, { modifiers: { local: wrap('local') } })
+      expect(t('local')).toEqual('local(name)')
+      expect(t('both')).toEqual('parent(name)')
+      expect(t('root')).toEqual('root(name)')
+    })
+
+    test('a link to a message of the root', () => {
+      const { t } = createLocal(createRoot(), {
+        messages: { en: { link: '@:root / @:both / @.both:own', own: 'own' } },
+        modifiers: { both: wrap('local') }
+      })
+      // the same text as `t()` of the key
+      expect(t('both')).toEqual('root(name)')
+      expect(t('link')).toEqual('root(name) / root(name) / local(own)')
+    })
+  })
 })
 
 describe('pluralRules', () => {

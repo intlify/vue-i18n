@@ -1166,23 +1166,31 @@ function getMessageContextOptions<Messages, Message = string>(
       found = source
     }
 
-    // a message of another locale or scope is pluralized with the rule there, as `t()` of its key
-    // does. the count and the rest of the context are the ones of the outer message, which resolves
-    // its links
-    const withPluralRule = (msg: MessageFunction<Message>): MessageFunction<Message> =>
-      targetLocale
-        ? (ctx: MessageContext<Message>): MessageFunctionReturn<Message> =>
-            msg(
-              assign({}, ctx, {
-                plural: (messages: Message[]): Message =>
-                  createMessageContext<Message>({
-                    locale: targetLocale,
-                    pluralRules: owner.pluralRules,
-                    pluralIndex
-                  }).plural(messages)
-              })
-            )
-        : msg
+    // a message of another locale or scope is pluralized with the rule there, and its links use the
+    // modifiers there, as `t()` of its key does. the count and the rest of the context are the ones
+    // of the outer message, which resolves its links
+    const withOwner =
+      (msg: MessageFunction<Message>): MessageFunction<Message> =>
+      (ctx: MessageContext<Message>): MessageFunctionReturn<Message> => {
+        const outerModifiers = ctxOptions.modifiers
+        ctxOptions.modifiers = owner.modifiers
+        try {
+          return msg(
+            targetLocale
+              ? assign({}, ctx, {
+                  plural: (messages: Message[]): Message =>
+                    createMessageContext<Message>({
+                      locale: targetLocale,
+                      pluralRules: owner.pluralRules,
+                      pluralIndex
+                    }).plural(messages)
+                })
+              : ctx
+          )
+        } finally {
+          ctxOptions.modifiers = outerModifiers
+        }
+      }
 
     if (isString(val) || isMessageAST(val)) {
       let occurred = false
@@ -1199,12 +1207,12 @@ function getMessageContextOptions<Messages, Message = string>(
         found,
         owner.warnHtmlMessage
       ) as unknown as MessageFunction<Message>
-      return !occurred ? withPluralRule(msg) : undefined
+      return !occurred ? withOwner(msg) : undefined
     }
-    return isMessageFunction<Message>(val) ? withPluralRule(val) : undefined
+    return isMessageFunction<Message>(val) ? withOwner(val) : undefined
   }
 
-  return {
+  const ctxOptions: MessageContextOptions<Message> = {
     locale,
     modifiers,
     pluralRules,
@@ -1215,4 +1223,5 @@ function getMessageContextOptions<Messages, Message = string>(
     escapeNamed: escapeParameter,
     pluralIndex: isNumber(options.plural) ? options.plural : undefined
   }
+  return ctxOptions
 }
