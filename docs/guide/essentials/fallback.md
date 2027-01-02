@@ -117,7 +117,7 @@ const i18n = createI18n({
 })
 ```
 
-Unless a component sets its own `missingWarn` and `fallbackWarn`, its local scope takes them from the global scope. It does not take `missing`. So with the settings above, a key that only the global scope has is translated without warnings, too.
+Unless a component sets its own `missingWarn` and `fallbackWarn`, its local scope takes them from its root (the global scope, or the parent scope). It does not take `missing`. So with the settings above, a key that only the global scope has is translated without warnings, too.
 
 ## Explicit fallback with an array of locales
 

@@ -1279,6 +1279,33 @@ describe('warning options of a local scope', () => {
     expect(getWarnings(() => t('local'))).toEqual([])
     expect(getWarnings(() => t('root'))).toEqual([expect.stringContaining('<b>root</b>')])
   })
+
+  test('links to the root', () => {
+    const warnings = (own: boolean, options: object = {}) => {
+      const root = createComposer({
+        locale: 'en',
+        missingWarn: !own,
+        warnHtmlMessage: !own,
+        messages: { en: { root: '<b>root</b>' } }
+      })
+      const { t } = createComposer({
+        locale: 'en',
+        missingWarn: own,
+        warnHtmlMessage: own,
+        messages: { en: { toRoot: '@:root', toNobody: '@:nope' } },
+        __root: root
+      })
+      return getWarnings(() => ['toRoot', 'toNobody'].map(key => t(key, {}, options)))
+    }
+    const html = expect.stringContaining('<b>root</b>')
+
+    // the root warns with its own settings, as it does for `t()` of the key
+    expect(warnings(false)).toEqual([html, notFound('nope')])
+    expect(warnings(true)).toEqual([])
+    // the options of the call come first
+    expect(warnings(false, { missingWarn: false })).toEqual([html])
+    expect(warnings(true, { missingWarn: true })).toEqual([notFound('nope')])
+  })
 })
 
 describe('escapeParameter', () => {
