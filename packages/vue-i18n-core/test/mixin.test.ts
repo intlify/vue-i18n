@@ -256,22 +256,42 @@ describe('warning options', () => {
     expect(await countWarnings(quiet, block)).toEqual([0, 0, 0])
   })
 
-  test.each(['silentTranslationWarn', 'silentFallbackWarn'] as const)(
-    '%s of createI18n with the i18n option of the root component',
+  describe.each(['silentTranslationWarn', 'silentFallbackWarn'] as const)(
+    '%s and the i18n option of the root component',
     name => {
-      const i18n = createI18n({ legacy: true, locale: 'en', [name]: true })
-      // `mount()` of the helper puts a component above the component
-      const app = createApp({ template: '<br/>', i18n: { messages } })
-      app.use(i18n)
-      app.mount(document.createElement('div'))
+      // the settings of the global scope after the root component is mounted
+      function getSettings(global: object, component: object) {
+        const i18n = createI18n({ legacy: true, locale: 'en', ...global })
+        // `mount()` of the helper puts a component above the component
+        const app = createApp({
+          template: '<br/>',
+          i18n: { messages, ...component }
+        })
+        app.use(i18n)
+        app.mount(document.createElement('div'))
+        const { silentTranslationWarn, silentFallbackWarn } = i18n.global
+        app.unmount()
+        return { silentTranslationWarn, silentFallbackWarn }
+      }
 
-      const { silentTranslationWarn, silentFallbackWarn } = i18n.global
-      expect({ silentTranslationWarn, silentFallbackWarn }).toEqual({
-        silentTranslationWarn: false,
-        silentFallbackWarn: false,
-        [name]: true
+      test('the setting of createI18n is kept', () => {
+        expect(getSettings({ [name]: true }, {})).toEqual({
+          silentTranslationWarn: false,
+          silentFallbackWarn: false,
+          [name]: true
+        })
       })
-      app.unmount()
+
+      test.each([true, false])('%s of the component comes first', own => {
+        const settings = {
+          silentTranslationWarn: !own,
+          silentFallbackWarn: !own
+        }
+        expect(getSettings(settings, { [name]: own })).toEqual({
+          ...settings,
+          [name]: own
+        })
+      })
     }
   )
 })

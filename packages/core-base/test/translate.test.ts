@@ -2043,6 +2043,45 @@ describe('fallback context', () => {
     expect(localMissing).not.toHaveBeenCalled()
     expect(rootMissing).not.toHaveBeenCalled()
   })
+
+  // the number of the warnings when only the local context warns, and when only the root warns
+  test.each([
+    ['local', 2, 0],
+    ['localHtml', 1, 0],
+    ['root', 0, 2],
+    ['rootHtml', 0, 1],
+    ['nope', 0, 3]
+  ])(
+    'warning options of a linked key in the local context and in the root: %s',
+    (key, local, root) => {
+      const mockWarn = vi.spyOn(shared, 'warn')
+      mockWarn.mockImplementation(() => {})
+      const create = (warn: boolean, messages: any): any =>
+        context({
+          locale: 'ja',
+          fallbackLocale: 'en',
+          missingWarn: warn,
+          fallbackWarn: warn,
+          warnHtmlMessage: warn,
+          messages
+        })
+      const countWarnings = (warn: boolean) => {
+        const ctx = create(warn, {
+          ja: { link: `@:${key}`, localHtml: '<i>local</i>' },
+          en: { local: 'local!' }
+        })
+        ctx.fallbackContext = create(!warn, {
+          ja: { rootHtml: '<b>root</b>' },
+          en: { root: 'root!' }
+        })
+        mockWarn.mockClear()
+        translate(ctx, 'link')
+        return mockWarn.mock.calls.length
+      }
+
+      expect([countWarnings(true), countWarnings(false)]).toEqual([local, root])
+    }
+  )
 })
 
 describe('processor', () => {
