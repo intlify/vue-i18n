@@ -78,6 +78,25 @@ The warning when a component falls back to the global scope (`Fall back to trans
 
 The `missingWarn` and `fallbackWarn` options of a call, such as `t('hello', {}, { missingWarn: false, fallbackWarn: false })`, take the place of these options for that call, also for this warning.
 
+To suppress the warnings of one component only, set the options in its `useI18n`:
+
+```vue
+<script setup>
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n({
+  useScope: 'local',
+  missingWarn: false,
+  fallbackWarn: false,
+  messages: {
+    en: { title: 'Title' }
+  }
+})
+</script>
+```
+
+They are for the messages of its local scope. The global scope uses its own options when the component falls back to it, so the warnings for a key that no scope has are still output.
+
 ### Warning only when no locale has the key
 
 To warn only when no locale has the key, turn off both warnings and use the `missing` handler. Vue I18n calls it for each locale that does not have the key, in the order of the fallback, so it is called with the last locale to fall back to only when no locale has the key:
@@ -98,7 +117,7 @@ const i18n = createI18n({
 })
 ```
 
-The local scope of a component takes `missingWarn` and `fallbackWarn` from the global scope, but not `missing`. So with the settings above, a key that only the global scope has is translated without warnings, too.
+Unless a component sets its own `missingWarn` and `fallbackWarn`, its local scope takes them from the global scope. It does not take `missing`. So with the settings above, a key that only the global scope has is translated without warnings, too.
 
 ## Explicit fallback with an array of locales
 
