@@ -2,7 +2,16 @@
  * @vitest-environment jsdom
  */
 
-import { createVaporApp, defineVaporComponent, nextTick, renderEffect } from 'vue'
+import {
+  createComponent,
+  createVaporApp,
+  defineVaporComponent,
+  nextTick,
+  ref,
+  renderEffect,
+  vaporInteropPlugin
+} from 'vue'
+import { I18nT } from '../src/components'
 import { I18nErrorCodes, errorMessages } from '../src/errors'
 import { createI18n, useI18n } from '../src/i18n'
 
@@ -57,6 +66,43 @@ test('uses useI18n() in a Vapor component', async () => {
   i18n.global.locale.value = 'ja'
   await nextTick()
   expect(container.innerHTML).toBe('<p>Vaporからこんにちは / こんにちは / nothing</p>')
+
+  app.unmount()
+})
+
+test('uses a slot of a Vapor component in two places of `<i18n-t>`', async () => {
+  const container = document.createElement('div')
+  const i18n = createI18n({
+    locale: 'en',
+    messages: { en: { dear: 'Dear {name}, {name}!' } }
+  })
+  const name = ref('Bob')
+  const App = defineVaporComponent({
+    setup: () =>
+      createComponent(
+        I18nT as any,
+        { keypath: 'dear', tag: 'p', scope: 'global' },
+        {
+          name: () => {
+            const element = document.createElement('b')
+            renderEffect(() => {
+              element.textContent = name.value
+            })
+            return element
+          }
+        }
+      )
+  })
+  const app = createVaporApp(App)
+
+  app.use(vaporInteropPlugin)
+  app.use(i18n)
+  app.mount(container)
+  expect(container.textContent).toBe('Dear Bob, Bob!')
+
+  name.value = 'Al'
+  await nextTick()
+  expect(container.textContent).toBe('Dear Al, Al!')
 
   app.unmount()
 })

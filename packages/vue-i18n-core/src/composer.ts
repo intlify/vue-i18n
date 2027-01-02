@@ -52,6 +52,7 @@ import {
   useInstanceInfo,
   watch
 } from 'vue'
+import { interpolateSlot } from './components/utils'
 import { I18nErrorCodes, createI18nError } from './errors'
 import { recordLocaleCopy, registerHmrComposer, resolveLocaleMessage } from './hmr'
 import { VERSION } from './misc'
@@ -2509,7 +2510,8 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
       isString(val) || isNumber(val) || isBoolean(val) ? createTextNode(String(val)) : val
     )
   }
-  const interpolate = (val: unknown): MessageType<VNode> => val as VNode
+  const interpolate = (val: unknown): MessageType<VNode> =>
+    (__LITE__ ? val : interpolateSlot(val)) as VNode
   const processor = {
     normalize,
     interpolate,

@@ -395,7 +395,8 @@ function modifyVNodes<T>(vnodes: unknown[], modifier: LinkedModify<T>): MessageT
   let index = 0
   const modifyPart = (part: unknown): unknown => {
     if (isArray(part)) {
-      return part.map(modifyPart)
+      // Vue I18n marks the array of a slot, so keep the other properties
+      return assign([] as unknown[], part, part.map(modifyPart))
     }
     if (isString(part)) {
       // the text that a modifier of an inner linked message returned

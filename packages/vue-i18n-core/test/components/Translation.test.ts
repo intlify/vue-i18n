@@ -2,12 +2,13 @@
  * @vitest-environment jsdom
  */
 
-import { defineComponent, h, nextTick, ref } from 'vue'
-import { createI18n, useI18n } from '../../src/index'
-import { mount } from '../helper'
+import { renderToString } from '@vue/server-renderer'
+import { Fragment, createSSRApp, defineComponent, h, nextTick, onUnmounted, ref } from 'vue'
+import { I18nT, createI18n, useI18n } from '../../src/index'
+import { compileTemplate, mount } from '../helper'
 
 import type { Path, PathValue } from '@intlify/core-base'
-import type { Ref, SetupContext, VNodeChild } from 'vue'
+import type { Ref, SetupContext, VNode, VNodeChild } from 'vue'
 
 const messages = {
   en: {
@@ -540,5 +541,360 @@ describe('linked messages with modifiers', () => {
     expect(await render('upper', '<template #name>Bob<i v-if="false" /></template>')).toEqual(
       '<p>DEAR BOB<!--v-if-->, WELCOME BACK</p>'
     )
+  })
+})
+
+// the order of the slots in a message can change with the locale and the plural number
+describe('slots in another order', () => {
+  const terms = `<a href="/terms" @click.prevent="open('terms')">{{ names.terms }}</a>`
+  const privacy = `<a href="/privacy" @click.prevent="open('privacy')">{{ names.privacy }}</a>`
+  const named = `<template #terms>${terms}</template><template #privacy>${privacy}</template>`
+  const unnamed = terms + privacy
+
+  // for each link, its text, its address and what a click on it opens
+  const links = { t: 'Terms /terms terms', p: 'Privacy /privacy privacy' }
+  const linksOf = (order: string) => order.split('').map(link => links[link as 't' | 'p'])
+
+  const render = async (slots: string, en: unknown, ja = en) => {
+    const linked = { terms: 'the {terms}', privacy: 'the {privacy}' }
+    const i18n = createI18n({
+      locale: 'en',
+      messages: { en: { message: en, ...linked }, ja: { message: ja, ...linked } } as any
+    })
+    const count = ref(1)
+    let opened = ''
+    const wrapper = await mount(
+      defineComponent({
+        setup: () => ({
+          count,
+          names: { terms: 'Terms', privacy: 'Privacy' },
+          open: (page: string) => (opened = page)
+        }),
+        render: compileTemplate(
+          `<i18n-t keypath="message" tag="p" :plural="count">${slots}</i18n-t>`
+        )
+      }),
+      i18n
+    )
+    const elements = () => [...wrapper.rootEl.querySelectorAll('a')]
+    const readLinks = () =>
+      elements().map(a => {
+        a.click()
+        return `${a.textContent} ${a.getAttribute('href')} ${opened}`
+      })
+    return { i18n, count, elements, readLinks }
+  }
+
+  test.each<[string, string, unknown, string, unknown, string]>([
+    ['named slots', named, 'Read {terms} and {privacy}', 'tp', '{privacy}, {terms}', 'pt'],
+    ['the default slot', unnamed, 'Read {0} and {1}', 'tp', '{1}, {0}', 'pt'],
+    ['linked messages', named, '@:terms and @:privacy', 'tp', '@:privacy , @:terms', 'pt'],
+    [
+      'linked messages with a modifier',
+      named,
+      '@.upper:terms and @.upper:privacy',
+      'tp',
+      '@.upper:privacy , @.upper:terms',
+      'pt'
+    ]
+  ])('%s', async (_, slots, en, enLinks, ja, jaLinks) => {
+    const { i18n, readLinks } = await render(slots, en, ja)
+    expect(readLinks()).toEqual(linksOf(enLinks))
+
+    i18n.global.locale.value = 'ja'
+    await nextTick()
+    expect(readLinks()).toEqual(linksOf(jaLinks))
+
+    i18n.global.locale.value = 'en'
+    await nextTick()
+    expect(readLinks()).toEqual(linksOf(enLinks))
+  })
+
+  test.each<[string, string, unknown, unknown]>([
+    ['named slots', named, '{terms}{terms}{privacy}{privacy}', '{privacy}{privacy}{terms}{terms}'],
+    ['the default slot', unnamed, '{0}{0}{1}{1}', '{1}{1}{0}{0}'],
+    [
+      'message functions',
+      unnamed,
+      ({ list }: any) => [list(0), list(0), list(1), list(1)],
+      ({ list }: any) => [list(1), list(1), list(0), list(0)]
+    ]
+  ])('the elements move with their slots: %s', async (_, slots, en, ja) => {
+    const { i18n, elements, readLinks } = await render(slots, en, ja)
+    const before = elements()
+    expect(readLinks()).toEqual(linksOf('ttpp'))
+
+    i18n.global.locale.value = 'ja'
+    await nextTick()
+    expect(readLinks()).toEqual(linksOf('pptt'))
+    expect(elements().map(a => before.indexOf(a))).toEqual([2, 3, 0, 1])
+  })
+
+  test('another slot in a plural form', async () => {
+    const { count, readLinks } = await render(named, 'Read {terms} | Read {privacy}')
+    expect(readLinks()).toEqual(linksOf('t'))
+
+    count.value = 2
+    await nextTick()
+    expect(readLinks()).toEqual(linksOf('p'))
+  })
+
+  test.each([
+    ['a named slot', '{link}', 'link', terms, privacy],
+    ['the default slot', '{0}', 'default', `<i>${terms}</i>`, `<i>${privacy}</i>`]
+  ])('v-if / v-else on %s', async (_, message, name, first, second) => {
+    const { count, elements, readLinks } = await render(
+      `<template v-if="count === 1" #${name}>${first}</template><template v-else #${name}>${second}</template>`,
+      `${message}${message}`
+    )
+    const before = elements()
+    expect(readLinks()).toEqual(linksOf('tt'))
+
+    count.value = 2
+    await nextTick()
+    expect(readLinks()).toEqual(linksOf('pp'))
+    expect(elements().map(a => before.indexOf(a))).toEqual([-1, -1])
+  })
+
+  test('components keep their props and their state', async () => {
+    const i18n = createI18n({
+      locale: 'en',
+      messages: { en: { send: 'Send {amount} to {person}' }, ja: { send: '{person}, {amount}' } }
+    })
+    const unmounted = vi.fn<() => void>()
+    const Field = defineComponent({
+      inheritAttrs: false,
+      setup(_, { attrs }) {
+        const count = ref(0)
+        onUnmounted(unmounted)
+        return () =>
+          h('b', { onClick: () => count.value++ }, [attrs.name, attrs.label, count.value].join(''))
+      }
+    })
+    const wrapper = await mount(
+      defineComponent({
+        components: { Field },
+        setup: () => ({ labels: ['A', 'P'] }),
+        render: compileTemplate(
+          `<i18n-t keypath="send" tag="p">
+            <template #amount><Field name="amount" :label="labels[0]" /></template>
+            <template #person><Field name="person" :label="labels[1]" /></template>
+          </i18n-t>`
+        )
+      }),
+      i18n
+    )
+    wrapper.rootEl.querySelector('b')!.click()
+    await nextTick()
+    expect(wrapper.html()).toEqual('<p>Send <b>amountA1</b> to <b>personP0</b></p>')
+
+    i18n.global.locale.value = 'ja'
+    await nextTick()
+    expect(wrapper.html()).toEqual('<p><b>personP0</b>, <b>amountA1</b></p>')
+    expect(unmounted).not.toHaveBeenCalled()
+  })
+
+  test('the keys of the vnodes in the default slot', async () => {
+    const i18n = createI18n({ locale: 'en', messages: { en: { list: '{0}, {1}' } } })
+    const ids = ref(['a', 'b'])
+    const wrapper = await mount(
+      defineComponent({
+        setup: () => ({ ids }),
+        template: `<i18n-t keypath="list" tag="p"><b v-for="id in ids" :key="id">{{ id }}</b></i18n-t>`
+      }),
+      i18n
+    )
+    const [a, b] = wrapper.rootEl.querySelectorAll('b')
+
+    ids.value = ['b', 'a']
+    await nextTick()
+    expect(wrapper.html()).toEqual('<p><b>b</b>, <b>a</b></p>')
+    expect([...wrapper.rootEl.querySelectorAll('b')]).toEqual([b, a])
+  })
+})
+
+describe('a slot in two places of a message', () => {
+  const render = async (slots: string, message: unknown, options = {}) => {
+    const i18n = createI18n({
+      locale: 'en',
+      messages: { en: { message, link: '{name}', dear: 'dear {name}' } } as any,
+      ...options
+    })
+    const n = ref(1)
+    const wrapper = await mount(
+      defineComponent({
+        setup: () => ({ n }),
+        template: `<i18n-t keypath="message" tag="p" :plural="2">${slots}</i18n-t>`
+      }),
+      i18n
+    )
+    return { n, wrapper }
+  }
+
+  // `#` is the content of the slot
+  test.each<[string, unknown, string, object?]>([
+    ['named', '{name}, {name}', '#, #'],
+    ['a linked message', '{name} and @:link', '# and #'],
+    ['linked messages with a modifier', '@.upper:link , @.upper:link', '# , #'],
+    ['a plural message', '{name} | {name}, {name}', '#, #'],
+    ['escapeParameter', '{name}, {name}', '#, #', { escapeParameter: true }],
+    [
+      'a message function with `named`',
+      ({ named, normalize }: any) => normalize([named('name'), ' / ', named('name')]),
+      '# / #'
+    ],
+    [
+      'a message function with `values`',
+      ({ values }: any) => [values.name, ' / ', values.name],
+      '# / #'
+    ]
+  ])('%s', async (_, message, expected, options) => {
+    const { n, wrapper } = await render(
+      '<template #name><a><b>{{ n }}</b></a></template>',
+      message,
+      options
+    )
+    for (const value of [1, 2, 3]) {
+      n.value = value
+      await nextTick()
+      expect(wrapper.html()).toEqual(`<p>${expected.replaceAll('#', `<a><b>${value}</b></a>`)}</p>`)
+    }
+  })
+
+  test.each([
+    ['v-for in an element', '<a><b v-for="i in n" :key="i">{{ i }}</b></a>'],
+    ['v-if / v-else', '<b v-if="n === 1">{{ n }}</b><template v-else>{{ n }}<i>i</i></template>']
+  ])('%s', async (_, content) => {
+    const { n, wrapper } = await render(`<template #name>${content}</template>`, '{name}, {name}')
+    for (const value of [1, 2, 3]) {
+      n.value = value
+      await nextTick()
+      const [first, second] = wrapper
+        .html()
+        .replace(/<\/?p>/g, '')
+        .split(', ')
+      expect(first).toContain(String(value))
+      expect(second).toEqual(first)
+    }
+  })
+
+  test('the text of the slot with a modifier', async () => {
+    const { n, wrapper } = await render(
+      '<template #name>bob {{ n }}</template>',
+      '@.upper:dear , @.upper:dear'
+    )
+    n.value = 2
+    await nextTick()
+    expect(wrapper.html()).toEqual('<p>DEAR BOB 2 , DEAR BOB 2</p>')
+  })
+
+  // Vue caches static content, so a slot can return the same array and the same vnodes for each call
+  test.each([
+    ['name', '{name} , @.upper:dear | {name}'],
+    ['default', '{0} , @.upper:hi | {0}']
+  ])('a slot that always returns the same vnodes: %s', async (name, message) => {
+    const i18n = createI18n({
+      locale: 'en',
+      messages: { en: { message, dear: 'dear {name}', hi: 'dear {0}' } }
+    })
+    const count = ref(1)
+    const vnodes = [h(Fragment, [h(Fragment, ['Bob', h('b', 'by')])])]
+    const wrapper = await mount(
+      defineComponent(
+        () => () =>
+          h(
+            I18nT,
+            { keypath: 'message', tag: 'p', plural: count.value },
+            { [name]: () => vnodes, _: 1 }
+          )
+      ),
+      i18n
+    )
+    const html = ['<p>Bob<b>by</b> , DEAR BOB<b>by</b></p>', '<p>Bob<b>by</b></p>']
+    for (const value of [1, 2, 1, 2]) {
+      count.value = value
+      await nextTick()
+      expect(wrapper.html()).toEqual(html[value - 1])
+    }
+  })
+
+  test('the default slot', async () => {
+    const { n, wrapper } = await render('<a><b>{{ n }}</b></a><br>', '{0}{1}{0}{1}')
+    n.value = 2
+    await nextTick()
+    expect(wrapper.html()).toEqual('<p><a><b>2</b></a><br><a><b>2</b></a><br></p>')
+  })
+
+  test('the components in the slot are unmounted', async () => {
+    let mounted = 0
+    const Count = defineComponent({
+      inheritAttrs: false,
+      setup(_, { attrs }) {
+        mounted++
+        onUnmounted(() => mounted--)
+        return () => h('b', attrs.n as string)
+      }
+    })
+    const i18n = createI18n({ locale: 'en', messages: { en: { message: '{name}, {name}' } } })
+    const n = ref(1)
+    const show = ref(true)
+    const wrapper = await mount(
+      defineComponent({
+        components: { Count },
+        setup: () => ({ n, show }),
+        template: `<i18n-t v-if="show" keypath="message" tag="p"><template #name><a><Count :n="n" /></a></template></i18n-t>`
+      }),
+      i18n
+    )
+    n.value = 2
+    await nextTick()
+    expect(wrapper.html()).toEqual('<p><a><b>2</b></a>, <a><b>2</b></a></p>')
+    expect(mounted).toBe(2)
+
+    show.value = false
+    await nextTick()
+    expect(mounted).toBe(0)
+  })
+
+  test.each([
+    ['Dear {name}', 1],
+    ['@:link', 1],
+    ['{name}, {name}', 2]
+  ])('the calls of the slot: %s', async (message, calls) => {
+    const i18n = createI18n({ locale: 'en', messages: { en: { message, link: '{name}' } } })
+    const name = vi.fn<() => VNode>(() => h('b', 'Bob'))
+    await mount(
+      defineComponent(() => () => h(I18nT, { keypath: 'message' }, { name })),
+      i18n
+    )
+    expect(name).toHaveBeenCalledTimes(calls)
+  })
+
+  // after an app is hydrated, Vue uses the renderer for hydration in the whole page, so this is the last test
+  test('hydration', async () => {
+    const i18n = createI18n({ locale: 'en', messages: { en: { message: '{name}, {name}' } } })
+    const n = ref(1)
+    const App = defineComponent({
+      components: { Child: { template: '<a><slot /></a>' } },
+      setup: () => ({ n }),
+      template: `<i18n-t keypath="message" tag="p"><template #name><Child>{{ n }}</Child></template></i18n-t>`
+    })
+    const html = (n: number) => `<p><a>${n}</a>, <a>${n}</a></p>`
+    const strip = (html: string) => html.replace(/<!--.*?-->/g, '')
+    const el = document.createElement('div')
+    el.innerHTML = await renderToString(createSSRApp(App).use(i18n))
+    expect(strip(el.innerHTML)).toEqual(html(1))
+
+    const error = vi.spyOn(console, 'error')
+    const app = createSSRApp(App).use(i18n)
+    app.mount(el)
+    n.value = 2
+    await nextTick()
+    expect(strip(el.innerHTML)).toEqual(html(2))
+    expect(error).not.toHaveBeenCalled()
+    app.unmount()
+
+    const wrapper = await mount(App, i18n)
+    expect(strip(wrapper.html())).toEqual(html(2))
   })
 })
