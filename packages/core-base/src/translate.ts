@@ -1002,9 +1002,10 @@ function compileMessageFormat<Messages, Message>(
   format: PathValue | ResourceNode | MessageFunction<Message>,
   cacheBaseKey: string,
   onError: () => void,
-  found?: Locale
+  found?: Locale,
+  warnHtmlMessage = context.warnHtmlMessage
 ): MessageFunctionInternal {
-  const { messageCompiler, warnHtmlMessage } = context
+  const { messageCompiler } = context
 
   if (isMessageFunction<Message>(format)) {
     const msg = format as MessageFunctionInternal
@@ -1281,13 +1282,19 @@ function getMessageContextOptions<Messages, Message = string>(
   } = context
   const fallbackLocale = context.fallbackLocale as FallbackLocale
 
-  // a linked key warns with the warning options of the call, as the key of the call does
-  const fallbackWarn = isBoolean(options.fallbackWarn)
-    ? options.fallbackWarn
-    : context.fallbackWarn
-  const missingWarn = isBoolean(options.missingWarn)
-    ? options.missingWarn
-    : context.missingWarn
+  // a linked key warns with the warning options of the call, as the key of the call does. without
+  // them, it warns with the options of the context that it is resolved in
+  const resolveFormat = (target: CoreContext<Message, Messages>, key: string) =>
+    resolveMessageFormat(
+      target,
+      key,
+      locale,
+      fallbackLocale,
+      isBoolean(options.fallbackWarn)
+        ? options.fallbackWarn
+        : target.fallbackWarn,
+      isBoolean(options.missingWarn) ? options.missingWarn : target.missingWarn
+    )
 
   // it returns `undefined` for a key that is not found
   const resolveMessage = (
@@ -1298,7 +1305,8 @@ function getMessageContextOptions<Messages, Message = string>(
     let val = resolveValue(message, key)
     let targetLocale: Locale | undefined
     let found: Locale | undefined = locale
-    let rules = pluralRules
+    // the context that the key is resolved in
+    let owner = context
 
     // a context with `fallbackContext`, such as the one of a local composer, resolves a linked
     // key in itself first, with its fallback locales and the keys that contain dots, as a context
@@ -1312,14 +1320,7 @@ function getMessageContextOptions<Messages, Message = string>(
       findMessageFormat(context, key, locale, fallbackLocale, message, val) !=
         null
     ) {
-      ;[val, targetLocale, , found] = resolveMessageFormat(
-        context,
-        key,
-        locale,
-        fallbackLocale,
-        fallbackWarn,
-        missingWarn
-      )
+      ;[val, targetLocale, , found] = resolveFormat(context, key)
     }
 
     // fallback
@@ -1327,18 +1328,14 @@ function getMessageContextOptions<Messages, Message = string>(
       (useLinked ? !isMessageFormat(val) : val == null) &&
       (fallbackContext || useLinked)
     ) {
-      const [format, resolvedLocale, message, source] = resolveMessageFormat(
-        fallbackContext || context, // NOTE: if has fallbackContext, fallback to root, else if use linked, fallback to local context
-        key,
-        locale,
-        fallbackLocale,
-        fallbackWarn,
-        missingWarn
+      owner = fallbackContext || context // NOTE: if has fallbackContext, fallback to root, else if use linked, fallback to local context
+      const [format, resolvedLocale, message, source] = resolveFormat(
+        owner,
+        key
       )
       val = format ?? resolveValue(message, key)
       targetLocale = resolvedLocale
       found = source
-      rules = (fallbackContext || context).pluralRules
     }
 
     // a message of another locale or scope is pluralized with the rule there, as `t()` of its key
@@ -1354,7 +1351,7 @@ function getMessageContextOptions<Messages, Message = string>(
                 plural: (messages: Message[]): Message =>
                   createMessageContext<Message>({
                     locale: targetLocale,
-                    pluralRules: rules,
+                    pluralRules: owner.pluralRules,
                     pluralIndex
                   }).plural(messages)
               })
@@ -1373,7 +1370,8 @@ function getMessageContextOptions<Messages, Message = string>(
         val,
         key,
         onError,
-        found
+        found,
+        owner.warnHtmlMessage
       ) as unknown as MessageFunction<Message>
       return !occurred ? withPluralRule(msg) : undefined
     }

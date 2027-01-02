@@ -19,7 +19,7 @@ import {
   registerMessageResolver,
   resolveValue
 } from '@intlify/core-base'
-import { defineComponent } from 'vue'
+import { createApp, defineComponent } from 'vue'
 import { errorMessages, I18nErrorCodes } from '../src/errors'
 import { createI18n } from '../src/index'
 import { VueI18n } from '../src/legacy'
@@ -206,6 +206,93 @@ test('$t with escapeParameterHtml of the global scope', async () => {
   // falls back to the global scope
   expect(vm.$t!('hello', { name: '<i>kazupon</i>' })).toEqual(
     'hello, <b>&lt;i&gt;kazupon&lt;&#x2F;i&gt;</b>!'
+  )
+})
+
+describe('warning options', () => {
+  const quiet = {
+    silentTranslationWarn: true,
+    silentFallbackWarn: true,
+    warnHtmlInMessage: 'off'
+  } as const
+  const messages = { en: { local: '<b>local</b>' } }
+
+  // the number of the warnings of `$t` for a key of the global scope, for a key that no scope has,
+  // and for a message with HTML
+  async function countWarnings(global: object, component: object) {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const i18n = createI18n({
+      legacy: true,
+      locale: 'en',
+      messages: { en: { title: 'Title' } },
+      ...global
+    })
+    const App = defineComponent({
+      template: '<br/>',
+      ...component
+    } as ComponentOptions)
+    const { vm } = await mount(App, i18n)
+    const counts = ['title', 'nope', 'local'].map(key => {
+      warn.mockClear()
+      vm.$t!(key)
+      return warn.mock.calls.length
+    })
+    warn.mockRestore()
+    return counts
+  }
+
+  test('i18n option of a component', async () => {
+    expect(await countWarnings({}, { i18n: { messages } })).toEqual([2, 3, 1])
+    // the global scope still warns of the key that it does not have
+    const i18n = { messages, ...quiet }
+    expect(await countWarnings({}, { i18n })).toEqual([0, 1, 0])
+  })
+
+  test('createI18n', async () => {
+    const block = { __i18n: [{ locale: '', resource: messages }] }
+    expect(await countWarnings(quiet, { i18n: { messages } })).toEqual([
+      0, 0, 0
+    ])
+    expect(await countWarnings(quiet, block)).toEqual([0, 0, 0])
+  })
+
+  describe.each(['silentTranslationWarn', 'silentFallbackWarn'] as const)(
+    '%s and the i18n option of the root component',
+    name => {
+      // the settings of the global scope after the root component is mounted
+      function getSettings(global: object, component: object) {
+        const i18n = createI18n({ legacy: true, locale: 'en', ...global })
+        // `mount()` of the helper puts a component above the component
+        const app = createApp({
+          template: '<br/>',
+          i18n: { messages, ...component }
+        })
+        app.use(i18n)
+        app.mount(document.createElement('div'))
+        const { silentTranslationWarn, silentFallbackWarn } = i18n.global
+        app.unmount()
+        return { silentTranslationWarn, silentFallbackWarn }
+      }
+
+      test('the setting of createI18n is kept', () => {
+        expect(getSettings({ [name]: true }, {})).toEqual({
+          silentTranslationWarn: false,
+          silentFallbackWarn: false,
+          [name]: true
+        })
+      })
+
+      test.each([true, false])('%s of the component comes first', own => {
+        const settings = {
+          silentTranslationWarn: !own,
+          silentFallbackWarn: !own
+        }
+        expect(getSettings(settings, { [name]: own })).toEqual({
+          ...settings,
+          [name]: own
+        })
+      })
+    }
   )
 })
 

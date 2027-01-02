@@ -221,8 +221,8 @@ function mergeToGlobal(
   g.fallbackLocale = options.fallbackLocale || g.fallbackLocale
   g.missing = options.missing || g.missing
   g.silentTranslationWarn =
-    options.silentTranslationWarn || g.silentFallbackWarn
-  g.silentFallbackWarn = options.silentFallbackWarn || g.silentFallbackWarn
+    options.silentTranslationWarn ?? g.silentTranslationWarn
+  g.silentFallbackWarn = options.silentFallbackWarn ?? g.silentFallbackWarn
   g.formatFallbackMessages =
     options.formatFallbackMessages || g.formatFallbackMessages
   g.postTranslation = options.postTranslation || g.postTranslation

@@ -238,6 +238,8 @@ export interface VueI18nOptions<
    *
    * If you use regular expression, you can suppress localization fail warnings that it match with translation key (e.g. `t`).
    *
+   * In a local scope (the `i18n` component option), the setting of the global scope is used when this option is not set. The global scope uses its own setting when a local scope falls back to it.
+   *
    * @VueI18nSee [Fallbacking](../guide/essentials/fallback)
    *
    * @defaultValue `false`
@@ -250,6 +252,8 @@ export interface VueI18nOptions<
    * If `true`, suppress fall back warnings.
    *
    * If you use regular expression, you can suppress fall back warnings that it match with translation key (e.g. `t`).
+   *
+   * In a local scope (the `i18n` component option), the setting of the global scope is used when this option is not set. The global scope uses its own setting when a local scope falls back to it.
    *
    * @VueI18nSee [Fallbacking](../guide/essentials/fallback)
    *
@@ -275,10 +279,12 @@ export interface VueI18nOptions<
    *
    * See the warnHtmlInMessage property.
    *
+   * In a local scope (the `i18n` component option), the setting of the global scope is used when this option is not set. The global scope uses its own setting when a local scope falls back to it.
+   *
    * @VueI18nSee [HTML Message](../guide/essentials/syntax#html-message)
    * @VueI18nSee [Change `warnHtmlInMessage` option default value](../guide/migration/breaking#change-warnhtmlinmessage-option-default-value)
    *
-   * @defaultValue `'off'`
+   * @defaultValue `'warn'`
    */
   warnHtmlInMessage?: WarnHtmlInMessageLevel
   /**
@@ -1415,16 +1421,18 @@ function convertComposerOptions<
       ? options.fallbackLocale
       : locale
   const missing = isFunction(options.missing) ? options.missing : undefined
+  // not given: a local scope (`__root`) takes the setting of the global scope in `createComposer()`.
+  // the same for `fallbackWarn` and `warnHtmlMessage` below
   const missingWarn =
     isBoolean(options.silentTranslationWarn) ||
     isRegExp(options.silentTranslationWarn)
       ? invertWarn(options.silentTranslationWarn)
-      : true
+      : undefined
   const fallbackWarn =
     isBoolean(options.silentFallbackWarn) ||
     isRegExp(options.silentFallbackWarn)
       ? invertWarn(options.silentFallbackWarn)
-      : true
+      : undefined
   const fallbackRoot = isBoolean(options.fallbackRoot)
     ? options.fallbackRoot
     : true
@@ -1436,7 +1444,7 @@ function convertComposerOptions<
     : undefined
   const warnHtmlMessage = isString(options.warnHtmlInMessage)
     ? options.warnHtmlInMessage !== 'off'
-    : true
+    : undefined
   // not given: a local scope (`__root`) takes the setting of the global scope in `createComposer()`
   const escapeParameter =
     options.escapeParameterHtml == null
