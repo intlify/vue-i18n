@@ -412,6 +412,8 @@ export interface ComposerOptions<
    *
    * If you use regular expression, the warnings are output only for the translation keys that match it (e.g. `t`).
    *
+   * In a local scope, this option is for the messages of that scope. When it is not set, the setting of the global scope (or of the parent scope) is used. The global scope uses its own setting when a local scope falls back to it.
+   *
    * See about:
    * - [Fallbacking](../../../guide/essentials/fallback)
    *
@@ -427,6 +429,8 @@ export interface ComposerOptions<
    * If you use regular expression, the warnings are output only for the translation keys that match it (e.g. `t`).
    *
    * The warning when falling back to root is output if `fallbackWarn` or `missingWarn` outputs a warning for the key.
+   *
+   * In a local scope, this option is for the messages of that scope. When it is not set, the setting of the global scope (or of the parent scope) is used. The global scope uses its own setting when a local scope falls back to it.
    *
    * See about:
    * - [Fallbacking](../../../guide/essentials/fallback)
@@ -478,6 +482,8 @@ export interface ComposerOptions<
    * Whether to allow the use locale messages of HTML formatting.
    *
    * See the warnHtmlMessage property.
+   *
+   * In a local scope, this option is for the messages of that scope. When it is not set, the setting of the global scope (or of the parent scope) is used. The global scope uses its own setting when a local scope falls back to it.
    *
    * See about:
    * - [HTML Message](../../../guide/essentials/syntax#html-message)
@@ -2082,19 +2088,14 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
     : /* #__PURE__*/ _ref<NumberFormatsType>({})
 
   // warning suppress options
-  // prettier-ignore
-  let _missingWarn = __root
-    ? __root.missingWarn
-    : isWarnOption(options.missingWarn)
-      ? options.missingWarn
-      : true
+  // a local scope takes the setting of its root when the option is not given
+  let _missingWarn = isWarnOption(options.missingWarn)
+    ? options.missingWarn
+    : (__root?.missingWarn ?? true)
 
-  // prettier-ignore
-  let _fallbackWarn = __root
-    ? __root.fallbackWarn
-    : isWarnOption(options.fallbackWarn)
-      ? options.fallbackWarn
-      : true
+  let _fallbackWarn = isWarnOption(options.fallbackWarn)
+    ? options.fallbackWarn
+    : (__root?.fallbackWarn ?? true)
 
   // a local scope takes the setting of its root when the option is not given
   let _fallbackRoot = isBoolean(options.fallbackRoot)
@@ -2113,12 +2114,10 @@ export function createComposer(options: any = {}): ComposerInternalInstance {
   // postTranslation handler
   let _postTranslation = isFunction(options.postTranslation) ? options.postTranslation : null
 
-  // prettier-ignore
-  let _warnHtmlMessage = __root
-    ? __root.warnHtmlMessage
-    : isBoolean(options.warnHtmlMessage)
-      ? options.warnHtmlMessage
-      : true
+  // a local scope takes the setting of its root when the option is not given
+  let _warnHtmlMessage = isBoolean(options.warnHtmlMessage)
+    ? options.warnHtmlMessage
+    : (__root?.warnHtmlMessage ?? true)
 
   // a local scope takes the setting of its root (the global scope, or the parent scope) when the option
   // is not given, for `escapeParameter` of `createI18n()` to protect the local scopes too

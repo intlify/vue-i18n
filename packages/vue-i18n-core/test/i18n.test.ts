@@ -37,7 +37,7 @@ import type {
 } from '@intlify/core-base'
 import type { App, ComponentOptions } from 'vue'
 import type { Composer, ComposerInternalInstance } from '../src/composer'
-import type { I18n, I18nInternal } from '../src/i18n'
+import type { I18n, I18nInternal, UseI18nOptions } from '../src/i18n'
 
 // allow any in error
 const container = document.createElement('div')
@@ -125,6 +125,50 @@ describe('useI18n', () => {
     const { html } = await mount(App, i18n)
 
     expect(html()).toEqual('<p>title / Local / {}</p>')
+  })
+
+  describe('warning options of a local scope', () => {
+    const quiet = { missingWarn: false, fallbackWarn: false, warnHtmlMessage: false }
+    const messages = { en: { local: '<b>Local</b>' } }
+
+    // mount a component with a local scope, and return its HTML and the number of the warnings
+    async function render(
+      global: typeof quiet | undefined,
+      options: object | undefined,
+      block?: typeof messages
+    ) {
+      const mockWarn = vi.spyOn(shared, 'warn')
+      mockWarn.mockClear()
+      mockWarn.mockImplementation(() => {})
+      const i18n = createI18n({
+        locale: 'en',
+        messages: { en: { title: 'Global title' } },
+        ...global
+      })
+      const App = defineComponent({
+        __i18n: block && [{ locale: '', resource: block }],
+        setup() {
+          const { t } = useI18n(options as UseI18nOptions)
+          return { t }
+        },
+        template: `<p>{{ t('title') }} / {{ t('local') }}</p>`
+      } as ComponentOptions)
+      const { html } = await mount(App, i18n)
+      return [html(), mockWarn.mock.calls.length]
+    }
+    const html = '<p>Global title / &lt;b&gt;Local&lt;/b&gt;</p>'
+
+    test('useI18n', async () => {
+      // not found, fall back to the root, and HTML
+      expect(await render(undefined, { messages })).toEqual([html, 3])
+      expect(await render(undefined, { messages, ...quiet })).toEqual([html, 0])
+      expect(await render(undefined, quiet, messages)).toEqual([html, 0])
+    })
+
+    test('createI18n', async () => {
+      expect(await render(quiet, { messages })).toEqual([html, 0])
+      expect(await render(quiet, undefined, messages)).toEqual([html, 0])
+    })
   })
 
   test('global scope', async () => {
