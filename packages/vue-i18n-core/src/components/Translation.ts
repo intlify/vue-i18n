@@ -3,7 +3,7 @@ import { defineComponent, h } from 'vue'
 import { useI18n } from '../i18n'
 import { TranslateVNodeSymbol } from '../symbols'
 import { baseFormatProps } from './base'
-import { getFragmentableTag, getInterpolateArg } from './utils'
+import { getFragmentableTag, getInterpolateArg, keySlotValues } from './utils'
 
 import type { TranslateOptions } from '@intlify/core-base'
 import type { VNodeArrayChildren, VNodeChild, VNodeProps } from 'vue'
@@ -68,8 +68,10 @@ export const TranslationImpl = /*#__PURE__*/ defineComponent({
           options.plural = isString(props.plural) ? +props.plural : props.plural
         }
         const arg = getInterpolateArg(context, keys)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return (i18n as any)[TranslateVNodeSymbol](props.keypath, arg, options)
+        return keySlotValues(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (i18n as any)[TranslateVNodeSymbol](props.keypath, arg, options)
+        )
       }
       const assignedAttrs = assign(create(), attrs)
       const tag =

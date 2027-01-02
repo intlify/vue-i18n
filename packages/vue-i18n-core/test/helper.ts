@@ -206,21 +206,26 @@ function getKeys(object: Record<string | symbol, any>): Array<symbol | string> {
   )
 }
 
-function compileSlot(template: string) {
+// compile a template as a single-file component does. it caches the event
+// handlers, and Vue does not patch them
+export function compileTemplate(template: string) {
   const codegen = compile(template, {
     mode: 'function',
     hoistStatic: true,
-    prefixIdentifiers: true
+    prefixIdentifiers: true,
+    cacheHandlers: true
   })
 
-  const render = new Function('Vue', codegen.code)(runtimeDom)
+  return new Function('Vue', codegen.code)(runtimeDom)
+}
 
+function compileSlot(template: string) {
   const ToRender = defineComponent({
     inheritAttrs: false,
     setup(props, { attrs }) {
       return { ...attrs }
     },
-    render
+    render: compileTemplate(template)
   })
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
