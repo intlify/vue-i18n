@@ -1051,6 +1051,61 @@ const { t } = useI18n({ useScope: 'local', fallbackRoot: false })
 - If the component gets `false` from a parent scope, pass `fallbackRoot: true` to use the messages of that parent scope. The messages of the global scope are used only if the parent scope falls back to it.
 - If you set `composer.fallbackRoot = false` for a local or isolated scope because the option had no effect, you can pass the option to `useI18n()` instead.
 
+## `modifiers` of `useI18n()` is no longer ignored
+
+**Reason**: `useI18n()` ignored `modifiers`. A local scope always used the modifiers of `createI18n()`.
+
+### What changed
+
+- `useI18n()` uses `modifiers` with `useScope: 'local'` and `useScope: 'isolated'`.
+- The messages of the scope can still use the modifiers of its root (the global scope, or the parent scope). When both have a modifier with the same name, they use the one of the scope.
+- The messages of the global scope still use the modifiers of `createI18n()`, also when the scope links to them.
+
+In these examples, `createI18n()` has no `kebabCase` modifier.
+
+### Before (v11)
+
+```vue
+<script setup>
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n({
+  useScope: 'local',
+  messages: { en: { name: 'My Button', label: 'id: @.kebabCase:name' } },
+  modifiers: { kebabCase: (str) => str.toLowerCase().split(' ').join('-') }
+})
+</script>
+
+<template>
+  <!-- id: My Button -->
+  <p>{{ t('label') }}</p>
+</template>
+```
+
+### After (v12)
+
+```vue
+<script setup>
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n({
+  useScope: 'local',
+  messages: { en: { name: 'My Button', label: 'id: @.kebabCase:name' } },
+  modifiers: { kebabCase: (str) => str.toLowerCase().split(' ').join('-') }
+})
+</script>
+
+<template>
+  <!-- id: my-button -->
+  <p>{{ t('label') }}</p>
+</template>
+```
+
+### Migration
+
+- If a component now shows another text, rename its modifier, or remove it from `useI18n()` to use the one of `createI18n()`.
+- If you added the modifiers of a component to `createI18n()` because the option had no effect, you can move them to its `useI18n()`, unless messages of the global scope use them.
+
 ## Modifiers of linked messages get only texts in `<i18n-t>`
 
 **Reason**: In `<i18n-t>`, a linked message can have elements and components from slots. If it had only one part, such as `{0}`, its modifier got that part, whatever it was. So `@.upper` removed the tag of an element, and did not change a text from a named slot.
